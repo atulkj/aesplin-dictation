@@ -14,7 +14,10 @@ use std::time::Duration;
 use log::{debug, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Listener, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 use crate::settings::{get_settings, write_settings};
 
@@ -26,6 +29,8 @@ const WIDTH: f64 = 74.0;
 const HEIGHT: f64 = 52.0;
 /// Gap from the screen edge (above the taskbar) for the default position.
 const MARGIN: f64 = 24.0;
+/// Sent by the floating microphone (`FloatingMic.tsx`) on right-click.
+const MENU_EVENT: &str = "floating-mic-menu";
 
 /// Top-left corner of the floating microphone, in logical pixels.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Type)]
@@ -159,6 +164,15 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
                 use gtk::prelude::GtkWindowExt;
                 gtk_window.set_focus_on_map(false);
             }
+            // Windows creates the window at least its minimum width (about
+            // 136 px), leaving empty space beside the button. Resizing it now
+            // that `min_inner_size` is set gives it its real size.
+            if let Err(e) = window.set_size(LogicalSize::new(WIDTH, HEIGHT)) {
+                warn!("Could not size the floating microphone: {e}");
+            }
+            let menu_app = app.clone();
+            let menu_window = window.clone();
+            window.listen(MENU_EVENT, move |_| show_menu(&menu_app, &menu_window));
             let app = app.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::Moved(physical) = event {
@@ -168,6 +182,17 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
             debug!("Floating microphone shown at {:?}", position);
         }
         Err(e) => warn!("Could not create the floating microphone: {e}"),
+    }
+}
+
+/// Right-click: the tray icon's menu, so both offer the same choices. Its
+/// clicks go to the tray's menu handler.
+fn show_menu(app: &AppHandle, window: &WebviewWindow) {
+    let Some(menu) = crate::tray::current_menu(app) else {
+        return;
+    };
+    if let Err(e) = window.popup_menu(&menu) {
+        warn!("Could not show the floating microphone's menu: {e}");
     }
 }
 

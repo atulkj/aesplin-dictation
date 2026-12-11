@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { emitTo, listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { commands } from "@/bindings";
-import { OPEN_TAB_EVENT } from "@/aesplin/strings";
 
 type State = "idle" | "recording" | "transcribing";
 
@@ -44,19 +43,18 @@ export const FloatingMic: React.FC = () => {
     commands.floatingMicPress(false);
   };
 
-  // Right-click opens the main window on Settings.
-  const openSettings = (e: React.MouseEvent) => {
+  // Right-click shows the tray icon's menu (floating_mic.rs, MENU_EVENT).
+  const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
-    commands.showMainWindowCommand();
-    emitTo("main", OPEN_TAB_EVENT, "settings");
+    emit("floating-mic-menu");
   };
 
   return (
-    <div className="fm" data-state={state} onContextMenu={openSettings}>
+    <div className="fm" data-state={state} onContextMenu={openMenu}>
       <div
         className="fm-grip"
         data-tauri-drag-region
-        title="Drag to move. Right-click for settings."
+        title="Drag to move. Right-click for the menu."
       >
         <span data-tauri-drag-region />
         <span data-tauri-drag-region />

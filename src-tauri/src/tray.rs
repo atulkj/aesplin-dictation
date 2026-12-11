@@ -405,6 +405,21 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
     }
 }
 
+/// Aesplin: the tray menu as it is now, for the floating microphone's
+/// right-click. `None` when there is no tray to handle its clicks.
+pub fn current_menu(app: &AppHandle) -> Option<Menu<tauri::Wry>> {
+    app.try_state::<TrayIcon>()?;
+    let icon_state = app.try_state::<TrayState>()?.lock().icon_state;
+    let desired = compute_desired(app, icon_state);
+    match build_menu(app, &desired.menu) {
+        Ok((menu, _tooltip)) => Some(menu),
+        Err(err) => {
+            error!("Failed to build the tray menu: {err}");
+            None
+        }
+    }
+}
+
 /// The language submenu for `model`, mirroring the settings window's picker:
 /// what's checked is what transcription will use. `None` when there's
 /// nothing to choose between.
