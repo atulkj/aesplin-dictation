@@ -623,9 +623,9 @@ pub fn tray_tooltip() -> String {
 
 fn version_label() -> String {
     if cfg!(debug_assertions) {
-        format!("Aesplin v{} (Dev)", env!("CARGO_PKG_VERSION"))
+        format!("Aesplin Dictation v{} (Dev)", env!("CARGO_PKG_VERSION"))
     } else {
-        format!("Aesplin v{}", env!("CARGO_PKG_VERSION"))
+        format!("Aesplin Dictation v{}", env!("CARGO_PKG_VERSION"))
     }
 }
 

@@ -2,7 +2,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug, Clone, Default)]
-#[command(name = "aesplin", about = "Aesplin - medical dictation")]
+#[command(name = "aesplin", about = "Aesplin Dictation - medical dictation")]
 pub struct CliArgs {
     /// Start with the main window hidden
     #[arg(long)]

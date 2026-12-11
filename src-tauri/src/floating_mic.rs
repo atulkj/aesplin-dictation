@@ -127,7 +127,7 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
         LABEL,
         WebviewUrl::App("src/floating-mic/index.html".into()),
     )
-    .title("Aesplin microphone")
+    .title("Aesplin Dictation microphone")
     .inner_size(WIDTH, HEIGHT)
     .position(position.x, position.y)
     .resizable(resizable)

@@ -1,7 +1,7 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
-export const APP_NAME = "Aesplin";
+export const APP_NAME = "Aesplin Dictation";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
 export const MODEL_ID = "handy-computer/medasr-gguf/medasr-Q8_0.gguf";
 const MEDASR_REPO = "handy-computer/medasr-gguf/";
@@ -18,9 +18,8 @@ export const S = {
 
   setup: {
     step: (n: number, of: number) => `Step ${n} of ${of}`,
-    welcomeTitle: "Welcome to Aesplin",
-    welcomeBody:
-      "Aesplin types what you dictate wherever your cursor is: your EMR, a letter, an email. It uses MedASR, Google's speech model trained on medical dictation, and runs entirely on this computer. Your voice is never sent anywhere.",
+    welcomeTitle: `Welcome to ${APP_NAME}`,
+    welcomeBody: `${APP_NAME} types what you dictate wherever your cursor is: your EMR, a letter, an email. It uses MedASR, Google's speech model trained on medical dictation, and runs entirely on this computer. Your voice is never sent anywhere.`,
     termsTitle: "Before MedASR is downloaded (about 130 MB)",
     termsPoints: [
       "MedASR is made by Google and provided under Google's Health AI Developer Foundations terms.",
@@ -61,7 +60,7 @@ export const S = {
     tryPlaceholder: "Your words will appear here…",
     tapNote:
       "For longer dictation, double-tap the shortcut to keep listening, then press it once to stop.",
-    autostart: "Start Aesplin when I sign in to Windows",
+    autostart: `Start ${APP_NAME} when I sign in to Windows`,
     finish: "Finish",
   },
 
@@ -73,8 +72,7 @@ export const S = {
     notDownloaded: "MedASR isn't downloaded",
     downloadNow: "Download MedASR",
     loadFailed: "MedASR couldn't load",
-    loadFailedHelp:
-      "MedASR couldn't be loaded, so dictation won't work. Try again; if it keeps failing, restart Aesplin.",
+    loadFailedHelp: `MedASR couldn't be loaded, so dictation won't work. Try again; if it keeps failing, restart ${APP_NAME}.`,
     tryAgain: "Try again",
   },
 
@@ -112,8 +110,7 @@ export const S = {
     words: "Words",
     startup: "Startup",
     privacy: "Privacy",
-    privacyNote:
-      "Aesplin keeps a few recent dictations on this computer so you can recover text that went into the wrong place. Nothing leaves this computer.",
+    privacyNote: `${APP_NAME} keeps a few recent dictations on this computer so you can recover text that went into the wrong place. Nothing leaves this computer.`,
   },
 
   floatingMic: {
@@ -165,22 +162,19 @@ export const S = {
       "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
     tipsTitle: "Tips for accuracy",
     tips: [
-      "The floating microphone shows what Aesplin is doing: blue is ready, red is listening, amber is writing.",
+      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing.`,
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review, or add them under Settings → Words.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",
-    version: (v: string) => `Aesplin ${v}`,
-    aboutBody:
-      "Aesplin is Handy, the free, open-source dictation app, customised for medical dictation. It runs Google's MedASR model on this computer through transcribe.cpp.",
-    disclaimer:
-      "Aesplin is a typing aid, not a medical device. You are responsible for reviewing everything it types.",
+    version: (v: string) => `${APP_NAME} ${v}`,
+    aboutBody: `${APP_NAME} is Handy, the free, open-source dictation app, customised for medical dictation. It runs Google's MedASR model on this computer through transcribe.cpp.`,
+    disclaimer: `${APP_NAME} is a typing aid, not a medical device. You are responsible for reviewing everything it types.`,
     medasrCredit:
       "MedASR by Google, under the Health AI Developer Foundations terms.",
-    handyCredit:
-      "Handy, by CJ Pais and contributors, does the recording, transcription and typing. Aesplin depends on it and takes its updates. Both are MIT licensed.",
+    handyCredit: `Handy, by CJ Pais and contributors, does the recording, transcription and typing. ${APP_NAME} depends on it and takes its updates. Both are MIT licensed.`,
     openData: "Open data folder",
     openLogs: "Open logs",
     links: {
