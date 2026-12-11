@@ -10,6 +10,16 @@ const MEDASR_REPO = "handy-computer/medasr-gguf/";
 /** Any MedASR file (another quantisation counts too). */
 export const isMedasrModel = (id: string | undefined | null) =>
   !!id && id.startsWith(MEDASR_REPO);
+/** Everyday Dictation's two general models (Cohere Transcribe 2), as in
+ * `EVERYDAY_MODELS` in dictation_modes.rs. */
+export const EVERYDAY_MODELS = {
+  light:
+    "handy-computer/cohere-transcribe-2.0-nano-gguf/cohere-transcribe-2.0-nano-Q8_0.gguf",
+  better:
+    "handy-computer/cohere-transcribe-2.0-gguf/cohere-transcribe-2.0-Q8_0.gguf",
+} as const;
+export const COHERE_URL =
+  "https://huggingface.co/CohereLabs/cohere-transcribe-2.0";
 export const TERMS_URL =
   "https://developers.google.com/health-ai-developer-foundations/terms";
 export const MEDASR_URL = "https://huggingface.co/google/medasr";
@@ -86,7 +96,9 @@ export const S = {
   },
 
   dictate: {
-    shortcutLabel: "Your dictation shortcut",
+    shortcutLabel: "Medical Dictation",
+    everydayLabel: "Everyday Dictation",
+    everydayHint: "For letters, emails and greetings.",
     holdOrDoubleTap:
       "Hold to talk and let go. For longer dictation, double-tap to keep listening, then press once to stop.",
     holdOrToggle:
@@ -109,6 +121,9 @@ export const S = {
 
   settings: {
     dictation: "Dictation",
+    everyday: "Everyday Dictation",
+    everydayNote:
+      "For letters, emails and greetings. Everyday Dictation uses a general speech model instead of MedASR. It writes its own punctuation, so spoken commands such as “period” are for Medical Dictation only.",
     microphone: "Microphone and sound",
     words: "Words",
     startup: "Startup",
@@ -131,6 +146,29 @@ export const S = {
     delete: "Delete all",
     confirm: "Click again to delete",
     deleted: "Deleted",
+  },
+
+  everyday: {
+    modelTitle: "Everyday Dictation",
+    modelDescription:
+      "Light suits slower computers; Better is more accurate but needs a faster computer. Both run on this computer and need a one-time download.",
+    off: "Off",
+    light: "Light (about 530 MB)",
+    better: "Better (about 2.4 GB)",
+    recommendLight: "Light is recommended for this computer.",
+    downloading: (percent: number) => `Downloading… ${percent}%`,
+    verifying: "Checking the download…",
+    notDownloaded: "Not downloaded yet.",
+    download: "Download",
+    downloadFailed:
+      "The download didn't finish. Check your internet connection and try again.",
+    ready: "Downloaded and ready.",
+    credit: "Cohere Transcribe 2 by Cohere, under the Apache 2.0 licence.",
+    micButtonTitle: "Record button starts",
+    micButtonDescription:
+      "Which dictation the microphone's record button starts. The keyboard shortcuts stay as set above.",
+    medical: "Medical Dictation",
+    everyday: "Everyday Dictation",
   },
 
   floatingMic: {
@@ -190,10 +228,11 @@ export const S = {
       "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
     tipsTitle: "Tips for accuracy",
     tips: [
-      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing.`,
+      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. An envelope on it means Everyday Dictation.`,
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review, or add them under Settings → Words.",
+      "Everyday Dictation, for letters and emails, writes its own punctuation; the spoken commands above are for Medical Dictation.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",

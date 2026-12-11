@@ -1108,6 +1108,25 @@ async changeKeepDictationsSetting(keep: KeepDictations) : Promise<void> {
     await TAURI_INVOKE("change_keep_dictations_setting", { keep });
 },
 /**
+ * Turns Everyday Dictation on with `model` (one of [`EVERYDAY_MODELS`]), or
+ * off with an empty string. Turning it off sends the microphone button back
+ * to Medical Dictation.
+ */
+async changeEverydayModelSetting(model: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_everyday_model_setting", { model }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sets which dictation the microphone's record button starts.
+ */
+async changeMicButtonModeSetting(mode: DictationMode) : Promise<void> {
+    await TAURI_INVOKE("change_mic_button_mode_setting", { mode });
+},
+/**
  * Deletes every History entry and every file in the recordings folder.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
@@ -1254,7 +1273,16 @@ floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null;
 /**
  * Aesplin: what a dictation keeps in History (see `privacy`).
  */
-keep_dictations?: KeepDictations }
+keep_dictations?: KeepDictations; 
+/**
+ * Aesplin: Everyday Dictation's model, empty while it is off (see
+ * `dictation_modes`).
+ */
+everyday_model?: string; 
+/**
+ * Aesplin: which dictation the microphone's record button starts.
+ */
+mic_button_mode?: DictationMode }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1294,6 +1322,7 @@ export type CustomSounds = { start: boolean; stop: boolean }
 /**
  * Top-left corner of the floating microphone, in logical pixels.
  */
+export type DictationMode = "medical" | "everyday"
 export type FloatingMicPosition = { x: number; y: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 

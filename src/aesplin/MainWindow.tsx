@@ -20,6 +20,7 @@ import { Brand, MicMark } from "./Brand";
 import { MicButtonSetting } from "./MicButtonSetting";
 import { FloatingMicSetting } from "./FloatingMicSetting";
 import { PrivacySettings } from "./PrivacySettings";
+import { EverydaySettings } from "./EverydaySettings";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   HANDY_URL,
@@ -144,6 +145,9 @@ const DictateTab: React.FC<{
   const [text, setText] = useState("");
 
   const binding = getSetting("bindings")?.transcribe?.current_binding ?? "";
+  const everydayBinding = getSetting("everyday_model")
+    ? (getSetting("bindings")?.transcribe_everyday?.current_binding ?? "")
+    : "";
   const activation = getSetting("shortcut_activation") ?? "hold_or_double_tap";
   const micButton = getSetting("mic_button") ?? null;
   const activationText =
@@ -196,6 +200,19 @@ const DictateTab: React.FC<{
               {S.dictate.change}
             </button>
           </div>
+          {everydayBinding && (
+            <>
+              <span className="text-xs font-medium uppercase tracking-wide text-ink-3">
+                {S.dictate.everydayLabel}
+              </span>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Keycaps binding={everydayBinding} osType={osType} />
+                <span className="text-small text-ink-2">
+                  {S.dictate.everydayHint}
+                </span>
+              </div>
+            </>
+          )}
           <span className="text-small text-ink-2">{activationText}</span>
           {getSetting("floating_mic") !== false && (
             <span className="text-small text-ink-2">
@@ -271,34 +288,47 @@ const DictateTab: React.FC<{
   );
 };
 
-const SettingsTab: React.FC = () => (
-  <>
-    <SettingsGroup title={S.settings.dictation}>
-      <ShortcutInput shortcutId="transcribe" grouped />
-      <ShortcutActivationSetting grouped />
-      <FloatingMicSetting />
-      <MicButtonSetting />
-    </SettingsGroup>
-    <SettingsGroup title={S.settings.microphone}>
-      <MicrophoneSelector grouped />
-      <AudioFeedback grouped />
-      <ShowOverlay grouped />
-    </SettingsGroup>
-    <SettingsGroup title={S.settings.words}>
-      <CustomWords grouped />
-    </SettingsGroup>
-    <SettingsGroup title={S.settings.startup}>
-      <AutostartToggle grouped />
-      <StartHidden grouped />
-    </SettingsGroup>
-    <SettingsGroup
-      title={S.settings.privacy}
-      description={S.settings.privacyNote}
-    >
-      <PrivacySettings />
-    </SettingsGroup>
-  </>
-);
+const SettingsTab: React.FC = () => {
+  const { getSetting } = useSettings();
+  const everydayOn = !!getSetting("everyday_model");
+  return (
+    <>
+      <SettingsGroup title={S.settings.dictation}>
+        <ShortcutInput shortcutId="transcribe" grouped />
+        {everydayOn && (
+          <ShortcutInput shortcutId="transcribe_everyday" grouped />
+        )}
+        <ShortcutActivationSetting grouped />
+        <FloatingMicSetting />
+        <MicButtonSetting />
+      </SettingsGroup>
+      <SettingsGroup
+        title={S.settings.everyday}
+        description={S.settings.everydayNote}
+      >
+        <EverydaySettings />
+      </SettingsGroup>
+      <SettingsGroup title={S.settings.microphone}>
+        <MicrophoneSelector grouped />
+        <AudioFeedback grouped />
+        <ShowOverlay grouped />
+      </SettingsGroup>
+      <SettingsGroup title={S.settings.words}>
+        <CustomWords grouped />
+      </SettingsGroup>
+      <SettingsGroup title={S.settings.startup}>
+        <AutostartToggle grouped />
+        <StartHidden grouped />
+      </SettingsGroup>
+      <SettingsGroup
+        title={S.settings.privacy}
+        description={S.settings.privacyNote}
+      >
+        <PrivacySettings />
+      </SettingsGroup>
+    </>
+  );
+};
 
 const formatTime = (timestamp: number) => {
   // History timestamps are seconds since the epoch.

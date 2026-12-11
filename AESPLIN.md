@@ -24,9 +24,11 @@ must leave the code as simple as it found it.
 - **Translations:** only `src/i18n/locales/en` is bundled. Never add keys to
   other locales; `bun run check:translations` is not used. Aesplin's own
   interface text lives in `src/aesplin/strings.ts`, not in i18n.
-- **Models:** MedASR is the only model (`MODEL_ID` in `src/aesplin/strings.ts`,
-  checked by a test in `medical_format.rs`). Whisper and the model picker in
-  `AGENTS.md` describe Handy.
+- **Models:** MedASR is the medical model (`MODEL_ID` in
+  `src/aesplin/strings.ts`, checked by a test in `medical_format.rs`).
+  Everyday Dictation adds Cohere Transcribe 2, Light or Better
+  (`EVERYDAY_MODELS` in `dictation_modes.rs` and `strings.ts`). There is no
+  model picker; Whisper and the picker in `AGENTS.md` describe Handy.
 - **Updates and releases:** no updater (`AESPLIN_UPDATES_DISABLED` in
   `settings.rs`). Windows only, built by `.github/workflows/windows.yml`.
 
@@ -40,6 +42,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/floating_mic.rs`, `src/floating-mic/` | The always-on-top microphone. It shows the `dictation-state` event from `tray::set_tray_state`, and replaces Handy's recording pill (now off by default). The app's close handler hides windows, so it is shown and hidden, never closed. |
 | `src/App.tsx`, `src/aesplin/`                        | The whole interface: setup and one main window. All text in `strings.ts`.                                                                                                                                                                 |
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                       |
+| `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What a dictation keeps (text and audio, text only, or nothing), Delete all history, and keeping pasted text out of Windows clipboard history.                                                                                             |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates

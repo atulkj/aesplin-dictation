@@ -1383,6 +1383,8 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, language: LanguageDecisi
         language: run_plan.language,
         target_language: run_plan.target_language,
         vocabulary: vocabulary_for_model(info.supports_vocabulary, &settings.custom_words),
+        // Aesplin: clean text for Everyday Dictation (see `dictation_modes`).
+        transcript_style: crate::dictation_modes::transcript_style(&info.arch),
         ..Default::default()
     };
 

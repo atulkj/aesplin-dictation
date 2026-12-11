@@ -9,6 +9,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod dictation_modes;
 pub mod engine_supervisor;
 mod floating_mic;
 mod helpers;
@@ -837,6 +838,8 @@ pub fn run(cli_args: CliArgs) {
             floating_mic::change_floating_mic_setting,
             floating_mic::reset_floating_mic_position,
             privacy::change_keep_dictations_setting,
+            dictation_modes::change_everyday_model_setting,
+            dictation_modes::change_mic_button_mode_setting,
             privacy::delete_all_history,
         ])
         .events(collect_events![

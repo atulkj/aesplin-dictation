@@ -50,6 +50,12 @@ pub fn handle_shortcut_event(
     hotkey_string: &str,
     is_pressed: bool,
 ) {
+    // Aesplin: Everyday Dictation's shortcut when it is off, or pressed as
+    // part of the Ctrl + Windows chord (see `dictation_modes`).
+    let Some(binding_id) = crate::dictation_modes::route(app, binding_id, is_pressed) else {
+        return;
+    };
+
     let settings = get_settings(app);
 
     // Transcribe bindings are handled by the coordinator.

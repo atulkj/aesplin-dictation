@@ -525,8 +525,10 @@ impl ShortcutAction for TranscribeAction {
         // Load ASR model and VAD model in parallel
         let kickoff_started = Instant::now();
         // An empty selection has nothing to load; the check below says so.
-        let selected_model = get_settings(app).selected_model;
-        let load_started = !selected_model.is_empty() && tm.initiate_model_load(true);
+        // Aesplin: each dictation mode has its own model (see `dictation_modes`).
+        let selected_model = crate::dictation_modes::begin(app, binding_id);
+        let load_started = !selected_model.is_empty()
+            && crate::dictation_modes::start_loading(app, &tm, &selected_model);
         let rm_clone = Arc::clone(&rm);
         std::thread::spawn(move || {
             if let Err(e) = rm_clone.preload_vad() {
@@ -537,7 +539,8 @@ impl ShortcutAction for TranscribeAction {
 
         // Don't open the mic if nothing can transcribe the recording. A load
         // started above reports its own failure; one already running doesn't.
-        if !tm.is_model_loaded() {
+        // Aesplin: or another mode's model is loaded.
+        if !tm.is_model_loaded() || tm.get_current_model().as_deref() != Some(&selected_model) {
             if selected_model.is_empty() {
                 warn!("Not starting recording: no model is selected");
                 tm.raise_no_model_selected();
@@ -566,9 +569,10 @@ impl ShortcutAction for TranscribeAction {
         let settings = get_settings(app);
         let is_always_on = settings.always_on_microphone;
 
+        // Aesplin: this mode's model.
         let selected_model_info = app
             .state::<Arc<ModelManager>>()
-            .get_model_info(&settings.selected_model);
+            .get_model_info(&selected_model);
 
         // Use the app-facing model capability as the single pre-recording source
         // for live streaming decisions. Unknown support is represented as false
@@ -737,6 +741,11 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let post_process = self.post_process;
+        // Aesplin: the model of this dictation's mode (see `dictation_modes`).
+        let mode_model = crate::dictation_modes::model_for(
+            &get_settings(app),
+            crate::dictation_modes::current(),
+        );
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -795,6 +804,8 @@ impl ShortcutAction for TranscribeAction {
                     // otherwise a batch run of the samples. A cancel is surfaced
                     // as an error, so it never starts a batch run.
                     let transcription_time = Instant::now();
+                    // Aesplin: transcribe with this dictation's own model.
+                    crate::dictation_modes::ensure_model(&tm, &mode_model);
                     let transcription_result = tm.transcribe_recording(samples);
 
                     // Await WAV save and verify
@@ -1109,6 +1120,13 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "transcribe_with_post_process".to_string(),
         Arc::new(TranscribeAction { post_process: true }) as Arc<dyn ShortcutAction>,
+    );
+    // Aesplin: Everyday Dictation (see `dictation_modes`).
+    map.insert(
+        crate::dictation_modes::EVERYDAY_BINDING.to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+        }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),
