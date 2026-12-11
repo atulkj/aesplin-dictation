@@ -6,7 +6,7 @@
 //! keyboard focus, so text still goes to the app the user was typing in.
 //! Drag it by its grip; the position is remembered.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -66,7 +66,11 @@ fn saved_position_on_screen(app: &AppHandle, saved: FloatingMicPosition) -> bool
     })
 }
 
-/// Shows or hides the floating microphone to match the setting.
+/// Set while a thread is building the window.
+static CREATING: AtomicBool = AtomicBool::new(false);
+
+/// Shows or hides the floating microphone to match the setting. Safe to call
+/// from any thread, including a synchronous command.
 pub fn sync(app: &AppHandle) {
     let settings = get_settings(app);
     let existing = app.get_webview_window(LABEL);
@@ -74,7 +78,22 @@ pub fn sync(app: &AppHandle) {
         settings.floating_mic && settings.onboarding_completed,
         existing,
     ) {
-        (true, None) => create(app, settings.floating_mic_position),
+        (true, None) => {
+            // Never build the window on the calling thread. Synchronous
+            // commands run on Windows' main thread, and building a webview
+            // there waits on that same thread: the app freezes (a white box
+            // where the microphone should be). A thread of its own avoids it,
+            // and the flag stops two callers making two windows.
+            if CREATING.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            let app = app.clone();
+            let position = settings.floating_mic_position;
+            std::thread::spawn(move || {
+                create(&app, position);
+                CREATING.store(false, Ordering::SeqCst);
+            });
+        }
         // The app's close handler hides windows rather than destroying them,
         // so a window made earlier is shown and hidden, not recreated.
         (true, Some(window)) => {

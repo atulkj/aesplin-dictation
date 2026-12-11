@@ -82,6 +82,8 @@ static SPACES_AROUND_NEWLINE: Lazy<Regex> = Lazy::new(|| Regex::new(r" *\n *").u
 static SPACE_BEFORE_PUNCT: Lazy<Regex> = Lazy::new(|| Regex::new(r" +([.,:;?!)%])").unwrap());
 static SPACE_AFTER_OPEN_PAREN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\( +").unwrap());
 static REPEATED_PERIODS: Lazy<Regex> = Lazy::new(|| Regex::new(r"\.{2,}").unwrap());
+/// A heading already ends in a colon, and people say "colon" after it too.
+static REPEATED_COLONS: Lazy<Regex> = Lazy::new(|| Regex::new(r":(?:[ \t]*:)+").unwrap());
 static JOIN_DOT_WITH_SPACE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s*\x00\s*").unwrap());
 static TOO_MANY_NEWLINES: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n{3,}").unwrap());
 static NON_LETTERS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^a-z]").unwrap());
@@ -230,6 +232,7 @@ pub fn format(raw: &str) -> Formatted {
     let text = SPACE_BEFORE_PUNCT.replace_all(&text, "$1");
     let text = SPACE_AFTER_OPEN_PAREN.replace_all(&text, "(");
     let text = REPEATED_PERIODS.replace_all(&text, ".");
+    let text = REPEATED_COLONS.replace_all(&text, ":");
     let text = TOO_MANY_NEWLINES.replace_all(&text, "\n\n");
 
     // Spoken "dot"/"point" joins its neighbours: "2 dot 5" -> "2.5".
@@ -392,5 +395,20 @@ mod tests {
         assert!(applies_to_arch("medasr"));
         assert!(applies_to_arch("MedASR"));
         assert!(!applies_to_arch("whisper"));
+    }
+
+    #[test]
+    fn spoken_colon_after_a_heading_is_not_doubled() {
+        // Seen on Windows: "Impression colon no acute findings period".
+        assert_eq!(
+            format("[IMPRESSION] {colon} no acute findings {period}").text,
+            "IMPRESSION: no acute findings."
+        );
+        assert_eq!(
+            format("[IMPRESSION] {colon} {colon} stable").text,
+            "IMPRESSION: stable"
+        );
+        // Times and ratios are untouched.
+        assert_eq!(format("at 10:30 {period}").text, "At 10:30.");
     }
 }
