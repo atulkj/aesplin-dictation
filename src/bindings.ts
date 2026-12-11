@@ -1073,6 +1073,26 @@ async cancelMicButtonLearning() : Promise<void> {
 },
 async forgetMicButton() : Promise<void> {
     await TAURI_INVOKE("forget_mic_button");
+},
+/**
+ * The floating microphone was pressed (`true`) or released (`false`).
+ * Works exactly like the dictation shortcut: hold to talk, or tap to start
+ * and tap again to stop.
+ */
+async floatingMicPress(pressed: boolean) : Promise<void> {
+    await TAURI_INVOKE("floating_mic_press", { pressed });
+},
+/**
+ * Turns the floating microphone on or off.
+ */
+async changeFloatingMicSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_floating_mic_setting", { enabled });
+},
+/**
+ * Puts the floating microphone back in the bottom-right corner.
+ */
+async resetFloatingMicPosition() : Promise<void> {
+    await TAURI_INVOKE("reset_floating_mic_position");
 }
 }
 
@@ -1197,7 +1217,11 @@ overlay_style?: OverlayStyle;
  * Aesplin: a learned dictation-microphone button that works like the
  * transcribe shortcut. See `mic_button`.
  */
-mic_button?: MicButtonBinding | null }
+mic_button?: MicButtonBinding | null; 
+/**
+ * Aesplin: the small always-on-top microphone (see `floating_mic`).
+ */
+floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1234,6 +1258,10 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+/**
+ * Top-left corner of the floating microphone, in logical pixels.
+ */
+export type FloatingMicPosition = { x: number; y: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**

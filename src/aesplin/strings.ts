@@ -90,6 +90,8 @@ export const S = {
       "Hold to talk and let go, or tap once to start and again to stop.",
     pushToTalk: "Hold to talk, let go to stop.",
     toggle: "Press once to start, again to stop.",
+    floatingMicHint:
+      "Or use the floating microphone on your screen: hold it, or click it to start and stop.",
     change: "Change",
     micButton: (name: string) => `Microphone button: ${name}`,
     whereTitle: "Where does the text go?",
@@ -109,6 +111,16 @@ export const S = {
     privacy: "Privacy",
     privacyNote:
       "Aesplin keeps a few recent dictations on this computer so you can recover text that went into the wrong place. Nothing leaves this computer.",
+  },
+
+  floatingMic: {
+    title: "Floating microphone",
+    description:
+      "A small microphone that stays on screen, like the DragonBar. Blue means ready, red means listening. Hold it to dictate, or click once to start and again to stop. Drag it by the dots.",
+    positionTitle: "Floating microphone position",
+    positionDescription:
+      "Move it back to the bottom-right corner of the main screen.",
+    reset: "Reset position",
   },
 
   micButton: {
@@ -150,6 +162,7 @@ export const S = {
       "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
     tipsTitle: "Tips for accuracy",
     tips: [
+      "The floating microphone shows what Aesplin is doing: blue is ready, red is listening, amber is writing.",
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review, or add them under Settings → Words.",

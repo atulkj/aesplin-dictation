@@ -10,6 +10,7 @@ pub mod cli;
 mod clipboard;
 mod commands;
 pub mod engine_supervisor;
+mod floating_mic;
 mod helpers;
 mod input;
 mod language_detection;
@@ -829,6 +830,9 @@ pub fn run(cli_args: CliArgs) {
             mic_button::learn_mic_button,
             mic_button::cancel_mic_button_learning,
             mic_button::forget_mic_button,
+            floating_mic::floating_mic_press,
+            floating_mic::change_floating_mic_setting,
+            floating_mic::reset_floating_mic_position,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

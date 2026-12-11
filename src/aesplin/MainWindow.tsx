@@ -20,6 +20,7 @@ import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
 import { Brand, MicMark } from "./Brand";
 import { MicButtonSetting } from "./MicButtonSetting";
+import { FloatingMicSetting } from "./FloatingMicSetting";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   HANDY_URL,
@@ -185,6 +186,11 @@ const DictateTab: React.FC<{
             </button>
           </div>
           <span className="text-small text-ink-2">{activationText}</span>
+          {getSetting("floating_mic") !== false && (
+            <span className="text-small text-ink-2">
+              {S.dictate.floatingMicHint}
+            </span>
+          )}
           {micButton && (
             <span className="text-small text-ink-2">
               {S.dictate.micButton(micButton.device_name)}
@@ -261,6 +267,7 @@ const SettingsTab: React.FC = () => (
     <SettingsGroup title={S.settings.dictation}>
       <ShortcutInput shortcutId="transcribe" grouped />
       <ShortcutActivationSetting grouped />
+      <FloatingMicSetting />
       <MicButtonSetting />
     </SettingsGroup>
     <SettingsGroup title={S.settings.microphone}>

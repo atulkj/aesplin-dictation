@@ -33,9 +33,14 @@ cut down to one model and one simple window, with the formatting MedASR needs.
 
 ### Dictating
 
-- **Hold** the shortcut (default **Ctrl + Space**), speak, and let go. Or **tap**
-  it once to start and again to stop.
-- Click into the place you want the text *before* you dictate.
+- **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
+  Flow), speak, and let go. Or **tap** it once to start and again to stop.
+- Or use the **floating microphone**, a small button that stays in the
+  bottom-right corner of your screen like the DragonBar. It is blue when
+  ready, red while listening and amber while writing. Hold it to dictate, or
+  click once to start and again to stop. Drag it by its dots to move it; turn
+  it off or put it back in **Settings → Dictation**.
+- Click into the place you want the text _before_ you dictate.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open paren … close paren",
   "5 point 5" → 5.5. Section names such as "impression" and "plan" come out as
@@ -53,6 +58,12 @@ button works exactly like the keyboard shortcut. If your microphone's own
 software can make the button send a key instead, you can simply choose that key
 as the shortcut.
 
+For a **Philips SpeechMike** (including the Premium Air), the record button
+can be learned as above. Alternatively, Philips SpeechControl can map the
+button to a keystroke such as F9, which you then choose as the shortcut. For a
+**Nuance/Microsoft PowerMic**, use Set up; if the button does not respond
+while Dragon is running, close Dragon and try again.
+
 ### Accuracy tips
 
 - Use a headset or dictation microphone; laptop microphones pick up the room.
@@ -64,17 +75,17 @@ as the shortcut.
 
 ## For IT and privacy officers
 
-| Question | Answer |
-| --- | --- |
-| Where does audio go? | Nowhere. Speech is transcribed on the PC; no audio or text is sent anywhere. |
-| Network use | Only to download MedASR once from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks. |
-| Install | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin`; no admin rights, no services, no drivers. A *portable* option (runs from a folder) is offered by the installer. |
-| Data kept on the PC | Settings and the last 5 dictations (text and audio; adjustable, or 0, in Settings → Privacy) under `%APPDATA%\com.aesplin.dictation`. Logs, with dictated text redacted, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
-| Keyboard access | It listens for its own shortcut system-wide and pastes text with Ctrl+V. Security tools may flag the keyboard hook; it is how every dictation tool works. |
-| Clipboard | Text is pasted through the clipboard, then the previous clipboard text is restored. If Windows clipboard history or sync is on, dictations can appear there. |
-| Microphone buttons | Read as USB HID reports, only from the device the user sets up. |
-| Model licence | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model. |
-| Hardware | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present. |
+| Question             | Answer                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where does audio go? | Nowhere. Speech is transcribed on the PC; no audio or text is sent anywhere.                                                                                                                                                                                                                                                                            |
+| Network use          | Only to download MedASR once from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks.                                                                                                                                                                                                         |
+| Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                    |
+| Data kept on the PC  | Settings and the last 5 dictations (text and audio; adjustable, or 0, in Settings → Privacy) under `%APPDATA%\com.aesplin.dictation`. Logs, with dictated text redacted, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
+| Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                               |
+| Clipboard            | Text is pasted through the clipboard, then the previous clipboard text is restored. If Windows clipboard history or sync is on, dictations can appear there.                                                                                                                                                                                            |
+| Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                         |
+| Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                 |
+| Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present.                                                                                                                                                                                                                      |
 
 ---
 
@@ -83,13 +94,13 @@ as the shortcut.
 Aesplin keeps Handy's Rust/Tauri backend and replaces the interface. The
 Aesplin-specific parts are:
 
-| Where | What |
-| --- | --- |
+| Where                             | What                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src-tauri/src/medical_format.rs` | Turns MedASR's spoken commands (`{period}`, `{new paragraph}`, `[IMPRESSION]`) into punctuation, line breaks and headings. Applied only when the loaded model's architecture is `medasr`. Unit-tested. |
-| `src-tauri/src/mic_button.rs` | Learns and listens to a dictation microphone's record button over USB HID. |
-| `src/aesplin/` | The interface: first-run setup and the single main window. All its text is in `strings.ts`. |
-| `src-tauri/src/settings.rs` | Medical-dictation defaults (English, keep the model loaded, soft start/stop sound, no update checks). |
-| `scripts/make_icons.py` | Draws the app and tray icons. |
+| `src-tauri/src/mic_button.rs`     | Learns and listens to a dictation microphone's record button over USB HID.                                                                                                                             |
+| `src/aesplin/`                    | The interface: first-run setup and the single main window. All its text is in `strings.ts`.                                                                                                            |
+| `src-tauri/src/settings.rs`       | Medical-dictation defaults (English, keep the model loaded, soft start/stop sound, no update checks).                                                                                                  |
+| `scripts/make_icons.py`           | Builds the app icon from the Aesplin artwork (`src-tauri/icons/brand-source.jpg`) and draws the tray icons.                                                                                            |
 
 Handy's other screens (model picker, post-processing, debug pages) remain in
 the source but are no longer shown, which keeps upstream merges easy.

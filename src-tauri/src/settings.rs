@@ -576,6 +576,15 @@ pub struct AppSettings {
     /// transcribe shortcut. See `mic_button`.
     #[serde(default)]
     pub mic_button: Option<crate::mic_button::MicButtonBinding>,
+    /// Aesplin: the small always-on-top microphone (see `floating_mic`).
+    #[serde(default = "default_floating_mic")]
+    pub floating_mic: bool,
+    #[serde(default)]
+    pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
+}
+
+fn default_floating_mic() -> bool {
+    true
 }
 
 fn default_model() -> String {
@@ -965,8 +974,10 @@ const AESPLIN_FEEDBACK_VOLUME: f32 = 0.4;
 const AESPLIN_UPDATES_DISABLED: bool = true;
 
 pub fn get_default_settings() -> AppSettings {
+    // Aesplin: hold Ctrl + Windows key, the same push-to-talk as Wispr Flow,
+    // so people who know one know the other.
     #[cfg(target_os = "windows")]
-    let default_shortcut = "ctrl+space";
+    let default_shortcut = "ctrl+win";
     #[cfg(target_os = "macos")]
     let default_shortcut = "option+space";
     #[cfg(target_os = "linux")]
@@ -1090,8 +1101,11 @@ pub fn get_default_settings() -> AppSettings {
         long_form_chunking: default_long_form_chunking(),
         language_detection: LanguageDetectionMode::default(),
         language_detection_window_secs: default_language_detection_window_secs(),
-        overlay_style: default_overlay_style(),
+        // Aesplin: the floating microphone replaces the recording pill.
+        overlay_style: OverlayStyle::None,
         mic_button: None,
+        floating_mic: true,
+        floating_mic_position: None,
     }
 }
 
@@ -1840,9 +1854,11 @@ mod tests {
 
     #[cfg(not(target_os = "linux"))]
     #[test]
-    fn default_overlay_style_is_live_when_overlay_defaults_on() {
+    fn default_overlay_style_is_off_because_the_floating_mic_shows_state() {
+        // Aesplin: the floating microphone replaces Handy's recording pill.
         let settings = get_default_settings();
-        assert_eq!(settings.overlay_style, OverlayStyle::Live);
+        assert_eq!(settings.overlay_style, OverlayStyle::None);
+        assert!(settings.floating_mic);
     }
 
     #[test]

@@ -31,19 +31,18 @@ export const MicMark: React.FC<{ className?: string; title?: string }> = ({
   </svg>
 );
 
-/** Logo tile and name, for the window header and setup. */
+/** Logo (the Aesplin artwork) and name, for the window header and setup. */
 export const Brand: React.FC<{ size?: "sm" | "lg" }> = ({ size = "sm" }) => {
-  const tile =
-    size === "lg" ? "w-12 h-12 rounded-[12px]" : "w-8 h-8 rounded-[8px]";
-  const icon = size === "lg" ? "w-7 h-7" : "w-5 h-5";
+  const tile = size === "lg" ? "w-12 h-12" : "w-9 h-9";
   const name = size === "lg" ? "text-[26px]" : "text-[17px]";
   return (
     <div className="flex items-center gap-2.5">
-      <span
-        className={`${tile} flex items-center justify-center bg-background-ui text-white shadow-sm`}
-      >
-        <MicMark className={icon} />
-      </span>
+      <img
+        src="/aesplin-logo.png"
+        alt=""
+        className={`${tile} shrink-0`}
+        draggable={false}
+      />
       <span className={`${name} font-semibold tracking-tight`}>{APP_NAME}</span>
     </div>
   );
