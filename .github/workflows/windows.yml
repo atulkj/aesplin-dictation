@@ -1,6 +1,7 @@
 name: Windows installer
 
-# Builds the per-user Windows installer (no admin rights needed to install).
+# Builds the per-user Windows installer (no admin rights needed to install)
+# and a portable folder that runs without installing.
 # Every push and pull request uploads it as a downloadable artifact;
 # pushing a tag such as v0.1.0 also attaches it to a GitHub release.
 
@@ -84,9 +85,51 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-      - name: Attach installer to the release
+      # The same app as a folder that runs without installing. The `portable`
+      # marker (its text is checked by src-tauri/src/portable.rs) keeps
+      # settings, history and MedASR in a Data folder beside aesplin.exe.
+      # The layout matches the installer's (tauri.windows.conf.json).
+      - name: Make the portable folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = "portable/Aesplin"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          # Cargo names the binary after the crate (handy); the installer
+          # renames it to mainBinaryName. Take whichever the build left.
+          $exe = @("src-tauri/target/release/aesplin.exe", "src-tauri/target/release/handy.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "No app binary in target/release" }
+          Copy-Item $exe "$out/aesplin.exe"
+          Copy-Item src-tauri/transcribe-libs/* $out -Recurse
+          Copy-Item src-tauri/resources "$out/resources" -Recurse
+          Set-Content -Path "$out/portable" -Value "Handy Portable Mode" -NoNewline
+          Set-Content -Path "$out/README.txt" -Value @"
+          Aesplin (portable)
+
+          Double-click aesplin.exe. Nothing is installed: settings, history and
+          the MedASR model are kept in the Data folder next to it, so you can copy
+          this whole folder to another computer or a USB stick.
+
+          Needs Windows 10 or 11 (they include the WebView2 component it uses).
+          If Windows says it protected your PC, choose More info, then Run anyway.
+          "@
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          Compress-Archive -Path $out -DestinationPath "portable/Aesplin_${version}_x64_portable.zip"
+          if (-not (Test-Path "$out/aesplin.exe")) { throw "aesplin.exe missing" }
+
+      - name: Upload portable folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aesplin-windows-portable
+          path: portable/Aesplin
+          if-no-files-found: error
+
+      - name: Attach installer and portable zip to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: src-tauri/target/release/bundle/nsis/*.exe
+          files: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            portable/*.zip
           draft: true

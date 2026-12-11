@@ -194,13 +194,13 @@ Function PageInstallType
   ${NSD_CreateRadioButton} 30u 35u -30u 12u "Normal Installation (recommended)"
   Pop $InstallTypeRadioNormal
 
-  ${NSD_CreateLabel} 44u 49u -44u 20u "Installs to your system with Start Menu shortcuts, uninstaller, and auto-update support."
+  ${NSD_CreateLabel} 44u 49u -44u 20u "Installs for you, with a Start menu shortcut and an uninstaller."
   Pop $0
 
   ${NSD_CreateRadioButton} 30u 75u -30u 12u "Portable Installation"
   Pop $InstallTypeRadioPortable
 
-  ${NSD_CreateLabel} 44u 89u -44u 20u "Self-contained folder with no registry changes, shortcuts, or uninstaller. Data stored next to the app."
+  ${NSD_CreateLabel} 44u 89u -44u 20u "One folder you can copy or carry on a USB stick. Settings and MedASR are kept inside it. No shortcuts or uninstaller."
   Pop $0
 
   ; Pre-select based on current state

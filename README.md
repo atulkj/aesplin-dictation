@@ -31,6 +31,13 @@ cut down to one model and one simple window, with the formatting MedASR needs.
    agreeing to Google's MedASR terms, downloading MedASR and choosing your
    microphone, and a practice dictation.
 
+**Without installing (portable):** download
+`Aesplin_x.y.z_x64_portable.zip` instead (the build artifact is
+_Aesplin-windows-portable_), unzip it anywhere, even a USB stick, and run
+`aesplin.exe`. Settings, history and MedASR are kept in a `Data` folder beside
+it, so the folder can be copied to another computer. The installer also offers
+a portable install on its second page.
+
 ### Dictating
 
 - **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
