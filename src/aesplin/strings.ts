@@ -1,6 +1,8 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
+import type { ShortcutActivation } from "@/bindings";
+
 export const APP_NAME = "Aesplin Dictation";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
 export const MODEL_ID = "handy-computer/medasr-gguf/medasr-Q8_0.gguf";
@@ -94,7 +96,8 @@ export const S = {
     floatingMicHint:
       "Or use the floating microphone on your screen: hold it, or click it to start and stop.",
     change: "Change",
-    micButton: (name: string) => `Microphone button: ${name}`,
+    micButton: (name: string, behaviour: string) =>
+      `Microphone button: ${name}. ${behaviour}`,
     whereTitle: "Where does the text go?",
     whereBody:
       "Wherever your cursor is. Click into the EMR field first, then dictate. Say punctuation (“period”, “comma”) and “new paragraph”.",
@@ -138,6 +141,12 @@ export const S = {
       "No button press was detected. Make sure the microphone is plugged in, then try again.",
     keystrokeTip:
       "If your microphone's software can make the button send a key instead, choose that key as the shortcut above.",
+    behaviourTitle: "Microphone button behaviour",
+    behaviourDescription:
+      "How the record button starts and stops dictation. This is separate from the keyboard shortcut.",
+    holdOrToggle: "Hold, or press once",
+    pushToTalk: "Hold",
+    toggle: "Toggle",
   },
 
   history: {
@@ -184,6 +193,26 @@ export const S = {
     },
   },
 };
+
+/** The microphone button's own behaviours. Double-tap is left out: one
+ * press of a button already means "start". */
+export const MIC_BUTTON_BEHAVIOURS: {
+  value: ShortcutActivation;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "hold_or_toggle",
+    label: S.micButton.holdOrToggle,
+    description: S.dictate.holdOrToggle,
+  },
+  {
+    value: "push_to_talk",
+    label: S.micButton.pushToTalk,
+    description: S.dictate.pushToTalk,
+  },
+  { value: "toggle", label: S.micButton.toggle, description: S.dictate.toggle },
+];
 
 /** Spoken commands and what they produce, for the Help table. */
 export const SPOKEN_COMMANDS: [string, string][] = [

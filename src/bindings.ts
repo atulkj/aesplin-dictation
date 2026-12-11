@@ -1075,6 +1075,13 @@ async forgetMicButton() : Promise<void> {
     await TAURI_INVOKE("forget_mic_button");
 },
 /**
+ * Sets how the microphone button starts and stops dictation, apart from
+ * the keyboard shortcut.
+ */
+async changeMicButtonActivationSetting(activation: ShortcutActivation) : Promise<void> {
+    await TAURI_INVOKE("change_mic_button_activation_setting", { activation });
+},
+/**
  * The floating microphone was pressed (`true`) or released (`false`).
  * Works exactly like the dictation shortcut: hold to talk, or tap to start
  * and tap again to stop.
@@ -1218,6 +1225,11 @@ overlay_style?: OverlayStyle;
  * transcribe shortcut. See `mic_button`.
  */
 mic_button?: MicButtonBinding | null; 
+/**
+ * Aesplin: how the microphone button starts and stops dictation, set
+ * apart from the keyboard shortcut's `shortcut_activation`.
+ */
+mic_button_activation?: ShortcutActivation; 
 /**
  * Aesplin: the small always-on-top microphone (see `floating_mic`).
  */
