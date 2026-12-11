@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Tự động",
           "pushToTalk": "Giữ",
-          "toggle": "Bật/tắt"
+          "toggle": "Bật/tắt",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Giữ để ghi âm hoặc nhấn nhanh để bật/tắt",
           "push_to_talk": "Ghi âm trong lúc bạn giữ phím tắt",
-          "toggle": "Nhấn phím tắt để bắt đầu ghi âm, nhấn lại để dừng"
+          "toggle": "Nhấn phím tắt để bắt đầu ghi âm, nhấn lại để dừng",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

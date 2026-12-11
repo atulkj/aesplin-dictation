@@ -144,14 +144,16 @@ const DictateTab: React.FC<{
   const [text, setText] = useState("");
 
   const binding = getSetting("bindings")?.transcribe?.current_binding ?? "";
-  const activation = getSetting("shortcut_activation") ?? "hold_or_toggle";
+  const activation = getSetting("shortcut_activation") ?? "hold_or_double_tap";
   const micButton = getSetting("mic_button") ?? null;
   const activationText =
     activation === "push_to_talk"
       ? S.dictate.pushToTalk
       : activation === "toggle"
         ? S.dictate.toggle
-        : S.dictate.holdOrToggle;
+        : activation === "hold_or_toggle"
+          ? S.dictate.holdOrToggle
+          : S.dictate.holdOrDoubleTap;
 
   const active = status === "recording" || status === "transcribing";
   const circle =

@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "自动",
           "pushToTalk": "按住",
-          "toggle": "切换"
+          "toggle": "切换",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "按住录音，或轻按切换",
           "push_to_talk": "按住快捷键期间录音",
-          "toggle": "轻按快捷键开始录音，再次轻按停止"
+          "toggle": "轻按快捷键开始录音，再次轻按停止",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

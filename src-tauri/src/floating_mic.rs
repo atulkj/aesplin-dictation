@@ -19,6 +19,8 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use crate::settings::{get_settings, write_settings};
 
 pub const LABEL: &str = "floating_mic";
+/// How presses of the floating microphone name themselves to the shortcut handler.
+pub const SOURCE: &str = "floating-mic";
 /// Logical size: a grip strip and a round microphone button.
 const WIDTH: f64 = 74.0;
 const HEIGHT: f64 = 52.0;
@@ -184,7 +186,7 @@ fn remember_position(app: &AppHandle, physical_x: i32, physical_y: i32) {
 #[tauri::command]
 #[specta::specta]
 pub fn floating_mic_press(app: AppHandle, pressed: bool) {
-    crate::shortcut::handler::handle_shortcut_event(&app, "transcribe", "floating-mic", pressed);
+    crate::shortcut::handler::handle_shortcut_event(&app, "transcribe", SOURCE, pressed);
 }
 
 /// Turns the floating microphone on or off.

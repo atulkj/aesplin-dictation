@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatisch",
           "pushToTalk": "Halten",
-          "toggle": "Umschalten"
+          "toggle": "Umschalten",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Gedrückt halten zum Aufnehmen oder antippen zum Umschalten",
           "push_to_talk": "Nimmt auf, solange die Tastenkombination gedrückt bleibt",
-          "toggle": "Tastenkombination antippen, um die Aufnahme zu starten, erneut antippen zum Stoppen"
+          "toggle": "Tastenkombination antippen, um die Aufnahme zu starten, erneut antippen zum Stoppen",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

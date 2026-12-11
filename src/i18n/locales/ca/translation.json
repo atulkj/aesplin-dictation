@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automàtic",
           "pushToTalk": "Mantén premuda",
-          "toggle": "Commuta"
+          "toggle": "Commuta",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Manteniu-la premuda per enregistrar o feu una pulsació breu per iniciar o aturar l'enregistrament",
           "push_to_talk": "Enregistreu mentre manteniu premuda la drecera",
-          "toggle": "Premeu la drecera per iniciar l'enregistrament i torneu-la a prémer per aturar-lo"
+          "toggle": "Premeu la drecera per iniciar l'enregistrament i torneu-la a prémer per aturar-lo",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

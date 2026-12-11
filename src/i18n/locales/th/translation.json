@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "อัตโนมัติ",
           "pushToTalk": "กดค้าง",
-          "toggle": "สลับเปิด-ปิด"
+          "toggle": "สลับเปิด-ปิด",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "กดค้างเพื่อบันทึกเสียง หรือกดครั้งเดียวเพื่อสลับเปิด-ปิด",
           "push_to_talk": "บันทึกเสียงระหว่างที่กดปุ่มลัดค้างไว้",
-          "toggle": "กดปุ่มลัดครั้งเดียวเพื่อเริ่มบันทึกเสียง และกดอีกครั้งเพื่อหยุด"
+          "toggle": "กดปุ่มลัดครั้งเดียวเพื่อเริ่มบันทึกเสียง และกดอีกครั้งเพื่อหยุด",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

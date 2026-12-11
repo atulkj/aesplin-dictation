@@ -181,8 +181,12 @@ pub enum ShortcutActivation {
     /// Hold to record and release to stop, or tap to keep recording until the
     /// next press. Which one it was is decided by how long the key was held
     /// (`hold_threshold_ms`).
-    #[default]
     HoldOrToggle,
+    /// Wispr Flow's behaviour: hold to record and release to stop, or
+    /// double-tap to keep recording until the next press. A single short tap
+    /// does nothing (the moment it recorded is discarded).
+    #[default]
+    HoldOrDoubleTap,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
@@ -1585,7 +1589,7 @@ mod tests {
             .expect("all AppSettings fields need serde defaults");
         assert_eq!(
             settings.shortcut_activation,
-            ShortcutActivation::HoldOrToggle
+            ShortcutActivation::HoldOrDoubleTap
         );
         assert_eq!(settings.hold_threshold_ms, default_hold_threshold_ms());
         assert!(!settings.audio_feedback);
@@ -2038,14 +2042,14 @@ mod tests {
     }
 
     #[test]
-    fn shortcut_activation_defaults_to_hold_or_toggle_without_legacy_key() {
+    fn shortcut_activation_defaults_to_hold_or_double_tap_without_legacy_key() {
         let mut settings = get_default_settings();
         let raw = serde_json::json!({ "selected_model": "" });
 
         apply_settings_migrations(&mut settings, &raw);
         assert_eq!(
             settings.shortcut_activation,
-            ShortcutActivation::HoldOrToggle
+            ShortcutActivation::HoldOrDoubleTap
         );
     }
 

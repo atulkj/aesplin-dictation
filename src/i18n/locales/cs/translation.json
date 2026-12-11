@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automaticky",
           "pushToTalk": "Podržet",
-          "toggle": "Přepínat"
+          "toggle": "Přepínat",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Podržte pro nahrávání nebo klepněte pro přepnutí",
           "push_to_talk": "Nahrává, dokud držíte zkratku",
-          "toggle": "Klepněte na zkratku pro zahájení nahrávání, klepněte znovu pro zastavení"
+          "toggle": "Klepněte na zkratku pro zahájení nahrávání, klepněte znovu pro zastavení",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

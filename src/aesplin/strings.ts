@@ -59,7 +59,8 @@ export const S = {
     trySay: "Try saying:",
     tryExample: "“Impression colon no acute findings period”",
     tryPlaceholder: "Your words will appear here…",
-    tapNote: "You can also tap the shortcut once to start, and again to stop.",
+    tapNote:
+      "For longer dictation, double-tap the shortcut to keep listening, then press it once to stop.",
     autostart: "Start Aesplin when I sign in to Windows",
     finish: "Finish",
   },
@@ -86,6 +87,8 @@ export const S = {
 
   dictate: {
     shortcutLabel: "Your dictation shortcut",
+    holdOrDoubleTap:
+      "Hold to talk and let go. For longer dictation, double-tap to keep listening, then press once to stop.",
     holdOrToggle:
       "Hold to talk and let go, or tap once to start and again to stop.",
     pushToTalk: "Hold to talk, let go to stop.",

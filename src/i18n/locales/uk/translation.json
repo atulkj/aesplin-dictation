@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Автоматично",
           "pushToTalk": "Утримання",
-          "toggle": "Перемикання"
+          "toggle": "Перемикання",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Утримуйте для запису або натисніть коротко для перемикання",
           "push_to_talk": "Записує, поки комбінація клавіш утримується",
-          "toggle": "Натисніть комбінацію клавіш, щоб почати запис, натисніть ще раз, щоб зупинити"
+          "toggle": "Натисніть комбінацію клавіш, щоб почати запис, натисніть ще раз, щоб зупинити",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

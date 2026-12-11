@@ -24,6 +24,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::settings::{get_settings, write_settings};
 
+/// How presses of the dictation-mic button name themselves to the shortcut handler.
+pub const SOURCE: &str = "mic-button";
+
 /// A learned microphone button: which device, and which bit of its input
 /// report is the button.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
@@ -282,7 +285,7 @@ fn read_button(
                     crate::shortcut::handler::handle_shortcut_event(
                         app,
                         "transcribe",
-                        "mic-button",
+                        SOURCE,
                         false,
                     );
                 }
@@ -294,12 +297,7 @@ fn read_button(
         }
         if let Some(pressed) = edges.feed(binding, &buf[..len]) {
             debug!("Microphone button {}", if pressed { "down" } else { "up" });
-            crate::shortcut::handler::handle_shortcut_event(
-                app,
-                "transcribe",
-                "mic-button",
-                pressed,
-            );
+            crate::shortcut::handler::handle_shortcut_event(app, "transcribe", SOURCE, pressed);
         }
     }
 }

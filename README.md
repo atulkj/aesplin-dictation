@@ -34,7 +34,9 @@ cut down to one model and one simple window, with the formatting MedASR needs.
 ### Dictating
 
 - **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
-  Flow), speak, and let go. Or **tap** it once to start and again to stop.
+  Flow), speak, and let go. For longer dictation, **double-tap** it to keep
+  listening, then press it once to stop. A single quick tap does nothing.
+  (Settings → Shortcut Behavior can switch to a single tap instead.)
 - Or use the **floating microphone**, a small button that stays in the
   bottom-right corner of your screen like the DragonBar. It is blue when
   ready, red while listening and amber while writing. Hold it to dictate, or

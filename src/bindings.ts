@@ -1536,7 +1536,13 @@ export type ShortcutActivation =
  * next press. Which one it was is decided by how long the key was held
  * (`hold_threshold_ms`).
  */
-"hold_or_toggle"
+"hold_or_toggle" | 
+/**
+ * Wispr Flow's behaviour: hold to record and release to stop, or
+ * double-tap to keep recording until the next press. A single short tap
+ * does nothing (the moment it recorded is discarded).
+ */
+"hold_or_double_tap"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
 /**

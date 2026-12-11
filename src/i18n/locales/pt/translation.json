@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automático",
           "pushToTalk": "Segurar",
-          "toggle": "Alternar"
+          "toggle": "Alternar",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Segure para gravar ou toque para alternar",
           "push_to_talk": "Grava enquanto você mantém o atalho pressionado",
-          "toggle": "Toque no atalho para começar a gravar, toque novamente para parar"
+          "toggle": "Toque no atalho para começar a gravar, toque novamente para parar",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

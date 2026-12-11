@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatico",
           "pushToTalk": "Tieni premuto",
-          "toggle": "Alterna"
+          "toggle": "Alterna",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Tieni premuto per registrare o tocca per alternare",
           "push_to_talk": "Registra finché tieni premuta la scorciatoia",
-          "toggle": "Tocca la scorciatoia per avviare la registrazione, tocca di nuovo per fermarla"
+          "toggle": "Tocca la scorciatoia per avviare la registrazione, tocca di nuovo per fermarla",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

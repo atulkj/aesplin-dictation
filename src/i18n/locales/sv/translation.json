@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatiskt",
           "pushToTalk": "Håll",
-          "toggle": "Växla"
+          "toggle": "Växla",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Håll nere för att spela in eller tryck kort för att växla",
           "push_to_talk": "Spelar in så länge du håller genvägen nedtryckt",
-          "toggle": "Tryck på genvägen för att starta inspelningen, tryck igen för att stoppa"
+          "toggle": "Tryck på genvägen för att starta inspelningen, tryck igen för att stoppa",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

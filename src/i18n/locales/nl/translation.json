@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatisch",
           "pushToTalk": "Vasthouden",
-          "toggle": "Schakelen"
+          "toggle": "Schakelen",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Houd ingedrukt om op te nemen of tik om te schakelen",
           "push_to_talk": "Neemt op zolang je de sneltoets ingedrukt houdt",
-          "toggle": "Tik op de sneltoets om de opname te starten, tik opnieuw om te stoppen"
+          "toggle": "Tik op de sneltoets om de opname te starten, tik opnieuw om te stoppen",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

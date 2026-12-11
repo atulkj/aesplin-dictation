@@ -378,14 +378,16 @@
       },
       "shortcutActivation": {
         "title": "Shortcut Behavior",
-        "description": "Choose how the transcribe shortcut starts and stops recording.",
+        "description": "How the dictation shortcut starts and stops dictation. The floating microphone and a microphone button always start and stop with one click.",
         "options": {
-          "holdOrToggle": "Auto",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)",
+          "holdOrToggle": "Hold, or tap once",
           "pushToTalk": "Hold",
           "toggle": "Toggle"
         },
         "descriptions": {
-          "hold_or_toggle": "Hold to record or tap to toggle",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again.",
+          "hold_or_toggle": "Hold to talk and let go. Or tap once to start and again to stop.",
           "push_to_talk": "Records while you hold the shortcut",
           "toggle": "Tap the shortcut to start recording, tap again to stop"
         }

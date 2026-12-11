@@ -9,9 +9,21 @@ use tauri::{AppHandle, Manager};
 
 use crate::actions::ACTION_MAP;
 use crate::managers::audio::AudioRecordingManager;
-use crate::settings::get_settings;
+use crate::settings::{get_settings, ShortcutActivation};
 use crate::transcription_coordinator::is_transcribe_binding;
 use crate::TranscriptionCoordinator;
+
+/// The floating microphone and a dictation-mic button are pressed on
+/// purpose, so a single click or press starts and stops dictation there;
+/// double-tapping is only for the keyboard shortcut.
+fn activation_for_source(setting: ShortcutActivation, source: &str) -> ShortcutActivation {
+    let is_button = source == crate::floating_mic::SOURCE || source == crate::mic_button::SOURCE;
+    if is_button && setting == ShortcutActivation::HoldOrDoubleTap {
+        ShortcutActivation::HoldOrToggle
+    } else {
+        setting
+    }
+}
 
 /// Handle a shortcut event from either implementation.
 ///
@@ -41,7 +53,7 @@ pub fn handle_shortcut_event(
                 binding_id,
                 hotkey_string,
                 is_pressed,
-                settings.shortcut_activation,
+                activation_for_source(settings.shortcut_activation, hotkey_string),
                 std::time::Duration::from_millis(settings.hold_threshold_ms),
             );
         } else {
@@ -72,5 +84,29 @@ pub fn handle_shortcut_event(
         action.start(app, binding_id, hotkey_string);
     } else {
         action.stop(app, binding_id, hotkey_string);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buttons_toggle_on_a_single_click_when_the_keyboard_double_taps() {
+        let mode = ShortcutActivation::HoldOrDoubleTap;
+        assert_eq!(
+            activation_for_source(mode, crate::floating_mic::SOURCE),
+            ShortcutActivation::HoldOrToggle
+        );
+        assert_eq!(
+            activation_for_source(mode, crate::mic_button::SOURCE),
+            ShortcutActivation::HoldOrToggle
+        );
+        assert_eq!(activation_for_source(mode, "ctrl+win"), mode);
+        // Any other choice applies everywhere.
+        assert_eq!(
+            activation_for_source(ShortcutActivation::PushToTalk, crate::floating_mic::SOURCE),
+            ShortcutActivation::PushToTalk
+        );
     }
 }

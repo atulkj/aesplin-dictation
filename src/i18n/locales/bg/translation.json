@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Автоматично",
           "pushToTalk": "Задържане",
-          "toggle": "Превключване"
+          "toggle": "Превключване",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Задръжте за запис или натиснете кратко за превключване",
           "push_to_talk": "Записва, докато държите комбинацията натисната",
-          "toggle": "Натиснете кратко комбинацията, за да започне записът, и отново, за да спре"
+          "toggle": "Натиснете кратко комбинацията, за да започне записът, и отново, за да спре",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

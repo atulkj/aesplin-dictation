@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Ավտոմատ",
           "pushToTalk": "Սեղմած պահել",
-          "toggle": "Փոխանջատել"
+          "toggle": "Փոխանջատել",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Սեղմած պահեք՝ ձայնագրելու համար, կամ սեղմեք՝ փոխանջատելու համար",
           "push_to_talk": "Ձայնագրում է, քանի դեռ սեղմած եք պահում դյուրանցումը",
-          "toggle": "Սեղմեք դյուրանցումը՝ ձայնագրումը սկսելու, և կրկին սեղմեք՝ դադարեցնելու համար"
+          "toggle": "Սեղմեք դյուրանցումը՝ ձայնագրումը սկսելու, և կրկին սեղմեք՝ դադարեցնելու համար",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

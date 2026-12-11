@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "自動",
           "pushToTalk": "長押し",
-          "toggle": "切り替え"
+          "toggle": "切り替え",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "長押しで録音、タップで切り替え",
           "push_to_talk": "ショートカットを押している間だけ録音します",
-          "toggle": "ショートカットをタップすると録音を開始し、もう一度タップすると停止します"
+          "toggle": "ショートカットをタップすると録音を開始し、もう一度タップすると停止します",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

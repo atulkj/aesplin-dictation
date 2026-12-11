@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatisk",
           "pushToTalk": "Hold",
-          "toggle": "Skift"
+          "toggle": "Skift",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Hold nede for at optage, eller tryk kort for at slå til/fra",
           "push_to_talk": "Optager, mens du holder genvejen nede",
-          "toggle": "Tryk på genvejen for at starte optagelsen, tryk igen for at stoppe"
+          "toggle": "Tryk på genvejen for at starte optagelsen, tryk igen for at stoppe",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

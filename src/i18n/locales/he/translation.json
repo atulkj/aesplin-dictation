@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "אוטומטי",
           "pushToTalk": "לחיצה ארוכה",
-          "toggle": "החלפת מצב"
+          "toggle": "החלפת מצב",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "לחצו לחיצה ארוכה כדי להקליט או הקישו כדי להחליף מצב",
           "push_to_talk": "מקליט כל עוד קיצור הדרך לחוץ",
-          "toggle": "הקישו על קיצור הדרך כדי להתחיל להקליט, והקישו שוב כדי לעצור"
+          "toggle": "הקישו על קיצור הדרך כדי להתחיל להקליט, והקישו שוב כדי לעצור",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },

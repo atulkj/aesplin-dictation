@@ -382,12 +382,14 @@
         "options": {
           "holdOrToggle": "Automatikus",
           "pushToTalk": "Nyomva tartás",
-          "toggle": "Koppintás"
+          "toggle": "Koppintás",
+          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)"
         },
         "descriptions": {
           "hold_or_toggle": "Tartsd nyomva a felvételhez, vagy koppints az indításhoz és a leállításhoz",
           "push_to_talk": "Addig rögzít, amíg nyomva tartod a billentyűparancsot",
-          "toggle": "Koppints a billentyűparancsra a felvétel indításához, és újra a leállításához"
+          "toggle": "Koppints a billentyűparancsra a felvétel indításához, és újra a leállításához",
+          "hold_or_double_tap": "Hold to talk and let go. Or double-tap to keep listening until you press it again."
         }
       }
     },
