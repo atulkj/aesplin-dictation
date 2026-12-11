@@ -13,6 +13,10 @@ guidance below is Handy's and still applies to the backend. Differences:
   Handy's other screens are still in `src/components/` but unused.
 - `src-tauri/src/medical_format.rs` formats MedASR's spoken commands; keep its
   tests passing. `src-tauri/src/mic_button.rs` handles dictation-mic buttons.
+- `src-tauri/src/floating_mic.rs` plus `src/floating-mic/` is the always-on-top
+  microphone (Dragon-style). It shows the `dictation-state` event that
+  `tray::set_tray_state` emits and replaces the recording pill (off by default).
+  The app's close handler hides windows, so it is shown and hidden, not closed.
 - English only: only `src/i18n/locales/en` is bundled.
 - No updater: `AESPLIN_UPDATES_DISABLED` in `settings.rs`.
 - Releases: Windows only, built by `.github/workflows/windows.yml`.
