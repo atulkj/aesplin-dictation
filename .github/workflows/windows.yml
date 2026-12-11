@@ -78,6 +78,14 @@ jobs:
       - name: Build the installer
         run: bun run tauri build --bundles nsis
 
+      # The installer is named after productName ("Aesplin Dictation"). Use a
+      # hyphen, not a space, so the download keeps the same name on GitHub.
+      - name: Name the installer
+        shell: pwsh
+        run: |
+          Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" |
+            Rename-Item -NewName { $_.Name -replace ' ', '-' }
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -93,7 +101,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $out = "portable/Aesplin"
+          $out = "portable/Aesplin Dictation"
           New-Item -ItemType Directory -Force $out | Out-Null
           # Cargo names the binary after the crate (handy); the installer
           # renames it to mainBinaryName. Take whichever the build left.
@@ -105,7 +113,7 @@ jobs:
           Copy-Item src-tauri/resources "$out/resources" -Recurse
           Set-Content -Path "$out/portable" -Value "Handy Portable Mode" -NoNewline
           Set-Content -Path "$out/README.txt" -Value @"
-          Aesplin (portable)
+          Aesplin Dictation (portable)
 
           Double-click aesplin.exe. Nothing is installed: settings, history and
           the MedASR model are kept in the Data folder next to it, so you can copy
@@ -115,14 +123,14 @@ jobs:
           If Windows says it protected your PC, choose More info, then Run anyway.
           "@
           $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
-          Compress-Archive -Path $out -DestinationPath "portable/Aesplin_${version}_x64_portable.zip"
+          Compress-Archive -Path $out -DestinationPath "portable/Aesplin-Dictation_${version}_x64_portable.zip"
           if (-not (Test-Path "$out/aesplin.exe")) { throw "aesplin.exe missing" }
 
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:
           name: Aesplin-windows-portable
-          path: portable/Aesplin
+          path: portable/Aesplin Dictation
           if-no-files-found: error
 
       - name: Attach installer and portable zip to the release

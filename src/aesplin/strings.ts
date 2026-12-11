@@ -1,7 +1,7 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
-export const APP_NAME = "Aesplin";
+export const APP_NAME = "Aesplin Dictation";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
 export const MODEL_ID = "handy-computer/medasr-gguf/medasr-Q8_0.gguf";
 const MEDASR_REPO = "handy-computer/medasr-gguf/";
@@ -18,7 +18,7 @@ export const S = {
 
   setup: {
     step: (n: number, of: number) => `Step ${n} of ${of}`,
-    welcomeTitle: "Welcome to Aesplin",
+    welcomeTitle: `Welcome to ${APP_NAME}`,
     welcomeBody:
       "Aesplin types what you dictate wherever your cursor is: your EMR, a letter, an email. It uses MedASR, Google's speech model trained on medical dictation, and runs entirely on this computer. Your voice is never sent anywhere.",
     termsTitle: "Before MedASR is downloaded (about 130 MB)",
@@ -172,9 +172,8 @@ export const S = {
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",
-    version: (v: string) => `Aesplin ${v}`,
-    aboutBody:
-      "Aesplin is Handy, the free, open-source dictation app, customised for medical dictation. It runs Google's MedASR model on this computer through transcribe.cpp.",
+    version: (v: string) => `${APP_NAME} ${v}`,
+    aboutBody: `${APP_NAME} is Handy, the free, open-source dictation app, customised for medical dictation. It runs Google's MedASR model on this computer through transcribe.cpp.`,
     disclaimer:
       "Aesplin is a typing aid, not a medical device. You are responsible for reviewing everything it types.",
     medasrCredit:

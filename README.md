@@ -1,4 +1,4 @@
-# Aesplin
+# Aesplin Dictation
 
 **Medical dictation that runs on your own computer.** Hold a key (or the button on
 your dictation microphone), speak, let go, and the text is typed wherever your
@@ -32,7 +32,7 @@ is useful to you, consider [supporting Handy](https://handy.computer/donate).
 
 ### Install (Windows 10 or 11)
 
-1. Download `Aesplin_x.y.z_x64-setup.exe` from the
+1. Download `Aesplin-Dictation_x.y.z_x64-setup.exe` from the
    [Releases](../../releases) page (or from a build's artifacts).
 2. Run it. It installs for your Windows account only, so **no administrator
    rights are needed**. If Windows SmartScreen says it "protected your PC",
@@ -42,7 +42,7 @@ is useful to you, consider [supporting Handy](https://handy.computer/donate).
    microphone, and a practice dictation.
 
 **Without installing (portable):** download
-`Aesplin_x.y.z_x64_portable.zip` instead (the build artifact is
+`Aesplin-Dictation_x.y.z_x64_portable.zip` instead (the build artifact is
 _Aesplin-windows-portable_), unzip it anywhere, even a USB stick, and run
 `aesplin.exe`. Settings, history and MedASR are kept in a `Data` folder beside
 it, so the folder can be copied to another computer. The installer also offers
@@ -98,7 +98,7 @@ while Dragon is running, close Dragon and try again.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Where does audio go? | Nowhere. Speech is transcribed on the PC; no audio or text is sent anywhere.                                                                                                                                                                                                                                                                            |
 | Network use          | Only to download MedASR once from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks.                                                                                                                                                                                                         |
-| Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                    |
+| Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin Dictation`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                          |
 | Data kept on the PC  | Settings and the last 5 dictations (text and audio; adjustable, or 0, in Settings → Privacy) under `%APPDATA%\com.aesplin.dictation`. Logs, with dictated text redacted, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
 | Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                               |
 | Clipboard            | Text is pasted through the clipboard, then the previous clipboard text is restored. If Windows clipboard history or sync is on, dictations can appear there.                                                                                                                                                                                            |
