@@ -12,6 +12,8 @@ export const TERMS_URL =
   "https://developers.google.com/health-ai-developer-foundations/terms";
 export const MEDASR_URL = "https://huggingface.co/google/medasr";
 export const HANDY_URL = "https://github.com/cjpais/Handy";
+/** Sent to the main window to switch tab, e.g. from the floating microphone. */
+export const OPEN_TAB_EVENT = "aesplin-open-tab";
 
 export const S = {
   tagline: "Medical dictation that runs on this computer",

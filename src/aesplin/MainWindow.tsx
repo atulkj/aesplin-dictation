@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import { commands, events, type HistoryEntry } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
@@ -27,6 +28,7 @@ import {
   isMedasrModel,
   MEDASR_URL,
   MODEL_ID,
+  OPEN_TAB_EVENT,
   S,
   SPOKEN_COMMANDS,
   TERMS_URL,
@@ -41,6 +43,16 @@ export const MainWindow: React.FC = () => {
   const { status, modelDownloaded } = useDictationStatus();
   const currentModel = useModelStore((s) => s.currentModel);
   const selectModel = useModelStore((s) => s.selectModel);
+
+  // The floating microphone's right-click opens a tab here.
+  useEffect(() => {
+    const unlisten = listen<Tab>(OPEN_TAB_EVENT, (e) => {
+      if (TABS.includes(e.payload)) setTab(e.payload);
+    });
+    return () => {
+      unlisten.then((u) => u());
+    };
+  }, []);
 
   // Self-heal: MedASR on disk but not selected (e.g. settings were reset).
   useEffect(() => {
