@@ -28,13 +28,7 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
-static LIST_MARKER: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(
-        r"(?i)\bnumber[ \t]+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d{1,2})\b[ \t]*[,.:;]?[ \t]*",
-    )
-    .unwrap()
-});
-
+/// One to twenty, in order: a word's position is its number.
 const NUMBER_WORDS: &[&str] = &[
     "one",
     "two",
@@ -57,6 +51,14 @@ const NUMBER_WORDS: &[&str] = &[
     "nineteen",
     "twenty",
 ];
+
+static LIST_MARKER: Lazy<Regex> = Lazy::new(|| {
+    let words = NUMBER_WORDS.join("|");
+    Regex::new(&format!(
+        r"(?i)\bnumber[ \t]+({words}|\d{{1,2}})\b[ \t]*[,.:;]?[ \t]*"
+    ))
+    .unwrap()
+});
 
 /// The item number for a word or digits, if it is 1 to 20.
 fn item_number(spoken: &str) -> Option<u32> {
