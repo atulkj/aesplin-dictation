@@ -1,8 +1,8 @@
 [package]
 name = "handy"
-version = "0.10.3"
-description = "Handy"
-authors = ["cjpais"]
+version = "0.1.0"
+description = "Aesplin medical dictation (based on Handy)"
+authors = ["Aesplin contributors", "cjpais (Handy)"]
 edition = "2021"
 license = "MIT"
 default-run = "handy"
@@ -89,6 +89,8 @@ transcribe-cpp = { version = "0.6.0", default-features = false, features = [
 handy-keys = "0.3.5"
 ferrous-opencc = "0.2.3"
 clap = { version = "4", features = ["derive"] }
+# Dictation microphone buttons (PowerMic, SpeechMike) read as USB HID reports.
+hidapi = "2.6.7"
 specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }

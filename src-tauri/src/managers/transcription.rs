@@ -1275,6 +1275,7 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
         setup.custom_words_prompted(),
         &output_language,
         &setup.languages,
+        setup.medical_format,
     )
 }
 
@@ -1282,6 +1283,9 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
 /// configured on the loaded model, and what post-processing needs to know.
 struct RunSetup {
     run_options: RunOptions,
+    /// The model writes MedASR-style dictation commands ("{period}",
+    /// "[IMPRESSION]"); they are formatted before the text is pasted.
+    medical_format: bool,
     /// The language every run uses, and how it was chosen.
     language: LanguageDecision,
     languages: Vec<String>,
@@ -1391,6 +1395,7 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, language: LanguageDecisi
 
     RunSetup {
         run_options,
+        medical_format: crate::medical_format::applies_to_arch(&info.arch),
         language,
         languages,
         applied_language_hint,
@@ -1692,6 +1697,7 @@ fn post_process_transcription_text(
     custom_words_already_prompted: bool,
     output_language: &OutputLanguageEvidence,
     supported_languages: &[String],
+    medical_format: bool,
 ) -> String {
     fail_open_text_transform(raw, |raw| {
         // Last-resort language evidence: confidence-gated detection from the
@@ -1739,6 +1745,24 @@ fn post_process_transcription_text(
         );
 
         let text = normalize_transcription_output(&without_fillers);
+        // MedASR's spoken commands become punctuation, headings and line
+        // breaks. Done last: the normalisation above collapses line breaks.
+        let text = if medical_format {
+            let formatted = crate::medical_format::format(&text);
+            if !formatted.unknown_commands.is_empty() {
+                info!(
+                    "Dropped unrecognised dictation commands: {:?}",
+                    formatted.unknown_commands
+                );
+            }
+            // A dictation of just "new paragraph" is a line break, not noise.
+            if formatted.text.contains('\n') && formatted.text.trim().is_empty() {
+                return formatted.text;
+            }
+            formatted.text
+        } else {
+            text
+        };
         // Short, wordless clips often come back as just "." or "?".
         if text.chars().any(char::is_alphanumeric) {
             text
@@ -2080,10 +2104,52 @@ mod tests {
                 false,
                 &evidence,
                 &languages(&["zh", "ja", "en"]),
+                false,
             );
 
             assert_eq!(result, "学校に行きます", "{evidence:?}");
         }
+    }
+
+    #[test]
+    fn medasr_commands_become_a_formatted_report() {
+        // Aesplin: the full text pipeline (fillers, normalisation, then the
+        // MedASR formatter) on the raw output Handy pasted unformatted.
+        let settings = AppSettings::default();
+        let raw = "[IMPRESSION] {colon} um No acute findings {period} {new paragraph} [PLAN] {colon} Start metoprolol 25 mg twice daily {period}";
+        let evidence = OutputLanguageEvidence::UserSelected("en".to_string());
+        let formatted = post_process_transcription_text(
+            raw.to_string(),
+            &settings,
+            false,
+            &evidence,
+            &languages(&["en"]),
+            true,
+        );
+        assert_eq!(
+            formatted,
+            "IMPRESSION: No acute findings.\n\nPLAN: Start metoprolol 25 mg twice daily."
+        );
+        // Other models' bracketed text ("[BLANK_AUDIO]") is never touched.
+        let other = post_process_transcription_text(
+            "[BLANK_AUDIO] hello".to_string(),
+            &settings,
+            false,
+            &evidence,
+            &languages(&["en"]),
+            false,
+        );
+        assert_eq!(other, "[BLANK_AUDIO] hello");
+        // A dictation of only "new paragraph" still produces a line break.
+        let only_break = post_process_transcription_text(
+            "{new paragraph}".to_string(),
+            &settings,
+            false,
+            &evidence,
+            &languages(&["en"]),
+            true,
+        );
+        assert_eq!(only_break, "\n\n");
     }
 
     #[test]
@@ -2100,6 +2166,7 @@ mod tests {
             false,
             &OutputLanguageEvidence::ModelDetected("en".to_string()),
             &languages(&["zh", "en", "ja"]),
+            false,
         );
 
         assert_eq!(
@@ -2137,6 +2204,7 @@ mod tests {
             false,
             &OutputLanguageEvidence::Unknown,
             &languages(&["zh", "en", "ja"]),
+            false,
         );
 
         assert_eq!(result, "我们今天下午一起去学校图书馆看书，然后再去吃晚饭。");
@@ -2159,6 +2227,7 @@ mod tests {
             false,
             &evidence,
             &supported,
+            false,
         );
 
         assert_eq!(
@@ -2211,6 +2280,7 @@ mod tests {
             false,
             &evidence,
             &languages(&["en", "pt"]),
+            false,
         );
 
         assert_eq!(evidence, OutputLanguageEvidence::Unknown);
@@ -2231,6 +2301,7 @@ mod tests {
             false,
             &OutputLanguageEvidence::Unknown,
             &languages(&["en", "pt", "es", "de"]),
+            false,
         );
 
         assert_eq!(
@@ -2252,6 +2323,7 @@ mod tests {
             false,
             &OutputLanguageEvidence::Unknown,
             &languages(&["en", "pt", "es", "de"]),
+            false,
         );
 
         assert_eq!(
@@ -2339,6 +2411,7 @@ mod tests {
             false,
             &evidence,
             &supported,
+            false,
         );
         assert_eq!(result, "eu vi um carro");
     }
@@ -2427,6 +2500,7 @@ mod tests {
             true,
             &evidence,
             &supported,
+            false,
         );
         assert_eq!(prompted, "i use handy every day");
 
@@ -2437,6 +2511,7 @@ mod tests {
             false,
             &evidence,
             &supported,
+            false,
         );
         assert_eq!(corrected, "i use Handy every day");
     }

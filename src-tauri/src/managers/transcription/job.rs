@@ -116,6 +116,7 @@ impl TranscriptionManager {
                     setup.custom_words_prompted(),
                     &output_language,
                     &setup.languages,
+                    setup.medical_format,
                 )
             })
             .filter(|p| !p.trim().is_empty())

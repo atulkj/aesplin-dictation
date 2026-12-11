@@ -572,6 +572,10 @@ pub struct AppSettings {
     /// `overlay_position` (position `none` → style `None`).
     #[serde(default = "default_overlay_style")]
     pub overlay_style: OverlayStyle,
+    /// Aesplin: a learned dictation-microphone button that works like the
+    /// transcribe shortcut. See `mic_button`.
+    #[serde(default)]
+    pub mic_button: Option<crate::mic_button::MicButtonBinding>,
 }
 
 fn default_model() -> String {
@@ -715,9 +719,8 @@ fn default_post_process_enabled() -> bool {
 }
 
 fn default_app_language() -> String {
-    tauri_plugin_os::locale()
-        .map(|l| l.replace('_', "-"))
-        .unwrap_or_else(|| "en".to_string())
+    // Aesplin's interface is English only, like MedASR.
+    "en".to_string()
 }
 
 fn default_show_tray_icon() -> bool {
@@ -956,6 +959,11 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
 
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
 
+/// Start/stop sound volume for new installs (Handy's default is 1.0).
+const AESPLIN_FEEDBACK_VOLUME: f32 = 0.4;
+/// No update channel: see `update_checks_forced_disabled`.
+const AESPLIN_UPDATES_DISABLED: bool = true;
+
 pub fn get_default_settings() -> AppSettings {
     #[cfg(target_os = "windows")]
     let default_shortcut = "ctrl+space";
@@ -1013,29 +1021,34 @@ pub fn get_default_settings() -> AppSettings {
         bindings,
         shortcut_activation: ShortcutActivation::default(),
         hold_threshold_ms: default_hold_threshold_ms(),
-        audio_feedback: false,
-        audio_feedback_volume: default_audio_feedback_volume(),
+        // Aesplin: a soft start/stop sound tells a clinician dictation began
+        // without looking away from the chart.
+        audio_feedback: true,
+        audio_feedback_volume: AESPLIN_FEEDBACK_VOLUME,
         sound_theme: default_sound_theme(),
         start_hidden: default_start_hidden(),
         autostart_enabled: default_autostart_enabled(),
-        update_checks_enabled: default_update_checks_enabled(),
-        show_whats_new_on_update: default_show_whats_new_on_update(),
+        // Aesplin has no update channel yet (see update_checks_forced_disabled).
+        update_checks_enabled: false,
+        show_whats_new_on_update: false,
         whats_new_last_seen_version: default_whats_new_last_seen_version(),
         selected_model: "".to_string(),
         onboarding_completed: false,
         always_on_microphone: false,
-        spoken_languages: Vec::new(),
+        // MedASR transcribes English only.
+        spoken_languages: vec!["en".to_string()],
         selected_microphone: None,
         selected_channel: None,
         clamshell_microphone: None,
         selected_output_device: None,
         translate_to_english: false,
-        selected_language: "auto".to_string(),
+        selected_language: "en".to_string(),
         overlay_position: default_overlay_position(),
         debug_mode: false,
         log_level: default_log_level(),
         custom_words: Vec::new(),
-        model_unload_timeout: ModelUnloadTimeout::default(),
+        // Keep MedASR (about 130 MB) loaded so every dictation starts instantly.
+        model_unload_timeout: ModelUnloadTimeout::Never,
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),
         recording_retention_period: default_recording_retention_period(),
@@ -1051,8 +1064,10 @@ pub fn get_default_settings() -> AppSettings {
         post_process_prompts: default_post_process_prompts(),
         post_process_selected_prompt_id: None,
         mute_while_recording: false,
-        append_trailing_space: false,
-        app_language: default_app_language(),
+        // Consecutive dictations read as one passage ("...normal. The...").
+        append_trailing_space: true,
+        // The interface is English, like the model.
+        app_language: "en".to_string(),
         theme: default_theme(),
         experimental_enabled: false,
         lazy_stream_close: false,
@@ -1076,6 +1091,7 @@ pub fn get_default_settings() -> AppSettings {
         language_detection: LanguageDetectionMode::default(),
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
+        mic_button: None,
     }
 }
 
@@ -1470,6 +1486,11 @@ fn self_update_possible() -> bool {
 /// can't work against an immutable /nix/store install — or when this build
 /// cannot install its own update (see `linux_self_update_possible`).
 pub fn update_checks_forced_disabled() -> bool {
+    // Aesplin does not publish signed update feeds yet, and the inherited
+    // updater configuration must never fetch another project's releases.
+    if AESPLIN_UPDATES_DISABLED {
+        return true;
+    }
     use std::sync::OnceLock;
     static IS_UPDATER_DISABLED: OnceLock<bool> = OnceLock::new();
     *IS_UPDATER_DISABLED

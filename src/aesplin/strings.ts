@@ -1,0 +1,192 @@
+// Every piece of Aesplin's own interface text, in one place.
+// (Reused Handy components keep their strings in src/i18n/locales/en.)
+
+export const APP_NAME = "Aesplin";
+/** MedASR's id in the model catalog: "{HF repo}/{default file}". */
+export const MODEL_ID = "handy-computer/medasr-gguf/medasr-Q8_0.gguf";
+const MEDASR_REPO = "handy-computer/medasr-gguf/";
+/** Any MedASR file (another quantisation counts too). */
+export const isMedasrModel = (id: string | undefined | null) =>
+  !!id && id.startsWith(MEDASR_REPO);
+export const TERMS_URL =
+  "https://developers.google.com/health-ai-developer-foundations/terms";
+export const MEDASR_URL = "https://huggingface.co/google/medasr";
+export const HANDY_URL = "https://github.com/cjpais/Handy";
+
+export const S = {
+  tagline: "Medical dictation that runs on this computer",
+
+  setup: {
+    step: (n: number, of: number) => `Step ${n} of ${of}`,
+    welcomeTitle: "Welcome to Aesplin",
+    welcomeBody:
+      "Aesplin types what you dictate wherever your cursor is: your EMR, a letter, an email. It uses MedASR, Google's speech model trained on medical dictation, and runs entirely on this computer. Your voice is never sent anywhere.",
+    termsTitle: "Before MedASR is downloaded (about 130 MB)",
+    termsPoints: [
+      "MedASR is made by Google and provided under Google's Health AI Developer Foundations terms.",
+      "It is not a medical device. Speech recognition makes mistakes, especially with drug names, doses and dates.",
+      "Read every dictation before it becomes part of a patient's record.",
+    ],
+    readTerms: "Read Google's terms",
+    agree:
+      "I have read and agree to Google's Health AI Developer Foundations terms, and I will review all dictated text.",
+    agreeAndDownload: "Agree and download",
+    continue: "Continue",
+    back: "Back",
+
+    downloadTitle: "Getting things ready",
+    downloading: "Downloading MedASR",
+    verifying: "Checking the download",
+    downloaded: "MedASR is ready",
+    downloadStopped: "Download stopped",
+    downloadFailed:
+      "The download didn't finish. Check your internet connection and try again.",
+    stillConnecting:
+      "Still connecting… MedASR downloads from huggingface.co. If your network blocks that site, ask your IT team to allow it, or try another network.",
+    retry: "Try again",
+    microphoneTitle: "Choose your microphone",
+    microphoneHint:
+      "Use the microphone you dictate with. A headset or dictation microphone works best.",
+    micBlocked:
+      "Windows is blocking microphone access for desktop apps. Turn on “Let desktop apps access your microphone”, then come back.",
+    openMicSettings: "Open microphone settings",
+    checkAgain: "Check again",
+    waitForDownload: "Continue once the download finishes",
+
+    tryTitle: "Try it",
+    tryIntro:
+      "Click in the box below. Then hold your shortcut, say a sentence, and let go.",
+    trySay: "Try saying:",
+    tryExample: "“Impression colon no acute findings period”",
+    tryPlaceholder: "Your words will appear here…",
+    tapNote: "You can also tap the shortcut once to start, and again to stop.",
+    autostart: "Start Aesplin when I sign in to Windows",
+    finish: "Finish",
+  },
+
+  status: {
+    ready: "Ready to dictate",
+    recording: "Listening…",
+    transcribing: "Writing…",
+    loading: "Loading MedASR…",
+    notDownloaded: "MedASR isn't downloaded",
+    downloadNow: "Download MedASR",
+    loadFailed: "MedASR couldn't load",
+    loadFailedHelp:
+      "MedASR couldn't be loaded, so dictation won't work. Try again; if it keeps failing, restart Aesplin.",
+    tryAgain: "Try again",
+  },
+
+  tabs: {
+    dictate: "Dictate",
+    settings: "Settings",
+    history: "Recent",
+    help: "Help",
+  },
+
+  dictate: {
+    shortcutLabel: "Your dictation shortcut",
+    holdOrToggle:
+      "Hold to talk and let go, or tap once to start and again to stop.",
+    pushToTalk: "Hold to talk, let go to stop.",
+    toggle: "Press once to start, again to stop.",
+    change: "Change",
+    micButton: (name: string) => `Microphone button: ${name}`,
+    whereTitle: "Where does the text go?",
+    whereBody:
+      "Wherever your cursor is. Click into the EMR field first, then dictate. Say punctuation (“period”, “comma”) and “new paragraph”.",
+    testTitle: "Practice box",
+    testPlaceholder: "Click here, then dictate to test…",
+    clear: "Clear",
+    commandsLink: "See all spoken commands",
+  },
+
+  settings: {
+    dictation: "Dictation",
+    microphone: "Microphone and sound",
+    words: "Words",
+    startup: "Startup",
+    privacy: "Privacy",
+    privacyNote:
+      "Aesplin keeps a few recent dictations on this computer so you can recover text that went into the wrong place. Nothing leaves this computer.",
+  },
+
+  micButton: {
+    title: "Microphone button",
+    description:
+      "Use the record button on a dictation microphone (PowerMic, SpeechMike and similar) instead of the keyboard.",
+    none: "Not set up",
+    setUp: "Set up",
+    change: "Change",
+    remove: "Remove",
+    waiting: "Press and release the record button on your microphone…",
+    cancel: "Cancel",
+    learned: (name: string) => `Using ${name}`,
+    notFound:
+      "No button press was detected. Make sure the microphone is plugged in, then try again.",
+    keystrokeTip:
+      "If your microphone's software can make the button send a key instead, choose that key as the shortcut above.",
+  },
+
+  history: {
+    title: "Recent dictations",
+    note: (n: number) =>
+      `The last ${n} dictations are kept on this computer, in case text went to the wrong place.`,
+    empty: "Nothing yet. Your dictations will appear here.",
+    copy: "Copy",
+    copied: "Copied",
+    delete: "Delete",
+    clearHelp: "Change how many are kept in Settings → Privacy.",
+  },
+
+  help: {
+    commandsTitle: "Spoken commands",
+    commandsIntro:
+      "Say these words where you want the punctuation. Everything else you say is typed as words.",
+    say: "Say",
+    get: "You get",
+    headingsTitle: "Section headings",
+    headingsBody:
+      "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
+    tipsTitle: "Tips for accuracy",
+    tips: [
+      "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
+      "Use a headset or dictation microphone; laptop microphones pick up the room.",
+      "Spell out unusual drug names in a review, or add them under Settings → Words.",
+      "Dates and very new drug names are the most common mistakes. Always proofread.",
+    ],
+    aboutTitle: "About",
+    version: (v: string) => `Aesplin ${v}`,
+    aboutBody:
+      "Aesplin is free, open-source software. It runs Google's MedASR model on this computer through transcribe.cpp.",
+    disclaimer:
+      "Aesplin is a typing aid, not a medical device. You are responsible for reviewing everything it types.",
+    medasrCredit:
+      "MedASR by Google, under the Health AI Developer Foundations terms.",
+    handyCredit: "Built on Handy by CJ Pais (MIT licence).",
+    openData: "Open data folder",
+    openLogs: "Open logs",
+    links: {
+      terms: "Google's terms",
+      medasr: "About MedASR",
+      handy: "Handy",
+    },
+  },
+};
+
+/** Spoken commands and what they produce, for the Help table. */
+export const SPOKEN_COMMANDS: [string, string][] = [
+  ["period  /  full stop", "."],
+  ["comma", ","],
+  ["colon", ":"],
+  ["semicolon", ";"],
+  ["question mark", "?"],
+  ["exclamation point", "!"],
+  ["new line", "line break"],
+  ["new paragraph", "blank line"],
+  ["open paren  …  close paren", "( … )"],
+  ["hyphen  /  dash", "-  /  –"],
+  ["slash", "/"],
+  ["percent", "%"],
+  ["point  (5 point 5)", "5.5"],
+];

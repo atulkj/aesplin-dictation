@@ -9,9 +9,10 @@ import {
   updateDocumentLanguage,
 } from "@/lib/utils/rtl";
 
-// Auto-discover translation files using Vite's glob import
+// Aesplin ships English only (MedASR transcribes English), so only the
+// English strings are bundled; any other saved language falls back to it.
 const localeModules = import.meta.glob<{ default: Record<string, unknown> }>(
-  "./locales/*/translation.json",
+  "./locales/en/translation.json",
   { eager: true },
 );
 

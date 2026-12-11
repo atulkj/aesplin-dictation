@@ -16,7 +16,9 @@ mod language_detection;
 mod languages;
 mod llm_client;
 mod managers;
+mod medical_format;
 mod memory;
+mod mic_button;
 mod notices;
 mod overlay;
 mod paste_tx;
@@ -824,6 +826,9 @@ pub fn run(cli_args: CliArgs) {
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,
+            mic_button::learn_mic_button,
+            mic_button::cancel_mic_button_learning,
+            mic_button::forget_mic_button,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,
@@ -948,7 +953,8 @@ pub fn run(cli_args: CliArgs) {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            // Aesplin: at sign-in, start quietly in the tray, ready to dictate.
+            Some(vec!["--start-hidden"]),
         ))
         .manage(cli_args.clone())
         .manage(notices::NoticeStore::default())
@@ -1020,7 +1026,7 @@ pub fn run(cli_args: CliArgs) {
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Handy")
+                    .title("Aesplin")
                     .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .min_inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .resizable(true)
@@ -1103,6 +1109,7 @@ pub fn run(cli_args: CliArgs) {
             WEBVIEW_LOG_STREAMING.store(settings.debug_mode, Ordering::Relaxed);
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
+            app.manage(mic_button::MicButtonState::new());
 
             initialize_core_logic(&app_handle);
 

@@ -189,6 +189,20 @@ pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
 
     // Mark as initialized before reconciling the macOS Secure Input fallback.
     app.manage(ShortcutsInitialized);
+    // A learned dictation-microphone button starts with the shortcuts.
+    crate::mic_button::restart_listener(&app);
+    // Aesplin keeps MedASR loaded: load it now so the first dictation of the
+    // day starts as quickly as the rest.
+    if !crate::settings::get_settings(&app)
+        .selected_model
+        .is_empty()
+    {
+        if let Some(tm) =
+            app.try_state::<std::sync::Arc<crate::managers::transcription::TranscriptionManager>>()
+        {
+            tm.initiate_model_load(false);
+        }
+    }
     crate::secure_input::reconcile_fallback(&app);
 
     log::info!("Shortcuts initialized successfully");

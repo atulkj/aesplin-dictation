@@ -1,0 +1,54 @@
+name: Checks
+
+# Unit tests (including the MedASR text formatting and microphone-button
+# rules) and a frontend type check and build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            libasound2-dev libssl-dev libgtk-layer-shell-dev libudev-dev libevdev-dev \
+            libvulkan-dev glslc spirv-headers
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      # The app crate embeds the built frontend.
+      - name: Build frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Run Rust tests
+        working-directory: src-tauri
+        run: cargo test --lib
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Type check and build
+        run: bun run build
+      - name: Lint
+        run: bun run lint

@@ -918,6 +918,15 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     Ok(PasteOutcome::Blocked)
 }
 
+/// LF line breaks as CRLF, leaving existing CRLFs alone.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn windows_line_endings(text: &str) -> String {
+    if !text.contains('\n') {
+        return text.to_string();
+    }
+    text.replace("\r\n", "\n").replace('\n', "\r\n")
+}
+
 fn paste_as_configured(
     text: String,
     app_handle: AppHandle,
@@ -927,8 +936,9 @@ fn paste_as_configured(
     let paste_delay_ms = settings.paste_delay_ms;
     let paste_delay_after_ms = settings.paste_delay_after_ms;
 
-    // Append trailing space if setting is enabled
-    let text = if settings.append_trailing_space {
+    // Append trailing space if setting is enabled. Not after a line break:
+    // the next dictation should start the new line, not indent it.
+    let text = if settings.append_trailing_space && !text.ends_with('\n') {
         format!("{} ", text)
     } else {
         text
@@ -953,6 +963,10 @@ fn paste_as_configured(
             )?;
         }
         PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert => {
+            // Classic Windows edit controls only break lines on CRLF; browsers
+            // and modern editors accept either.
+            #[cfg(target_os = "windows")]
+            let text = windows_line_endings(&text);
             // Debug-gated receipt-sequenced paste (#502): restore the clipboard
             // after the target actually reads the transcript, not on a timer.
             // On success it fully handles the paste (including auto-submit and
@@ -1025,6 +1039,16 @@ fn paste_as_configured(
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn line_breaks_become_crlf_once() {
+        assert_eq!(windows_line_endings("no breaks"), "no breaks");
+        assert_eq!(
+            windows_line_endings("IMPRESSION: normal.\n\nPLAN:"),
+            "IMPRESSION: normal.\r\n\r\nPLAN:"
+        );
+        assert_eq!(windows_line_endings("a\r\nb\nc"), "a\r\nb\r\nc");
+    }
 
     #[cfg(target_os = "linux")]
     const YDOTOOL_0_1_8_HELP: &str = r#"

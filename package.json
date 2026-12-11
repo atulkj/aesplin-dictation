@@ -1,7 +1,7 @@
 {
-  "name": "handy-app",
+  "name": "aesplin-app",
   "private": true,
-  "version": "0.10.3",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,8 +23,7 @@
     "sync:catalog": "bun scripts/sync-catalog.ts",
     "check:catalog": "bun scripts/sync-catalog.ts --check",
     "build:cjk-font": "bun scripts/build-cjk-font.ts",
-    "check:cjk-font": "bun scripts/build-cjk-font.ts --check",
-    "postinstall": "bun scripts/check-nix-deps.ts"
+    "check:cjk-font": "bun scripts/build-cjk-font.ts --check"
   },
   "dependencies": {
     "@handy-computer/models": "0.5.0",

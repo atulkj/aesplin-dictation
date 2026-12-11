@@ -1,0 +1,16 @@
+Aesplin
+Copyright (c) 2026 Aesplin contributors
+Based on Handy, Copyright (c) 2025 CJ Pais (MIT licence, see LICENSE).
+
+Speech model
+------------
+Aesplin downloads and runs MedASR, a speech recognition model made by Google.
+MedASR is not part of this repository and is not redistributed by Aesplin.
+Each user downloads it directly (from the handy-computer/medasr-gguf conversion
+on Hugging Face) after accepting its terms in the app.
+
+Use of MedASR is governed by the Health AI Developer Foundations terms of use:
+https://developers.google.com/health-ai-developer-foundations/terms
+
+MedASR is not a medical device. Its output is preliminary and must be reviewed
+by a qualified person before it is used in patient care or records.

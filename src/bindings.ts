@@ -1029,10 +1029,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1057,6 +1055,24 @@ async dismissNotice(source: NoticeSource, code: NoticeCode) : Promise<void> {
  */
 async dismissOverlayNotice() : Promise<void> {
     await TAURI_INVOKE("dismiss_overlay_notice");
+},
+/**
+ * Waits up to 15 seconds for a microphone button press and release, then
+ * saves it. Returns the learned button, or null if none was pressed.
+ */
+async learnMicButton() : Promise<Result<MicButtonBinding | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learn_mic_button") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelMicButtonLearning() : Promise<void> {
+    await TAURI_INVOKE("cancel_mic_button_learning");
+},
+async forgetMicButton() : Promise<void> {
+    await TAURI_INVOKE("forget_mic_button");
 }
 }
 
@@ -1176,7 +1192,12 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle }
+overlay_style?: OverlayStyle; 
+/**
+ * Aesplin: a learned dictation-microphone button that works like the
+ * transcribe shortcut. See `mic_button`.
+ */
+mic_button?: MicButtonBinding | null }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1308,6 +1329,23 @@ export type LanguageStatus =
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+/**
+ * A learned microphone button: which device, and which bit of its input
+ * report is the button.
+ */
+export type MicButtonBinding = { vendor_id: number; product_id: number; usage_page: number; usage: number; 
+/**
+ * Byte offset in the input report, as hidapi returns it.
+ */
+byte_index: number; 
+/**
+ * The one bit of that byte that is set while the button is down.
+ */
+mask: number; 
+/**
+ * Shown in Settings ("PowerMic III").
+ */
+device_name: string }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**
