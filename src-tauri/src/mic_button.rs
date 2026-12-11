@@ -5,8 +5,8 @@
 //! layouts differ by model and firmware. Rather than hard-coding layouts,
 //! the button is *learned*: the user presses and releases it once, and the
 //! single bit that went on and off is remembered (device, byte, bit). From
-//! then on that bit drives dictation exactly like the keyboard shortcut,
-//! including hold-to-talk or tap-to-toggle.
+//! then on that bit drives dictation like the keyboard shortcut, with its own
+//! hold-to-talk or tap-to-toggle setting (`mic_button_activation`).
 //!
 //! Microphones that are set up to send a keystroke instead (for example a
 //! SpeechMike configured in Philips SpeechControl) need none of this: their
@@ -435,6 +435,19 @@ pub fn cancel_mic_button_learning(app: AppHandle) {
 #[specta::specta]
 pub fn forget_mic_button(app: AppHandle) {
     forget(&app);
+}
+
+/// Sets how the microphone button starts and stops dictation, apart from
+/// the keyboard shortcut.
+#[tauri::command]
+#[specta::specta]
+pub fn change_mic_button_activation_setting(
+    app: AppHandle,
+    activation: crate::settings::ShortcutActivation,
+) {
+    let mut settings = get_settings(&app);
+    settings.mic_button_activation = activation;
+    write_settings(&app, settings);
 }
 
 #[cfg(test)]

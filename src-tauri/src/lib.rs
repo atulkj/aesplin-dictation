@@ -832,6 +832,7 @@ pub fn run(cli_args: CliArgs) {
             mic_button::learn_mic_button,
             mic_button::cancel_mic_button_learning,
             mic_button::forget_mic_button,
+            mic_button::change_mic_button_activation_setting,
             floating_mic::floating_mic_press,
             floating_mic::change_floating_mic_setting,
             floating_mic::reset_floating_mic_position,

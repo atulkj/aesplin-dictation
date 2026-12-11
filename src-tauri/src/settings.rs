@@ -580,6 +580,10 @@ pub struct AppSettings {
     /// transcribe shortcut. See `mic_button`.
     #[serde(default)]
     pub mic_button: Option<crate::mic_button::MicButtonBinding>,
+    /// Aesplin: how the microphone button starts and stops dictation, set
+    /// apart from the keyboard shortcut's `shortcut_activation`.
+    #[serde(default = "default_mic_button_activation")]
+    pub mic_button_activation: ShortcutActivation,
     /// Aesplin: the small always-on-top microphone (see `floating_mic`).
     #[serde(default = "default_floating_mic")]
     pub floating_mic: bool,
@@ -588,6 +592,10 @@ pub struct AppSettings {
     /// Aesplin: what a dictation keeps in History (see `privacy`).
     #[serde(default = "crate::privacy::default_keep_dictations")]
     pub keep_dictations: crate::privacy::KeepDictations,
+}
+
+fn default_mic_button_activation() -> ShortcutActivation {
+    ShortcutActivation::HoldOrToggle
 }
 
 fn default_floating_mic() -> bool {
@@ -1111,6 +1119,7 @@ pub fn get_default_settings() -> AppSettings {
         // Aesplin: the floating microphone replaces the recording pill.
         overlay_style: OverlayStyle::None,
         mic_button: None,
+        mic_button_activation: default_mic_button_activation(),
         floating_mic: true,
         floating_mic_position: None,
         keep_dictations: crate::privacy::default_keep_dictations(),

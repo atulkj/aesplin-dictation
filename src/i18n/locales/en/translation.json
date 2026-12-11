@@ -378,9 +378,9 @@
       },
       "shortcutActivation": {
         "title": "Shortcut Behavior",
-        "description": "How the dictation shortcut starts and stops dictation. The floating microphone and a microphone button always start and stop with one click.",
+        "description": "How the keyboard shortcut starts and stops dictation. The floating microphone never needs a double-tap, and the microphone button has its own setting.",
         "options": {
-          "holdOrDoubleTap": "Hold, or double-tap (like Wispr Flow)",
+          "holdOrDoubleTap": "Hold, or double-tap",
           "holdOrToggle": "Hold, or tap once",
           "pushToTalk": "Hold",
           "toggle": "Toggle"

@@ -24,6 +24,7 @@ import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   HANDY_URL,
   isMedasrModel,
+  MIC_BUTTON_BEHAVIOURS,
   MEDASR_URL,
   MODEL_ID,
   S,
@@ -153,6 +154,15 @@ const DictateTab: React.FC<{
         : activation === "hold_or_toggle"
           ? S.dictate.holdOrToggle
           : S.dictate.holdOrDoubleTap;
+  const micButtonActivation =
+    getSetting("mic_button_activation") ?? "hold_or_toggle";
+  const micButtonText =
+    micButton &&
+    S.dictate.micButton(
+      micButton.device_name,
+      MIC_BUTTON_BEHAVIOURS.find((b) => b.value === micButtonActivation)
+        ?.description ?? S.dictate.holdOrToggle,
+    );
 
   const active = status === "recording" || status === "transcribing";
   const circle =
@@ -193,9 +203,7 @@ const DictateTab: React.FC<{
             </span>
           )}
           {micButton && (
-            <span className="text-small text-ink-2">
-              {S.dictate.micButton(micButton.device_name)}
-            </span>
+            <span className="text-small text-ink-2">{micButtonText}</span>
           )}
         </div>
       </Card>
