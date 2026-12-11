@@ -200,6 +200,7 @@ export const SPOKEN_COMMANDS: [string, string][] = [
   ["exclamation point", "!"],
   ["new line", "line break"],
   ["new paragraph", "blank line"],
+  ["number one  …  number two", "numbered list"],
   ["open paren  …  close paren", "( … )"],
   ["hyphen  /  dash", "-  /  –"],
   ["slash", "/"],
