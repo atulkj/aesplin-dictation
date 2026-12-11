@@ -130,6 +130,9 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
     .title("Aesplin Dictation microphone")
     .inner_size(WIDTH, HEIGHT)
     .position(position.x, position.y)
+    // Windows otherwise stretches a window to its minimum width (about
+    // 136 px), which left empty space beside the button.
+    .min_inner_size(WIDTH, HEIGHT)
     .resizable(resizable)
     .maximizable(false)
     .minimizable(false)
