@@ -432,4 +432,13 @@ mod tests {
             "Number of vessels: three."
         );
     }
+
+    #[test]
+    fn spoken_numbered_list_with_new_lines() {
+        // Items ended with "new line" instead of "period".
+        assert_eq!(
+            f("[PLAN] {colon} number one {comma} do this {new line} number two {comma} do that {new line}</s>"),
+            "PLAN:\n1. Do this\n2. Do that\n"
+        );
+    }
 }
