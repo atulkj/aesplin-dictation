@@ -109,6 +109,9 @@ tauri-plugin-single-instance = "2.3.2"
 tauri-plugin-updater = "2.10.1"
 
 [target.'cfg(windows)'.dependencies]
+# Aesplin: already in the tree through the clipboard plugin; used directly to
+# keep dictated text out of clipboard history (see `privacy`).
+arboard = { version = "3.6.1", default-features = false }
 # Used to reach ICoreWebView2Settings3 through the webview's controller
 # (disabling browser accelerator keys in the main window). Must match the
 # version wry links against so the COM types are identical.

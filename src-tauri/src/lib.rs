@@ -26,6 +26,7 @@ mod paste_tx;
 pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
+mod privacy;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -834,6 +835,8 @@ pub fn run(cli_args: CliArgs) {
             floating_mic::floating_mic_press,
             floating_mic::change_floating_mic_setting,
             floating_mic::reset_floating_mic_position,
+            privacy::change_keep_dictations_setting,
+            privacy::delete_all_history,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

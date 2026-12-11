@@ -40,6 +40,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/floating_mic.rs`, `src/floating-mic/` | The always-on-top microphone. It shows the `dictation-state` event from `tray::set_tray_state`, and replaces Handy's recording pill (now off by default). The app's close handler hides windows, so it is shown and hidden, never closed. |
 | `src/App.tsx`, `src/aesplin/`                        | The whole interface: setup and one main window. All text in `strings.ts`.                                                                                                                                                                 |
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                       |
+| `src-tauri/src/privacy.rs`                           | What a dictation keeps (text and audio, text only, or nothing), Delete all history, and keeping pasted text out of Windows clipboard history.                                                                                             |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -75,7 +76,8 @@ First decide which kind it is. Each kind has one home.
 **A token:**
 
 1. Confirm how MedASR writes it: dictate it, then check the pasted text and the
-   log line `Dropped unrecognised dictation commands` (Help, Open logs).
+   log line `Dropped unrecognised dictation commands` (Help, Open logs; debug
+   builds only, since releases redact dictated words).
 2. Add a row to `TOKEN_MAP`. Keys are lower case and single-spaced; each
    synonym is its own row.
 3. Check the lists beside it: `CLOSING_PUNCT` (gets a space after) and

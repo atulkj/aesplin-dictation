@@ -1093,6 +1093,23 @@ async changeFloatingMicSetting(enabled: boolean) : Promise<void> {
  */
 async resetFloatingMicPosition() : Promise<void> {
     await TAURI_INVOKE("reset_floating_mic_position");
+},
+/**
+ * Sets what each dictation keeps in History.
+ */
+async changeKeepDictationsSetting(keep: KeepDictations) : Promise<void> {
+    await TAURI_INVOKE("change_keep_dictations_setting", { keep });
+},
+/**
+ * Deletes every History entry and every file in the recordings folder.
+ */
+async deleteAllHistory() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_all_history") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1221,7 +1238,11 @@ mic_button?: MicButtonBinding | null;
 /**
  * Aesplin: the small always-on-top microphone (see `floating_mic`).
  */
-floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null }
+floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null; 
+/**
+ * Aesplin: what a dictation keeps in History (see `privacy`).
+ */
+keep_dictations?: KeepDictations }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1286,6 +1307,10 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+/**
+ * What a dictation keeps in History.
+ */
+export type KeepDictations = "text_and_audio" | "text_only" | "nothing"
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.

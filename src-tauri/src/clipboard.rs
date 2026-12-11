@@ -47,11 +47,19 @@ fn with_enigo<T: Send + 'static>(
         .map_err(|_| "Main thread dropped the input request".to_string())?
 }
 
+#[cfg_attr(target_os = "windows", allow(unreachable_code))] // Aesplin: see below
 fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if is_wayland() && is_wl_copy_available() {
         info!("Using wl-copy for clipboard write on Wayland");
         return write_clipboard_via_wl_copy(text);
+    }
+
+    // Aesplin: keep dictated text out of clipboard history and cloud sync.
+    #[cfg(target_os = "windows")]
+    {
+        let _ = app_handle;
+        return crate::privacy::write_clipboard_text(text);
     }
 
     app_handle

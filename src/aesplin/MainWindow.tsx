@@ -13,14 +13,13 @@ import { ShowOverlay } from "@/components/settings/ShowOverlay";
 import { CustomWords } from "@/components/settings/CustomWords";
 import { AutostartToggle } from "@/components/settings/AutostartToggle";
 import { StartHidden } from "@/components/settings/StartHidden";
-import { HistoryLimit } from "@/components/settings/HistoryLimit";
-import { RecordingRetentionPeriodSelector } from "@/components/settings/RecordingRetentionPeriod";
 import { useSettings } from "@/hooks/useSettings";
 import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
 import { Brand, MicMark } from "./Brand";
 import { MicButtonSetting } from "./MicButtonSetting";
 import { FloatingMicSetting } from "./FloatingMicSetting";
+import { PrivacySettings } from "./PrivacySettings";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   HANDY_URL,
@@ -288,8 +287,7 @@ const SettingsTab: React.FC = () => (
       title={S.settings.privacy}
       description={S.settings.privacyNote}
     >
-      <HistoryLimit grouped />
-      <RecordingRetentionPeriodSelector grouped />
+      <PrivacySettings />
     </SettingsGroup>
   </>
 );
@@ -313,6 +311,7 @@ const HistoryTab: React.FC = () => {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const limit = getSetting("history_limit") ?? 5;
+  const keepingNothing = getSetting("keep_dictations") === "nothing";
 
   const load = async () => {
     const result = await commands.getHistoryEntries(null, 50);
@@ -343,7 +342,9 @@ const HistoryTab: React.FC = () => {
       <div className="flex flex-col gap-1">
         <h2 className="text-body font-semibold">{S.history.title}</h2>
         <p className="text-small text-ink-3">
-          {S.history.note(limit)} {S.history.clearHelp}
+          {keepingNothing
+            ? S.history.keepingNothing
+            : `${S.history.note(limit)} ${S.history.clearHelp}`}
         </p>
       </div>
       {entries.length === 0 ? (

@@ -1750,9 +1750,10 @@ fn post_process_transcription_text(
         let text = if medical_format {
             let formatted = crate::medical_format::format(&text);
             if !formatted.unknown_commands.is_empty() {
+                // Aesplin: they are dictated words, so releases redact them.
                 info!(
-                    "Dropped unrecognised dictation commands: {:?}",
-                    formatted.unknown_commands
+                    "Dropped unrecognised dictation commands: {}",
+                    crate::utils::redact_text(&format!("{:?}", formatted.unknown_commands))
                 );
             }
             // A dictation of just "new paragraph" is a line break, not noise.
