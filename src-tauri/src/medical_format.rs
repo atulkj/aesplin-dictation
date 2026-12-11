@@ -16,6 +16,8 @@
 //!   when it is unambiguous, otherwise dropped.
 //! - Line breaks are kept, including a trailing "new paragraph", so the next
 //!   dictation starts on a new paragraph.
+//! - "Number one, ... Number two, ..." becomes a numbered list, one item per
+//!   line (see `spoken_lists`).
 //!
 //! The rules were first written and tested in the Python prototype; the
 //! tests at the bottom are the same cases.
@@ -241,7 +243,9 @@ pub fn format(raw: &str) -> Formatted {
     // Keep line breaks at either end: a "new paragraph" said first or last
     // is how a dictation starts or ends a paragraph. Only spaces are trimmed.
     let text = text.trim_matches(' ');
-    let text = capitalise_first_letter(text);
+    // "Number one, ... Number two, ..." becomes a numbered list.
+    let text = crate::spoken_lists::format_numbered_lists(text);
+    let text = capitalise_first_letter(&text);
 
     Formatted {
         text,
@@ -410,5 +414,22 @@ mod tests {
         );
         // Times and ratios are untouched.
         assert_eq!(format("at 10:30 {period}").text, "At 10:30.");
+    }
+
+    #[test]
+    fn spoken_numbered_list_under_a_heading() {
+        // AJ's example: "PLAN: Number one, do this. Number two, do that."
+        assert_eq!(
+            f("[PLAN] {colon} number one {comma} do this {period} number two {comma} do that {period}</s>"),
+            "PLAN:\n1. Do this.\n2. Do that."
+        );
+        assert_eq!(
+            f("plan {colon} number 1 start aspirin {period} number 2 repeat echo {period}"),
+            "Plan:\n1. Start aspirin.\n2. Repeat echo."
+        );
+        assert_eq!(
+            f("number of vessels {colon} three {period}"),
+            "Number of vessels: three."
+        );
     }
 }

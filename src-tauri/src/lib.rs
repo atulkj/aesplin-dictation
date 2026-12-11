@@ -30,6 +30,7 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod spoken_lists;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
