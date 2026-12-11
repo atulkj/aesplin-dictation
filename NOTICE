@@ -1,6 +1,9 @@
 Aesplin
 Copyright (c) 2026 Aesplin contributors
-Based on Handy, Copyright (c) 2025 CJ Pais (MIT licence, see LICENSE).
+
+Aesplin is a fork of Handy (https://github.com/cjpais/Handy),
+Copyright (c) 2025 CJ Pais and Handy contributors, MIT licence (see LICENSE).
+Most of Aesplin's code is Handy's, and Aesplin takes Handy's updates.
 
 Speech model
 ------------

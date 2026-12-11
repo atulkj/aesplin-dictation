@@ -9,8 +9,18 @@ trained on clinical dictation, running locally through
 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). After a
 one-time download of the model (about 130 MB), nothing is sent over the internet.
 
-It is a focused fork of [Handy](https://github.com/cjpais/Handy) by CJ Pais,
-cut down to one model and one simple window, with the formatting MedASR needs.
+### Built on Handy
+
+Aesplin is a fork of [Handy](https://github.com/cjpais/Handy), the free,
+open-source speech-to-text app by CJ Pais and its contributors, customised for
+the medical setting. Handy does the hard work: recording, running the model,
+the global shortcut and typing into other apps. Aesplin depends on it for all
+of that and takes Handy's updates as they are released. What Aesplin adds is
+MedASR, Dragon-style spoken punctuation and commands, dictation-microphone
+buttons, a floating microphone and one simple window.
+
+Please report Aesplin problems [here](../../issues), not to Handy. If Aesplin
+is useful to you, consider [supporting Handy](https://handy.computer/donate).
 
 > Aesplin is a typing aid, not a medical device. Speech recognition makes
 > mistakes, especially with drug names, doses and dates. Review every dictation
@@ -100,8 +110,9 @@ while Dragon is running, close Dragon and try again.
 
 ## For developers
 
-Aesplin keeps Handy's Rust/Tauri backend and replaces the interface. The
-Aesplin-specific parts are:
+Aesplin keeps Handy's Rust/Tauri backend and replaces the interface. Rules for
+changing the code, and how to take Handy's updates, are in
+[AESPLIN.md](AESPLIN.md). The Aesplin-specific parts are:
 
 | Where                             | What                                                                                                                                                                                                   |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -112,7 +123,9 @@ Aesplin-specific parts are:
 | `scripts/make_icons.py`           | Builds the app icon from the Aesplin artwork (`src-tauri/icons/brand-source.jpg`) and draws the tray icons.                                                                                            |
 
 Handy's other screens (model picker, post-processing, debug pages) remain in
-the source but are no longer shown, which keeps upstream merges easy.
+the source but are not shown. They stay so that Handy's updates keep merging
+cleanly; a weekly check (`.github/workflows/handy-updates.yml`) opens an issue
+when Handy has commits Aesplin has not merged.
 
 ### Build
 
@@ -139,6 +152,6 @@ service works for individuals in Canada and the US. Once set up, add a
 
 ## Credits and licences
 
-- Aesplin and Handy: MIT licence (see [LICENSE](LICENSE)). Handy © CJ Pais.
+- Aesplin is a fork of [Handy](https://github.com/cjpais/Handy) © CJ Pais and contributors. Both are MIT licensed (see [LICENSE](LICENSE)).
 - MedASR: © Google, under the Health AI Developer Foundations terms (see [NOTICE](NOTICE)).
 - transcribe.cpp and the GGUF conversion of MedASR: handy-computer, MIT.

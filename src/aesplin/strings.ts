@@ -174,12 +174,13 @@ export const S = {
     aboutTitle: "About",
     version: (v: string) => `Aesplin ${v}`,
     aboutBody:
-      "Aesplin is free, open-source software. It runs Google's MedASR model on this computer through transcribe.cpp.",
+      "Aesplin is Handy, the free, open-source dictation app, customised for medical dictation. It runs Google's MedASR model on this computer through transcribe.cpp.",
     disclaimer:
       "Aesplin is a typing aid, not a medical device. You are responsible for reviewing everything it types.",
     medasrCredit:
       "MedASR by Google, under the Health AI Developer Foundations terms.",
-    handyCredit: "Built on Handy by CJ Pais (MIT licence).",
+    handyCredit:
+      "Handy, by CJ Pais and contributors, does the recording, transcription and typing. Aesplin depends on it and takes its updates. Both are MIT licensed.",
     openData: "Open data folder",
     openLogs: "Open logs",
     links: {
