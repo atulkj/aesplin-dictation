@@ -113,7 +113,24 @@ export const S = {
     words: "Words",
     startup: "Startup",
     privacy: "Privacy",
-    privacyNote: `${APP_NAME} keeps a few recent dictations on this computer so you can recover text that went into the wrong place. Nothing leaves this computer.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer.`,
+  },
+
+  privacy: {
+    keepTitle: "Keep dictations",
+    keepDescription:
+      "Recent dictations let you recover text that went into the wrong place. Audio is never played back here. With Nothing, no audio or text is saved, even when a dictation fails. Changing this doesn't remove what is already kept.",
+    keepOptions: {
+      text_and_audio: "Text and audio",
+      text_only: "Text only",
+      nothing: "Nothing",
+    },
+    deleteTitle: "Delete all history now",
+    deleteDescription:
+      "Removes every kept dictation, its text and audio, from this computer.",
+    delete: "Delete all",
+    confirm: "Click again to delete",
+    deleted: "Deleted",
   },
 
   floatingMic: {
@@ -158,6 +175,8 @@ export const S = {
     copied: "Copied",
     delete: "Delete",
     clearHelp: "Change how many are kept in Settings → Privacy.",
+    keepingNothing:
+      "Dictations aren't kept on this computer. Change this in Settings → Privacy.",
   },
 
   help: {

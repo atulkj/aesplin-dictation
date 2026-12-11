@@ -773,13 +773,21 @@ impl ShortcutAction for TranscribeAction {
                     finish_without_text(&ah, input_silent, 0, stop_time);
                 } else {
                     // Save WAV concurrently with transcription
+                    // Aesplin: only when audio is kept (see `privacy`).
+                    let keep = crate::privacy::keep_dictations(&ah);
                     let sample_count = samples.len();
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
-                    let samples_for_wav = samples.clone();
+                    let samples_for_wav = if keep.audio() {
+                        samples.clone()
+                    } else {
+                        Vec::new()
+                    };
                     let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-                        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                        keep.audio().then(|| {
+                            crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                        })
                     });
 
                     // Transcribe concurrently with WAV save: the live decode's
@@ -791,7 +799,8 @@ impl ShortcutAction for TranscribeAction {
 
                     // Await WAV save and verify
                     let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
+                        Ok(None) => false,
+                        Ok(Some(Ok(()))) => {
                             match crate::audio_toolkit::verify_wav_file(
                                 &wav_path_for_verify,
                                 sample_count,
@@ -803,7 +812,7 @@ impl ShortcutAction for TranscribeAction {
                                 }
                             }
                         }
-                        Ok(Err(e)) => {
+                        Ok(Some(Err(e))) => {
                             error!("Failed to save WAV file: {}", e);
                             false
                         }
@@ -858,7 +867,9 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             // Save to history if WAV was saved
-                            if wav_saved {
+                            // Aesplin: or if only text is kept, in which case
+                            // `file_name` names a file that was never written.
+                            if wav_saved || keep == crate::privacy::KeepDictations::TextOnly {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,

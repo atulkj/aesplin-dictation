@@ -589,6 +589,9 @@ pub struct AppSettings {
     pub floating_mic: bool,
     #[serde(default)]
     pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
+    /// Aesplin: what a dictation keeps in History (see `privacy`).
+    #[serde(default = "crate::privacy::default_keep_dictations")]
+    pub keep_dictations: crate::privacy::KeepDictations,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1119,6 +1122,7 @@ pub fn get_default_settings() -> AppSettings {
         mic_button_activation: default_mic_button_activation(),
         floating_mic: true,
         floating_mic_position: None,
+        keep_dictations: crate::privacy::default_keep_dictations(),
     }
 }
 

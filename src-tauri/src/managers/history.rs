@@ -719,6 +719,31 @@ impl HistoryManager {
         Ok(())
     }
 
+    /// Aesplin: delete every entry and every file in the recordings folder,
+    /// then rebuild the database so deleted text doesn't linger in its free
+    /// pages. Used by "Delete all history now" (see `privacy`).
+    pub fn delete_all(&self) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute("DELETE FROM transcription_history", [])?;
+        conn.execute_batch("VACUUM;")?;
+
+        let mut failed = 0;
+        for file in fs::read_dir(&self.recordings_dir)? {
+            let path = file?.path();
+            if path.is_file() {
+                if let Err(e) = fs::remove_file(&path) {
+                    error!("Failed to delete recording {:?}: {}", path.file_name(), e);
+                    failed += 1;
+                }
+            }
+        }
+        if failed > 0 {
+            return Err(anyhow!("{failed} recordings could not be deleted"));
+        }
+        info!("Deleted all history");
+        Ok(())
+    }
+
     fn format_timestamp_title(&self, timestamp: i64) -> String {
         if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             // Convert UTC to local timezone
