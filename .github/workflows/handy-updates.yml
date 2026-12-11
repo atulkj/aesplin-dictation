@@ -1,0 +1,61 @@
+name: Handy updates
+
+# Aesplin is a fork of Handy and takes its updates. Once a week this lists
+# the Handy commits Aesplin has not merged yet in one open issue labelled
+# "handy-update", and closes that issue once Aesplin has them all. How to
+# merge them: "Taking Handy updates" in AESPLIN.md.
+
+on:
+  schedule:
+    - cron: "0 13 * * 1" # Mondays, 8 AM in Toronto (EST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Compare with Handy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --quiet https://github.com/cjpais/Handy main
+          count=$(git rev-list --count HEAD..FETCH_HEAD)
+          issue=$(gh issue list --label handy-update --state open --json number --jq '.[0].number // empty')
+
+          if [ "$count" -eq 0 ]; then
+            echo "Aesplin has every Handy commit."
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "Aesplin now has every Handy commit."
+            fi
+            exit 0
+          fi
+
+          release=$(gh api repos/cjpais/Handy/releases/latest --jq .tag_name)
+          {
+            echo "Handy has $count commits that Aesplin has not merged yet. Handy's latest release is [$release](https://github.com/cjpais/Handy/releases/tag/$release)."
+            echo
+            echo "To take them, follow \"Taking Handy updates\" in AESPLIN.md. This issue is refreshed every Monday and closes once Aesplin is up to date."
+            echo
+            # Subjects go in code spans so Handy's "#123" and "@name" don't
+            # link to this repository's issues or notify anyone.
+            git log --reverse --format='%h%x09%H%x09%s' HEAD..FETCH_HEAD | tail -n 200 |
+              while IFS=$'\t' read -r short full subject; do
+                echo "- [\`$short\`](https://github.com/cjpais/Handy/commit/$full) \`${subject//\`/}\`"
+              done
+          } > body.md
+
+          title="Handy updates to merge ($count commits, latest release $release)"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --title "$title" --body-file body.md
+          else
+            gh label create handy-update --color 5319e7 --description "Updates from Handy to merge" --force
+            gh issue create --title "$title" --label handy-update --body-file body.md
+          fi
