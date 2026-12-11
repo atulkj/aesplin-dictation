@@ -592,6 +592,13 @@ pub struct AppSettings {
     /// Aesplin: what a dictation keeps in History (see `privacy`).
     #[serde(default = "crate::privacy::default_keep_dictations")]
     pub keep_dictations: crate::privacy::KeepDictations,
+    /// Aesplin: Everyday Dictation's model, empty while it is off (see
+    /// `dictation_modes`).
+    #[serde(default)]
+    pub everyday_model: String,
+    /// Aesplin: which dictation the microphone's record button starts.
+    #[serde(default)]
+    pub mic_button_mode: crate::dictation_modes::DictationMode,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1031,6 +1038,21 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_post_process_shortcut.to_string(),
         },
     );
+    // Aesplin: Everyday Dictation (see `dictation_modes`).
+    #[cfg(target_os = "windows")]
+    let default_everyday_shortcut = "ctrl+shift+win";
+    #[cfg(not(target_os = "windows"))]
+    let default_everyday_shortcut = "ctrl+alt+e";
+    bindings.insert(
+        crate::dictation_modes::EVERYDAY_BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::dictation_modes::EVERYDAY_BINDING.to_string(),
+            name: "Everyday Dictation".to_string(),
+            description: "Dictates letters, emails and greetings with a general model.".to_string(),
+            default_binding: default_everyday_shortcut.to_string(),
+            current_binding: default_everyday_shortcut.to_string(),
+        },
+    );
     bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
@@ -1123,6 +1145,8 @@ pub fn get_default_settings() -> AppSettings {
         floating_mic: true,
         floating_mic_position: None,
         keep_dictations: crate::privacy::default_keep_dictations(),
+        everyday_model: String::new(),
+        mic_button_mode: crate::dictation_modes::DictationMode::Medical,
     }
 }
 

@@ -57,6 +57,10 @@ export function useDictationStatus(): {
     );
     unlisteners.push(
       listen<ModelStateEvent>("model-state-changed", (event) => {
+        // Everyday Dictation's model reports its own failures as notices;
+        // this status is MedASR's.
+        const id = event.payload.model_id;
+        if (id && !isMedasrModel(id)) return;
         switch (event.payload.event_type) {
           case "loading_started":
             setLoading(true);

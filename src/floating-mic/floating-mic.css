@@ -53,6 +53,36 @@
   width: 24px;
   height: 24px;
 }
+/* While it listens or writes, a small badge on the button's lower right says
+   which dictation: a stethoscope for Medical, an envelope for Everyday. It is
+   in the button's colour and stays inside the window. */
+.fm-button {
+  position: relative;
+}
+.fm-button svg.fm-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  color: #dc2626;
+}
+.fm[data-state="transcribing"] .fm-badge {
+  color: #d97706;
+}
+.fm-badge circle:first-child {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.fm-badge :not(:first-child) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .fm-button:hover {
   background: #1a62bb;
 }

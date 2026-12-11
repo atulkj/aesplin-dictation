@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { commands, type ShortcutActivation } from "@/bindings";
+import {
+  commands,
+  type DictationMode,
+  type ShortcutActivation,
+} from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { SettingContainer } from "@/components/ui/SettingContainer";
@@ -14,11 +18,18 @@ export const MicButtonSetting: React.FC = () => {
   const [message, setMessage] = useState<string | null>(null);
   const binding = getSetting("mic_button") ?? null;
   const behaviour = getSetting("mic_button_activation") ?? "hold_or_toggle";
+  const everydayOn = !!getSetting("everyday_model");
+  const mode = getSetting("mic_button_mode") ?? "medical";
 
   const changeBehaviour = async (value: string) => {
     await commands.changeMicButtonActivationSetting(
       value as ShortcutActivation,
     );
+    await refreshSettings();
+  };
+
+  const changeMode = async (value: string) => {
+    await commands.changeMicButtonModeSetting(value as DictationMode);
     await refreshSettings();
   };
 
@@ -100,6 +111,23 @@ export const MicButtonSetting: React.FC = () => {
             menuClassName="right-0 w-80 max-w-[calc(100vw-2rem)]"
             selectedValue={behaviour}
             onSelect={changeBehaviour}
+          />
+        </SettingContainer>
+      )}
+      {binding && everydayOn && (
+        <SettingContainer
+          title={S.everyday.micButtonTitle}
+          description={S.everyday.micButtonDescription}
+          descriptionMode="tooltip"
+          grouped
+        >
+          <Dropdown
+            options={[
+              { value: "medical", label: S.everyday.medical },
+              { value: "everyday", label: S.everyday.everyday },
+            ]}
+            selectedValue={mode}
+            onSelect={changeMode}
           />
         </SettingContainer>
       )}

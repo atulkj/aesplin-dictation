@@ -275,6 +275,9 @@ fn read_button(
 ) {
     let mut edges = EdgeDetector::new();
     let mut buf = [0u8; REPORT_BUFFER];
+    // The dictation the button starts (see `dictation_modes`). A release goes
+    // to the same one, even if the setting changed while it was held.
+    let mut binding_id = crate::dictation_modes::mic_button_binding(app);
     while is_current(app, generation) {
         let len = match device.read_timeout(&mut buf, 250) {
             Ok(len) => len,
@@ -282,12 +285,7 @@ fn read_button(
                 warn!("Microphone button read failed (unplugged?): {e}");
                 // A press without its release would leave dictation running.
                 if edges.pressed {
-                    crate::shortcut::handler::handle_shortcut_event(
-                        app,
-                        "transcribe",
-                        SOURCE,
-                        false,
-                    );
+                    crate::shortcut::handler::handle_shortcut_event(app, binding_id, SOURCE, false);
                 }
                 return;
             }
@@ -297,7 +295,10 @@ fn read_button(
         }
         if let Some(pressed) = edges.feed(binding, &buf[..len]) {
             debug!("Microphone button {}", if pressed { "down" } else { "up" });
-            crate::shortcut::handler::handle_shortcut_event(app, "transcribe", SOURCE, pressed);
+            if pressed {
+                binding_id = crate::dictation_modes::mic_button_binding(app);
+            }
+            crate::shortcut::handler::handle_shortcut_event(app, binding_id, SOURCE, pressed);
         }
     }
 }

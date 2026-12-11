@@ -338,8 +338,12 @@
         "pressKeys": "Press keys...",
         "bindings": {
           "transcribe": {
-            "name": "Dictation Shortcut",
-            "description": "The keyboard shortcut to record and transcribe your voice."
+            "name": "Medical Dictation Shortcut",
+            "description": "The keyboard shortcut for medical notes, using MedASR."
+          },
+          "transcribe_everyday": {
+            "name": "Everyday Dictation Shortcut",
+            "description": "The keyboard shortcut for letters, emails and greetings, using the Everyday Dictation model."
           },
           "cancel": {
             "name": "Cancel Shortcut",
