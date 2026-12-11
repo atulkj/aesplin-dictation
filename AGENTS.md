@@ -2,24 +2,8 @@
 
 This file provides guidance to AI coding assistants working with code in this repository.
 
-## Aesplin (read first)
-
-This repository is **Aesplin**, a medical-dictation fork of Handy. Most of the
-guidance below is Handy's and still applies to the backend. Differences:
-
-- The only model is Google's MedASR (`handy-computer/medasr-gguf/medasr-Q8_0.gguf`;
-  `MODEL_ID` in `src/aesplin/strings.ts`, checked by a test in `medical_format.rs`).
-- The interface is `src/App.tsx` plus `src/aesplin/` (setup and one main window).
-  Handy's other screens are still in `src/components/` but unused.
-- `src-tauri/src/medical_format.rs` formats MedASR's spoken commands; keep its
-  tests passing. `src-tauri/src/mic_button.rs` handles dictation-mic buttons.
-- `src-tauri/src/floating_mic.rs` plus `src/floating-mic/` is the always-on-top
-  microphone (Dragon-style). It shows the `dictation-state` event that
-  `tray::set_tray_state` emits and replaces the recording pill (off by default).
-  The app's close handler hides windows, so it is shown and hidden, not closed.
-- English only: only `src/i18n/locales/en` is bundled.
-- No updater: `AESPLIN_UPDATES_DISABLED` in `settings.rs`.
-- Releases: Windows only, built by `.github/workflows/windows.yml`.
+> **Aesplin:** this repository is Aesplin, a medical-dictation fork of Handy.
+> Read [AESPLIN.md](AESPLIN.md) first. Where it differs from this file, it wins.
 
 ## Development Commands
 
