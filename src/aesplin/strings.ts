@@ -228,7 +228,7 @@ export const S = {
       "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
     tipsTitle: "Tips for accuracy",
     tips: [
-      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. An envelope on it means Everyday Dictation.`,
+      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. While you dictate, a stethoscope on it means Medical Dictation and an envelope means Everyday Dictation.`,
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review, or add them under Settings → Words.",

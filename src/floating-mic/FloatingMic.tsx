@@ -111,13 +111,20 @@ export const FloatingMic: React.FC = () => {
             strokeLinecap="round"
           />
         </svg>
-        {everyday && (
-          <svg className="fm-badge" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="7" />
-            <rect x="4" y="5.25" width="8" height="5.5" rx="0.75" />
-            <path d="M4 5.25 8 8.5l4-3.25" />
-          </svg>
-        )}
+        {state !== "idle" &&
+          (everyday ? (
+            <svg className="fm-badge" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="7" />
+              <rect x="4" y="5.25" width="8" height="5.5" rx="0.75" />
+              <path d="M4 5.25 8 8.5l4-3.25" />
+            </svg>
+          ) : (
+            <svg className="fm-badge" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="7" />
+              <path d="M4.25 4v2.25a2.25 2.25 0 0 0 4.5 0V4M6.5 8.5v1a2.25 2.25 0 0 0 4.5 0v-.75" />
+              <circle cx="11" cy="7.5" r="1.25" />
+            </svg>
+          ))}
       </button>
     </div>
   );
