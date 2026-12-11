@@ -1036,9 +1036,9 @@ pub fn get_default_settings() -> AppSettings {
         bindings,
         shortcut_activation: ShortcutActivation::default(),
         hold_threshold_ms: default_hold_threshold_ms(),
-        // Aesplin: a soft start/stop sound tells a clinician dictation began
-        // without looking away from the chart.
-        audio_feedback: true,
+        // Aesplin: silent by default; the floating microphone already shows
+        // when dictation starts and stops. Settings can turn the sound on.
+        audio_feedback: false,
         audio_feedback_volume: AESPLIN_FEEDBACK_VOLUME,
         sound_theme: default_sound_theme(),
         start_hidden: default_start_hidden(),

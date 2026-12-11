@@ -119,7 +119,7 @@ changing the code, and how to take Handy's updates, are in
 | `src-tauri/src/medical_format.rs` | Turns MedASR's spoken commands (`{period}`, `{new paragraph}`, `[IMPRESSION]`) into punctuation, line breaks and headings. Applied only when the loaded model's architecture is `medasr`. Unit-tested. |
 | `src-tauri/src/mic_button.rs`     | Learns and listens to a dictation microphone's record button over USB HID.                                                                                                                             |
 | `src/aesplin/`                    | The interface: first-run setup and the single main window. All its text is in `strings.ts`.                                                                                                            |
-| `src-tauri/src/settings.rs`       | Medical-dictation defaults (English, keep the model loaded, soft start/stop sound, no update checks).                                                                                                  |
+| `src-tauri/src/settings.rs`       | Medical-dictation defaults (English, keep the model loaded, silent start and stop, no update checks).                                                                                                  |
 | `scripts/make_icons.py`           | Builds the app icon from the Aesplin artwork (`src-tauri/icons/brand-source.jpg`) and draws the tray icons.                                                                                            |
 
 Handy's other screens (model picker, post-processing, debug pages) remain in
