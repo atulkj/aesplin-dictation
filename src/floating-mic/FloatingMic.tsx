@@ -5,7 +5,7 @@ import { commands } from "@/bindings";
 type State = "idle" | "recording" | "transcribing";
 
 const LABEL: Record<State, string> = {
-  idle: "Aesplin is ready. Hold to dictate, or click to start and click again to stop.",
+  idle: "Aesplin Dictation is ready. Hold to dictate, or click to start and click again to stop.",
   recording: "Listening. Release, or click again, to stop.",
   transcribing: "Writing…",
 };
