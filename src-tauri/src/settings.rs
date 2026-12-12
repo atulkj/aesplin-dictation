@@ -599,6 +599,11 @@ pub struct AppSettings {
     /// Aesplin: which dictation the microphone's record button starts.
     #[serde(default)]
     pub mic_button_mode: crate::dictation_modes::DictationMode,
+    /// Aesplin: how the Everyday Dictation shortcut starts and stops
+    /// dictation, apart from the Medical shortcut's `shortcut_activation`.
+    /// Settings saved before it existed copy `shortcut_activation`.
+    #[serde(default)]
+    pub everyday_shortcut_activation: ShortcutActivation,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1147,6 +1152,7 @@ pub fn get_default_settings() -> AppSettings {
         keep_dictations: crate::privacy::default_keep_dictations(),
         everyday_model: String::new(),
         mic_button_mode: crate::dictation_modes::DictationMode::Medical,
+        everyday_shortcut_activation: ShortcutActivation::default(),
     }
 }
 
@@ -1321,6 +1327,14 @@ fn apply_settings_migrations(
             };
             updated = true;
         }
+    }
+
+    // Aesplin: the Everyday shortcut used to follow the Medical one, so an
+    // upgrade keeps that behaviour until the person changes it. Not counted
+    // as an update: the copy is made on every load until the next save
+    // stores it.
+    if settings_value.get("everyday_shortcut_activation").is_none() {
+        settings.everyday_shortcut_activation = settings.shortcut_activation;
     }
 
     // One-time spoken languages backfill for users onboarded before it was asked.
@@ -2075,6 +2089,36 @@ mod tests {
         assert_eq!(
             settings.shortcut_activation,
             ShortcutActivation::HoldOrToggle
+        );
+    }
+
+    #[test]
+    fn everyday_shortcut_activation_starts_as_the_medical_one_on_upgrade() {
+        let mut settings = get_default_settings();
+        settings.shortcut_activation = ShortcutActivation::Toggle;
+        let raw = serde_json::json!({
+            "selected_model": "",
+            "shortcut_activation": "toggle"
+        });
+        apply_settings_migrations(&mut settings, &raw);
+        assert_eq!(
+            settings.everyday_shortcut_activation,
+            ShortcutActivation::Toggle
+        );
+
+        // Once saved, the two are independent.
+        let mut settings = get_default_settings();
+        settings.shortcut_activation = ShortcutActivation::Toggle;
+        settings.everyday_shortcut_activation = ShortcutActivation::PushToTalk;
+        let raw = serde_json::json!({
+            "selected_model": "",
+            "shortcut_activation": "toggle",
+            "everyday_shortcut_activation": "push_to_talk"
+        });
+        apply_settings_migrations(&mut settings, &raw);
+        assert_eq!(
+            settings.everyday_shortcut_activation,
+            ShortcutActivation::PushToTalk
         );
     }
 
