@@ -3,6 +3,7 @@ mod actions;
 mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
+mod auto_punctuation;
 mod autostart;
 mod catalog;
 mod chinese_script;
@@ -843,6 +844,7 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_mic_button_mode_setting,
             dictation_modes::change_everyday_shortcut_activation_setting,
             dictation_modes::change_everyday_spoken_punctuation_setting,
+            dictation_modes::change_medical_auto_punctuation_setting,
             privacy::delete_all_history,
         ])
         .events(collect_events![

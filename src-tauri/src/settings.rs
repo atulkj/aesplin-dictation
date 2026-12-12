@@ -608,6 +608,11 @@ pub struct AppSettings {
     /// paragraph" into punctuation (see `spoken_punctuation`).
     #[serde(default = "default_everyday_spoken_punctuation")]
     pub everyday_spoken_punctuation: bool,
+    /// Aesplin: Medical Dictation keeps punctuation MedASR adds without it
+    /// being dictated. Off, only dictated punctuation is typed (see
+    /// `auto_punctuation`).
+    #[serde(default)]
+    pub medical_auto_punctuation: bool,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1162,6 +1167,7 @@ pub fn get_default_settings() -> AppSettings {
         mic_button_mode: crate::dictation_modes::DictationMode::Medical,
         everyday_shortcut_activation: ShortcutActivation::default(),
         everyday_spoken_punctuation: default_everyday_spoken_punctuation(),
+        medical_auto_punctuation: false,
     }
 }
 

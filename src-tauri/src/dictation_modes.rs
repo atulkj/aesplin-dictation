@@ -282,6 +282,15 @@ pub fn change_everyday_spoken_punctuation_setting(app: AppHandle, enabled: bool)
     write_settings(&app, settings);
 }
 
+/// Turns Medical Dictation's Auto Punctuation on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_medical_auto_punctuation_setting(app: AppHandle, enabled: bool) {
+    let mut settings = get_settings(&app);
+    settings.medical_auto_punctuation = enabled;
+    write_settings(&app, settings);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,6 +345,7 @@ mod tests {
         assert_eq!(settings.everyday_model, "");
         assert_eq!(settings.mic_button_mode, DictationMode::Medical);
         assert!(settings.everyday_spoken_punctuation);
+        assert!(!settings.medical_auto_punctuation);
     }
 
     #[test]
