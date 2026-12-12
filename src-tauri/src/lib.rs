@@ -840,6 +840,7 @@ pub fn run(cli_args: CliArgs) {
             privacy::change_keep_dictations_setting,
             dictation_modes::change_everyday_model_setting,
             dictation_modes::change_mic_button_mode_setting,
+            dictation_modes::change_everyday_shortcut_activation_setting,
             privacy::delete_all_history,
         ])
         .events(collect_events![

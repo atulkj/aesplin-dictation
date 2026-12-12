@@ -226,6 +226,7 @@ enum Command {
     Input(InputEvent),
     Cancel { recording_was_active: bool },
     ProcessingFinished,
+    TakeOver(ShortcutActivation), // Aesplin: see `on_take_over`.
 }
 
 /// Decide whether a key-up should be deferred (so auto-repeat can cancel it)
@@ -585,6 +586,17 @@ impl CoordinatorState {
         None
     }
 
+    /// Aesplin: Everyday Dictation took over the recording that Medical
+    /// Dictation's shortcut just started (see `dictation_modes::route`), so
+    /// the recording now ends the way Everyday's `mode` does: toggle is locked
+    /// from the start, the hold modes end on the key's release.
+    fn on_take_over(&mut self, mode: ShortcutActivation) {
+        if let (Stage::Recording(_), Some(hold)) = (&self.stage, self.hold.as_mut()) {
+            hold.locked = mode == ShortcutActivation::Toggle;
+            hold.second_tap_by = None;
+        }
+    }
+
     fn on_cancel(&mut self, recording_was_active: bool) {
         self.pending_release = None;
         // An explicit cancel abandons any remembered start too — the user
@@ -737,6 +749,7 @@ impl TranscriptionCoordinator {
                                 run_effect(&app, &mut state, effect);
                             }
                         }
+                        Command::TakeOver(mode) => state.on_take_over(mode),
                     }
                     if !was_locked && state.is_recording_locked() {
                         emit_recording_phase(&app, RecordingPhase::Locked);
@@ -819,6 +832,14 @@ impl TranscriptionCoordinator {
             })
             .is_err()
         {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
+    /// Aesplin: the running recording now belongs to Everyday Dictation,
+    /// whose shortcut works it with `mode`.
+    pub fn take_over(&self, mode: ShortcutActivation) {
+        if self.tx.send(Command::TakeOver(mode)).is_err() {
             warn!("Transcription coordinator channel closed");
         }
     }
@@ -1985,5 +2006,53 @@ mod tests {
         state.on_cancel(true);
         assert_eq!(state.stage, Stage::Idle);
         assert!(state.next_deadline().is_none());
+    }
+
+    // Aesplin: Everyday Dictation taking over a Medical recording (the
+    // Ctrl + Windows + Shift chord), each shortcut with its own mode.
+
+    #[test]
+    fn a_take_over_from_a_toggled_recording_ends_on_release_when_everyday_holds() {
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        let start = state.on_input(input(ShortcutActivation::Toggle, true), t0);
+        assert!(matches!(start, Some(Effect::Start { .. })));
+        assert!(state.is_recording_locked());
+
+        state.on_take_over(ShortcutActivation::PushToTalk);
+        assert!(!state.is_recording_locked());
+        let hold = ShortcutActivation::PushToTalk;
+        assert!(state.on_input(input(hold, false), t0 + ms(900)).is_none());
+        assert!(matches!(
+            state.on_grace_expired(),
+            Some(Effect::Stop { .. })
+        ));
+    }
+
+    #[test]
+    fn a_take_over_from_a_held_recording_toggles_when_everyday_toggles() {
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        let hold = ShortcutActivation::PushToTalk;
+        assert!(state.on_input(input(hold, true), t0).is_some());
+
+        let toggle = ShortcutActivation::Toggle;
+        state.on_take_over(toggle);
+        assert!(state.is_recording_locked());
+        // The Medical key's release no longer ends it; the next press does.
+        assert!(state.on_input(input(hold, false), t0 + ms(900)).is_none());
+        assert!(state.on_grace_expired().is_none());
+        assert!(matches!(
+            state.on_input(input(toggle, true), t0 + ms(3000)),
+            Some(Effect::Stop { .. })
+        ));
+    }
+
+    #[test]
+    fn a_take_over_with_nothing_recording_changes_nothing() {
+        let mut state = CoordinatorState::new();
+        state.on_take_over(ShortcutActivation::Toggle);
+        assert_eq!(state.stage, Stage::Idle);
+        assert!(state.hold.is_none());
     }
 }
