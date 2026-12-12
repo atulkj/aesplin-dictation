@@ -1102,10 +1102,10 @@ async resetFloatingMicPosition() : Promise<void> {
     await TAURI_INVOKE("reset_floating_mic_position");
 },
 /**
- * Sets what each dictation keeps in History.
+ * Sets what each dictation in `mode` keeps in History.
  */
-async changeKeepDictationsSetting(keep: KeepDictations) : Promise<void> {
-    await TAURI_INVOKE("change_keep_dictations_setting", { keep });
+async changeKeepDictationsSetting(mode: DictationMode, keep: KeepDictations) : Promise<void> {
+    await TAURI_INVOKE("change_keep_dictations_setting", { mode, keep });
 },
 /**
  * Turns Everyday Dictation on with `model` (one of [`EVERYDAY_MODELS`]), or
@@ -1290,9 +1290,14 @@ mic_button_activation?: ShortcutActivation;
  */
 floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null; 
 /**
- * Aesplin: what a dictation keeps in History (see `privacy`).
+ * Aesplin: what an Everyday dictation keeps in History (see `privacy`).
+ * Named from when it covered both modes, so an update keeps the choice.
  */
 keep_dictations?: KeepDictations; 
+/**
+ * Aesplin: what a Medical dictation keeps in History (see `privacy`).
+ */
+medical_keep_dictations?: KeepDictations; 
 /**
  * Aesplin: Everyday Dictation's model, empty while it is off (see
  * `dictation_modes`).

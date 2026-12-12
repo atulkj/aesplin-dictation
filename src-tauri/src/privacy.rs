@@ -1,10 +1,14 @@
 //! Aesplin: what a dictation leaves behind on this PC.
 //!
-//! - `keep_dictations` decides whether a dictation keeps its text and audio in
-//!   History, only its text, or nothing at all. With nothing kept, no audio
-//!   file is written and no History row is saved, even when transcription
-//!   fails. A portable copy keeps nothing by default, since it carries its
-//!   unencrypted data folder wherever the USB stick goes.
+//! - Each dictation mode decides whether its dictations keep their text and
+//!   audio in History, only their text, or nothing at all:
+//!   `medical_keep_dictations` for Medical Dictation and `keep_dictations`
+//!   (the one setting before there were two modes) for Everyday Dictation.
+//!   With nothing kept, no audio file is written and no History row is saved,
+//!   even when transcription fails. Medical Dictation keeps nothing by
+//!   default, on every copy, since its dictations are about patients. Everyday
+//!   Dictation keeps text only, or nothing on a portable copy, since that
+//!   carries its unencrypted data folder wherever the USB stick goes.
 //! - `delete_all_history` empties History and the recordings folder now.
 //! - On Windows, text Aesplin puts on the clipboard is marked so that it stays
 //!   out of clipboard history (Win+V) and cloud clipboard sync. It is not
@@ -17,8 +21,9 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
 
+use crate::dictation_modes::DictationMode;
 use crate::managers::history::HistoryManager;
-use crate::settings::{get_settings, write_settings};
+use crate::settings::{get_settings, write_settings, AppSettings};
 
 /// What a dictation keeps in History.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
@@ -36,8 +41,8 @@ impl KeepDictations {
     }
 }
 
-/// Text but not audio, which is the more identifying of the two; nothing at
-/// all on a portable copy.
+/// Everyday Dictation's default: text but not audio, which is the more
+/// identifying of the two; nothing at all on a portable copy.
 pub fn default_keep_dictations() -> KeepDictations {
     if crate::portable::is_portable() {
         KeepDictations::Nothing
@@ -46,16 +51,29 @@ pub fn default_keep_dictations() -> KeepDictations {
     }
 }
 
-pub fn keep_dictations(app: &AppHandle) -> KeepDictations {
-    get_settings(app).keep_dictations
+/// Medical Dictation's default, also for installs from before the modes had
+/// their own setting: nothing.
+pub fn default_medical_keep_dictations() -> KeepDictations {
+    KeepDictations::Nothing
 }
 
-/// Sets what each dictation keeps in History.
+/// What a dictation in `mode` keeps in History.
+pub fn keep_dictations(settings: &AppSettings, mode: DictationMode) -> KeepDictations {
+    match mode {
+        DictationMode::Medical => settings.medical_keep_dictations,
+        DictationMode::Everyday => settings.keep_dictations,
+    }
+}
+
+/// Sets what each dictation in `mode` keeps in History.
 #[tauri::command]
 #[specta::specta]
-pub fn change_keep_dictations_setting(app: AppHandle, keep: KeepDictations) {
+pub fn change_keep_dictations_setting(app: AppHandle, mode: DictationMode, keep: KeepDictations) {
     let mut settings = get_settings(&app);
-    settings.keep_dictations = keep;
+    match mode {
+        DictationMode::Medical => settings.medical_keep_dictations = keep,
+        DictationMode::Everyday => settings.keep_dictations = keep,
+    }
     write_settings(&app, settings);
 }
 
@@ -96,15 +114,46 @@ mod tests {
     }
 
     #[test]
-    fn an_installed_copy_keeps_text_but_not_audio() {
+    fn an_installed_copy_keeps_everyday_text_but_not_audio() {
         // Tests never run as a portable copy.
         assert_eq!(default_keep_dictations(), KeepDictations::TextOnly);
     }
 
     #[test]
-    fn settings_saved_before_this_option_get_the_default() {
+    fn settings_saved_before_this_option_get_the_defaults() {
         let raw = serde_json::json!({ "bindings": {} });
-        let settings: crate::settings::AppSettings = serde_json::from_value(raw).unwrap();
+        let settings: AppSettings = serde_json::from_value(raw).unwrap();
         assert_eq!(settings.keep_dictations, default_keep_dictations());
+        assert_eq!(settings.medical_keep_dictations, KeepDictations::Nothing);
+    }
+
+    #[test]
+    fn medical_keeps_nothing_after_an_update_while_everyday_keeps_its_choice() {
+        // A store from v0.3.0, when one setting covered both modes.
+        let raw = serde_json::json!({ "bindings": {}, "keep_dictations": "text_and_audio" });
+        let settings: AppSettings = serde_json::from_value(raw).unwrap();
+        assert_eq!(
+            keep_dictations(&settings, DictationMode::Medical),
+            KeepDictations::Nothing
+        );
+        assert_eq!(
+            keep_dictations(&settings, DictationMode::Everyday),
+            KeepDictations::TextAndAudio
+        );
+    }
+
+    #[test]
+    fn each_mode_reads_its_own_setting() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.medical_keep_dictations = KeepDictations::TextOnly;
+        settings.keep_dictations = KeepDictations::Nothing;
+        assert_eq!(
+            keep_dictations(&settings, DictationMode::Medical),
+            KeepDictations::TextOnly
+        );
+        assert_eq!(
+            keep_dictations(&settings, DictationMode::Everyday),
+            KeepDictations::Nothing
+        );
     }
 }

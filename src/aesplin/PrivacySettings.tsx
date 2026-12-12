@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { commands, type KeepDictations } from "@/bindings";
+import { commands, type DictationMode, type KeepDictations } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { SettingContainer } from "@/components/ui/SettingContainer";
@@ -16,38 +16,18 @@ const KEEP_CHOICES: KeepDictations[] = [
 
 /** What dictations leave on this computer, and a way to remove it all. */
 export const PrivacySettings: React.FC = () => {
-  const { getSetting, refreshSettings } = useSettings();
-  const [busy, setBusy] = useState(false);
-  const keep = getSetting("keep_dictations") ?? "text_only";
-
-  const change = async (value: string) => {
-    setBusy(true);
-    try {
-      await commands.changeKeepDictationsSetting(value as KeepDictations);
-      await refreshSettings();
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { getSetting } = useSettings();
+  const everydayOn = !!getSetting("everyday_model");
+  const medical = getSetting("medical_keep_dictations") ?? "nothing";
+  const everyday = getSetting("keep_dictations") ?? "text_only";
+  const keepsSomething =
+    medical !== "nothing" || (everydayOn && everyday !== "nothing");
 
   return (
     <>
-      <SettingContainer
-        title={S.privacy.keepTitle}
-        description={S.privacy.keepDescription}
-        grouped
-      >
-        <Dropdown
-          options={KEEP_CHOICES.map((value) => ({
-            value,
-            label: S.privacy.keepOptions[value],
-          }))}
-          selectedValue={keep}
-          onSelect={change}
-          disabled={busy}
-        />
-      </SettingContainer>
-      {keep !== "nothing" && (
+      <KeepDictationsSetting mode="medical" keep={medical} />
+      {everydayOn && <KeepDictationsSetting mode="everyday" keep={everyday} />}
+      {keepsSomething && (
         <>
           <HistoryLimit grouped />
           <RecordingRetentionPeriodSelector grouped />
@@ -55,6 +35,43 @@ export const PrivacySettings: React.FC = () => {
       )}
       <DeleteAllHistory />
     </>
+  );
+};
+
+/** What one dictation mode keeps: text and audio, text only, or nothing. */
+const KeepDictationsSetting: React.FC<{
+  mode: DictationMode;
+  keep: KeepDictations;
+}> = ({ mode, keep }) => {
+  const { refreshSettings } = useSettings();
+  const [busy, setBusy] = useState(false);
+
+  const change = async (value: string) => {
+    setBusy(true);
+    try {
+      await commands.changeKeepDictationsSetting(mode, value as KeepDictations);
+      await refreshSettings();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SettingContainer
+      title={S.privacy.keepTitle[mode]}
+      description={S.privacy.keepDescription[mode]}
+      grouped
+    >
+      <Dropdown
+        options={KEEP_CHOICES.map((value) => ({
+          value,
+          label: S.privacy.keepOptions[value],
+        }))}
+        selectedValue={keep}
+        onSelect={change}
+        disabled={busy}
+      />
+    </SettingContainer>
   );
 };
 

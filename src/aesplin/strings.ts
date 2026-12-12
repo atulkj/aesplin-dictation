@@ -134,13 +134,20 @@ export const S = {
     words: "Words",
     startup: "Startup",
     privacy: "Privacy",
-    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here.`,
   },
 
   privacy: {
-    keepTitle: "Keep dictations",
-    keepDescription:
-      "Recent dictations let you recover text that went into the wrong place. Audio is never played back here. With Nothing, no audio or text is saved, even when a dictation fails. Changing this doesn't remove what is already kept.",
+    keepTitle: {
+      medical: "Keep Medical dictations",
+      everyday: "Keep Everyday dictations",
+    },
+    keepDescription: {
+      medical:
+        "Nothing, the default, saves no audio or text, even when a dictation fails. Text only lets Recent recover a dictation that went into the wrong place. Changing this doesn't remove what is already kept.",
+      everyday:
+        "Recent dictations let you recover text that went into the wrong place. With Nothing, no audio or text is saved, even when a dictation fails. Changing this doesn't remove what is already kept.",
+    },
     keepOptions: {
       text_and_audio: "Text and audio",
       text_only: "Text only",
@@ -238,6 +245,8 @@ export const S = {
     copied: "Copied",
     delete: "Delete",
     clearHelp: "Change how many are kept in Settings → Privacy.",
+    notKept: (mode: "medical" | "everyday") =>
+      `${mode === "medical" ? "Medical" : "Everyday"} dictations aren't kept.`,
     keepingNothing:
       "Dictations aren't kept on this computer. Change this in Settings → Privacy.",
   },

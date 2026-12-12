@@ -741,11 +741,12 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let post_process = self.post_process;
-        // Aesplin: the model of this dictation's mode (see `dictation_modes`).
-        let mode_model = crate::dictation_modes::model_for(
-            &get_settings(app),
-            crate::dictation_modes::current(),
-        );
+        // Aesplin: the model of this dictation's mode (see `dictation_modes`),
+        // and what the mode keeps (see `privacy`).
+        let mode_settings = get_settings(app);
+        let mode = crate::dictation_modes::current();
+        let mode_model = crate::dictation_modes::model_for(&mode_settings, mode);
+        let keep = crate::privacy::keep_dictations(&mode_settings, mode);
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -783,7 +784,6 @@ impl ShortcutAction for TranscribeAction {
                 } else {
                     // Save WAV concurrently with transcription
                     // Aesplin: only when audio is kept (see `privacy`).
-                    let keep = crate::privacy::keep_dictations(&ah);
                     let sample_count = samples.len();
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
                     let wav_path = hm.recordings_dir().join(&file_name);

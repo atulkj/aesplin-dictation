@@ -373,7 +373,20 @@ const HistoryTab: React.FC = () => {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const limit = getSetting("history_limit") ?? 5;
-  const keepingNothing = getSetting("keep_dictations") === "nothing";
+  // Each dictation mode keeps its own choice; Everyday only counts while on.
+  const everydayOn = !!getSetting("everyday_model");
+  const medicalKept =
+    (getSetting("medical_keep_dictations") ?? "nothing") !== "nothing";
+  const everydayKept =
+    (getSetting("keep_dictations") ?? "text_only") !== "nothing";
+  const keepingNothing = !medicalKept && !(everydayOn && everydayKept);
+  const notKept = !everydayOn
+    ? null
+    : !medicalKept
+      ? "medical"
+      : !everydayKept
+        ? "everyday"
+        : null;
 
   const load = async () => {
     const result = await commands.getHistoryEntries(null, 50);
@@ -406,7 +419,13 @@ const HistoryTab: React.FC = () => {
         <p className="text-small text-ink-3">
           {keepingNothing
             ? S.history.keepingNothing
-            : `${S.history.note(limit)} ${S.history.clearHelp}`}
+            : [
+                S.history.note(limit),
+                notKept && S.history.notKept(notKept),
+                S.history.clearHelp,
+              ]
+                .filter(Boolean)
+                .join(" ")}
         </p>
       </div>
       {entries.length === 0 ? (

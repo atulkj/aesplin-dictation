@@ -589,9 +589,13 @@ pub struct AppSettings {
     pub floating_mic: bool,
     #[serde(default)]
     pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
-    /// Aesplin: what a dictation keeps in History (see `privacy`).
+    /// Aesplin: what an Everyday dictation keeps in History (see `privacy`).
+    /// Named from when it covered both modes, so an update keeps the choice.
     #[serde(default = "crate::privacy::default_keep_dictations")]
     pub keep_dictations: crate::privacy::KeepDictations,
+    /// Aesplin: what a Medical dictation keeps in History (see `privacy`).
+    #[serde(default = "crate::privacy::default_medical_keep_dictations")]
+    pub medical_keep_dictations: crate::privacy::KeepDictations,
     /// Aesplin: Everyday Dictation's model, empty while it is off (see
     /// `dictation_modes`).
     #[serde(default)]
@@ -1163,6 +1167,7 @@ pub fn get_default_settings() -> AppSettings {
         floating_mic: true,
         floating_mic_position: None,
         keep_dictations: crate::privacy::default_keep_dictations(),
+        medical_keep_dictations: crate::privacy::default_medical_keep_dictations(),
         everyday_model: String::new(),
         mic_button_mode: crate::dictation_modes::DictationMode::Medical,
         everyday_shortcut_activation: ShortcutActivation::default(),
