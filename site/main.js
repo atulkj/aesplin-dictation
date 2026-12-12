@@ -67,6 +67,15 @@
       caption:
         "Medical Dictation with MedASR. Spoken commands become punctuation, headings and lists.",
     },
+    inline: {
+      title: "Progress note",
+      mode: "medical",
+      before: "Chest pain since Tuesday,",
+      said: "worse on exertion and relieved by rest period",
+      typed: " worse on exertion and relieved by rest.",
+      caption:
+        "Dictating mid-sentence: Aesplin reads the text before the cursor, so this one starts in lower case after a space.",
+    },
     everyday: {
       title: "New message",
       said: "hi sam thanks for the referral I'll see her on tuesday and send you a letter after the visit",
@@ -76,6 +85,8 @@
         "Everyday Dictation for letters and emails. It punctuates by itself.",
     },
   };
+
+  var NEXT = { medical: "everyday", everyday: "inline", inline: "medical" };
 
   var demo = document.querySelector(".demo");
   if (!demo) return;
@@ -110,7 +121,7 @@
     tabs.forEach(function (t) {
       t.setAttribute("aria-selected", String(t.dataset.mode === m));
     });
-    badge.dataset.mode = m;
+    badge.dataset.mode = ex.mode || m;
     title.textContent = ex.title;
     caption.textContent = ex.caption;
   }
@@ -120,14 +131,14 @@
     badge.dataset.state = "ready";
     saidText.textContent = EXAMPLES[m].said;
     said.classList.add("on");
-    typed.textContent = EXAMPLES[m].typed;
+    typed.textContent = (EXAMPLES[m].before || "") + EXAMPLES[m].typed;
   }
 
   function play(m) {
     var token = ++run;
     var ex = EXAMPLES[m];
     show(m);
-    typed.textContent = "";
+    typed.textContent = ex.before || "";
     saidText.textContent = "";
     said.classList.remove("on");
     badge.dataset.state = "ready";
@@ -149,12 +160,13 @@
         return wait(650, token);
       })
       .then(function () {
-        typed.textContent = ex.typed; // Aesplin pastes the whole dictation at once.
+        // Aesplin pastes the whole dictation at once.
+        typed.textContent = (ex.before || "") + ex.typed;
         badge.dataset.state = "ready";
         return wait(4200, token);
       })
       .then(function () {
-        return play(m === "medical" ? "everyday" : "medical");
+        return play(NEXT[m]);
       })
       .catch(function () {
         /* A newer run took over. */

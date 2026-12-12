@@ -145,6 +145,9 @@
           <button role="tab" aria-selected="false" data-mode="everyday">
             Everyday
           </button>
+          <button role="tab" aria-selected="false" data-mode="inline">
+            Mid-sentence
+          </button>
         </div>
 
         <div class="screen">
@@ -219,7 +222,8 @@
             Google's
             <a href="https://huggingface.co/google/medasr">MedASR</a>, trained
             on clinical dictation. Say “period”, “new paragraph” or “plan colon”
-            and get punctuation, headings and numbered lists.
+            and get punctuation, headings and numbered lists. It types only the
+            punctuation you say, unless you turn on Auto Punctuation.
           </p>
         </div>
         <div>
@@ -228,31 +232,33 @@
             For letters and emails, turn on
             <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
               >Cohere Transcribe</a
-            >, which punctuates by itself. It has its own shortcut, so both are
-            one keypress away.
+            >, which punctuates by itself and also follows a spoken “comma” or
+            “new paragraph”. It has its own shortcut, so both are one keypress
+            away.
           </p>
         </div>
         <div>
           <h2>Your mic</h2>
           <p>
-            The record button on a Philips SpeechMike or a Nuance/Microsoft
-            PowerMic works, with its own setting: hold, toggle, or either.
-            Separate from the keyboard shortcut.
+            The record button or slide switch on a Philips SpeechMike, or the
+            record button on a Nuance/Microsoft PowerMic. You choose which
+            dictation it starts and whether you hold it or press once.
           </p>
         </div>
         <div>
           <h2>Private</h2>
           <p>
-            Keep text and audio, text only, or nothing at all. Pasted text stays
-            out of Windows clipboard history, and logs never contain what you
-            said.
+            Medical dictations keep nothing by default; Everyday keeps text
+            only. Each can be changed. Pasted text stays out of Windows
+            clipboard history, and logs never contain what you said.
           </p>
         </div>
         <div>
-          <h2>Simple</h2>
+          <h2>In context</h2>
           <p>
-            One small window and a floating microphone in the corner of the
-            screen. Install normally, or run it portable from a folder.
+            It looks at the text just before your cursor, so a dictation in the
+            middle of a sentence stays lower case, a new sentence gets its
+            capital, and a missing space is added.
           </p>
         </div>
       </section>
@@ -269,13 +275,16 @@
           </div>
           <div>
             <dt><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Win</kbd></dt>
-            <dd>Everyday Dictation, once you've turned it on in Settings.</dd>
+            <dd>
+              Everyday Dictation, once you've turned it on in Settings. Each
+              shortcut can hold, tap or toggle on its own.
+            </dd>
           </div>
           <div>
             <dt><kbd class="mic-key">● REC</kbd></dt>
             <dd>
-              Your SpeechMike or PowerMic button. You choose which dictation it
-              starts.
+              Your SpeechMike's record button or slide switch, or your PowerMic
+              button. You choose which dictation it starts.
             </dd>
           </div>
         </dl>
@@ -453,6 +462,15 @@
             rights, services or drivers. It listens for its own shortcut
             system-wide and pastes with Ctrl+V, which is how every dictation
             tool works, so security software may flag the keyboard hook.
+          </p>
+        </details>
+        <details>
+          <summary>Does it read what's on screen?</summary>
+          <p>
+            Only the last few characters before the cursor, through Windows UI
+            Automation, to decide on a capital letter and a space. They are
+            never logged or kept. Where they can't be read, such as in Citrix or
+            Remote Desktop, the dictation is pasted as it is.
           </p>
         </details>
         <details>
