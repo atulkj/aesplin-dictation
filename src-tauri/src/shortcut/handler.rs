@@ -19,7 +19,7 @@ use crate::TranscriptionCoordinator;
 /// only for the keyboard shortcut.
 fn activation_for_source(settings: &AppSettings, source: &str) -> ShortcutActivation {
     let setting = if source == crate::mic_button::SOURCE {
-        settings.mic_button_activation
+        crate::mic_button::activation(settings)
     } else {
         settings.shortcut_activation
     };
