@@ -202,9 +202,12 @@ export const S = {
     setUp: "Set up",
     change: "Change",
     remove: "Remove",
-    waiting: "Press and release the record button on your microphone…",
+    waiting:
+      "Press and release the record button on your microphone. With a slide switch, start at STOP, then slide to REC and back to STOP…",
     cancel: "Cancel",
     learned: (name: string) => `Using ${name}`,
+    learnedSlider: (name: string) => `Using the slide switch on ${name}`,
+    slider: "Slide to REC to dictate, slide away to stop.",
     notFound:
       "No button press was detected. Make sure the microphone is plugged in, then try again.",
     keystrokeTip:

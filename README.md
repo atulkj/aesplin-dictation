@@ -86,7 +86,9 @@ software can make the button send a key instead, you can simply choose that key
 as the shortcut.
 
 For a **Philips SpeechMike** (including the Premium Air), the record button
-can be learned as above. Alternatively, Philips SpeechControl can map the
+can be learned as above. On a SpeechMike with a **slide switch** (REC, STOP,
+PLAY, rewind), start with the switch at STOP, choose Set up, then slide it to
+REC and back. Sliding to REC then starts dictation and sliding away stops it. Alternatively, Philips SpeechControl can map the
 button to a keystroke such as F9, which you then choose as the shortcut. For a
 **Nuance/Microsoft PowerMic**, use Set up; if the button does not respond
 while Dragon is running, close Dragon and try again.

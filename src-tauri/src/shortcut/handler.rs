@@ -24,7 +24,7 @@ fn activation_for_source(
     source: &str,
 ) -> ShortcutActivation {
     let setting = if source == crate::mic_button::SOURCE {
-        settings.mic_button_activation
+        crate::mic_button::activation(settings)
     } else if binding_id == crate::dictation_modes::EVERYDAY_BINDING {
         settings.everyday_shortcut_activation
     } else {
