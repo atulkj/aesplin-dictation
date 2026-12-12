@@ -604,6 +604,10 @@ pub struct AppSettings {
     /// Settings saved before it existed copy `shortcut_activation`.
     #[serde(default)]
     pub everyday_shortcut_activation: ShortcutActivation,
+    /// Aesplin: Everyday Dictation turns spoken "period", "comma" and "new
+    /// paragraph" into punctuation (see `spoken_punctuation`).
+    #[serde(default = "default_everyday_spoken_punctuation")]
+    pub everyday_spoken_punctuation: bool,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -611,6 +615,10 @@ fn default_mic_button_activation() -> ShortcutActivation {
 }
 
 fn default_floating_mic() -> bool {
+    true
+}
+
+fn default_everyday_spoken_punctuation() -> bool {
     true
 }
 
@@ -1153,6 +1161,7 @@ pub fn get_default_settings() -> AppSettings {
         everyday_model: String::new(),
         mic_button_mode: crate::dictation_modes::DictationMode::Medical,
         everyday_shortcut_activation: ShortcutActivation::default(),
+        everyday_spoken_punctuation: default_everyday_spoken_punctuation(),
     }
 }
 

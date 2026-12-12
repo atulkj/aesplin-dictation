@@ -273,6 +273,15 @@ pub fn change_everyday_shortcut_activation_setting(
     write_settings(&app, settings);
 }
 
+/// Turns Everyday Dictation's spoken punctuation on or off.
+#[tauri::command]
+#[specta::specta]
+pub fn change_everyday_spoken_punctuation_setting(app: AppHandle, enabled: bool) {
+    let mut settings = get_settings(&app);
+    settings.everyday_spoken_punctuation = enabled;
+    write_settings(&app, settings);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,6 +335,7 @@ mod tests {
         let settings: AppSettings = serde_json::from_value(raw).unwrap();
         assert_eq!(settings.everyday_model, "");
         assert_eq!(settings.mic_button_mode, DictationMode::Medical);
+        assert!(settings.everyday_spoken_punctuation);
     }
 
     #[test]
