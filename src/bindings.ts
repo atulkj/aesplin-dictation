@@ -1134,6 +1134,12 @@ async changeEverydayShortcutActivationSetting(activation: ShortcutActivation) : 
     await TAURI_INVOKE("change_everyday_shortcut_activation_setting", { activation });
 },
 /**
+ * Turns Everyday Dictation's spoken punctuation on or off.
+ */
+async changeEverydaySpokenPunctuationSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_everyday_spoken_punctuation_setting", { enabled });
+},
+/**
  * Deletes every History entry and every file in the recordings folder.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
@@ -1295,7 +1301,12 @@ mic_button_mode?: DictationMode;
  * dictation, apart from the Medical shortcut's `shortcut_activation`.
  * Settings saved before it existed copy `shortcut_activation`.
  */
-everyday_shortcut_activation?: ShortcutActivation }
+everyday_shortcut_activation?: ShortcutActivation; 
+/**
+ * Aesplin: Everyday Dictation turns spoken "period", "comma" and "new
+ * paragraph" into punctuation (see `spoken_punctuation`).
+ */
+everyday_spoken_punctuation?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 

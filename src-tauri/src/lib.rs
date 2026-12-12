@@ -33,6 +33,7 @@ mod settings;
 mod shortcut;
 mod signal_handle;
 mod spoken_lists;
+mod spoken_punctuation;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -841,6 +842,7 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_everyday_model_setting,
             dictation_modes::change_mic_button_mode_setting,
             dictation_modes::change_everyday_shortcut_activation_setting,
+            dictation_modes::change_everyday_spoken_punctuation_setting,
             privacy::delete_all_history,
         ])
         .events(collect_events![

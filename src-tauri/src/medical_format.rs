@@ -68,7 +68,7 @@ static TOKEN_MAP: &[(&str, &str)] = &[
 /// "word{period}next" still reads "word. Next".
 const CLOSING_PUNCT: &[&str] = &[".", ",", ":", ";", "?", "!"];
 /// Command values after which the next letter is capitalised.
-const SENTENCE_END: &[&str] = &[".", "?", "!", "\n", "\n\n"];
+pub(crate) const SENTENCE_END: &[&str] = &[".", "?", "!", "\n", "\n\n"];
 
 static SPECIAL_TOKENS: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)</?s>|<pad>|<unk>|<epsilon>|<blank>").unwrap());
@@ -97,7 +97,7 @@ pub fn applies_to_arch(arch: &str) -> bool {
 }
 
 /// The replacement for a spoken command, if it is one we know.
-fn token_value(key: &str) -> Option<&'static str> {
+pub(crate) fn token_value(key: &str) -> Option<&'static str> {
     let key = key.to_lowercase().replace(['_', '-'], " ");
     let key = WHITESPACE_RUN.replace_all(key.trim(), " ");
     TOKEN_MAP

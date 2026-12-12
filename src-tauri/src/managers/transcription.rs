@@ -1763,6 +1763,13 @@ fn post_process_transcription_text(
                 return formatted.text;
             }
             formatted.text
+        } else if settings.everyday_spoken_punctuation {
+            // Aesplin: Everyday Dictation's spoken "period", "new paragraph".
+            let punctuated = crate::spoken_punctuation::format(&text);
+            if punctuated.contains('\n') && punctuated.trim().is_empty() {
+                return punctuated;
+            }
+            punctuated
         } else {
             text
         };
@@ -2153,6 +2160,31 @@ mod tests {
             true,
         );
         assert_eq!(only_break, "\n\n");
+    }
+
+    #[test]
+    fn everyday_spoken_punctuation_follows_its_setting() {
+        // Aesplin: Everyday Dictation (not MedASR) writes "period" as a word.
+        let everyday = |text: &str, settings: &AppSettings| {
+            post_process_transcription_text(
+                text.to_string(),
+                settings,
+                false,
+                &OutputLanguageEvidence::UserSelected("en".to_string()),
+                &languages(&["en"]),
+                false,
+            )
+        };
+        let on = AppSettings::default();
+        let raw = "See you soon. Period. New paragraph. Best wishes.";
+        assert_eq!(everyday(raw, &on), "See you soon.\n\nBest wishes.");
+        // A dictation of only "new paragraph" still produces a line break.
+        assert_eq!(everyday("New paragraph.", &on), "\n\n");
+        let off = AppSettings {
+            everyday_spoken_punctuation: false,
+            ..Default::default()
+        };
+        assert_eq!(everyday(raw, &off), raw);
     }
 
     #[test]
