@@ -155,7 +155,7 @@ export const S = {
   },
 
   everyday: {
-    modelTitle: "Everyday Dictation",
+    modelTitle: "Model",
     modelDescription:
       "Light suits slower computers; Better is more accurate but needs a faster computer. Both run on this computer and need a one-time download.",
     off: "Off",
