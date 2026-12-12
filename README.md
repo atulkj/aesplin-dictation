@@ -54,34 +54,41 @@ The installer also offers a portable install on its second page.
 - **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
   Flow), speak, and let go. For longer dictation, **double-tap** it to keep
   listening, then press it once to stop. A single quick tap does nothing.
-  (Settings → Medical shortcut behaviour can switch to a single tap, hold
-  only, or toggle.)
+  (Settings → Medical Dictation → Medical shortcut behaviour can switch to a
+  single tap, hold only, or toggle.)
 - Or use the **floating microphone**, a small button that stays in the
   bottom-right corner of your screen like the DragonBar. It is blue when
   ready, red while listening and amber while writing. Hold it to dictate, or
   click once to start and again to stop. Drag it by its dots to move it; turn
-  it off or put it back in **Settings → Dictation**.
+  it off or put it back in **Settings → Floating microphone and record
+  button**.
 - For letters and emails, turn on **Everyday Dictation** in Settings (Light
   or Better) and use **Ctrl + Shift + Windows key**. It uses a general speech
   model, [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),
-  that writes its own punctuation; spoken commands are for Medical Dictation.
-  Its shortcut has its own **Everyday shortcut behaviour**, so Medical can
-  toggle while Everyday is held.
+  that writes its own punctuation. It also follows spoken "comma",
+  "question mark" and "new paragraph"; pause before "period", "colon" and
+  "new line" so that "a period of two weeks" stays as words (turn this off
+  in Settings → Everyday Dictation → Spoken punctuation). Headings and the
+  other spoken commands are for Medical Dictation. Its shortcut has its own
+  **Everyday shortcut behaviour**, so Medical can toggle while Everyday is
+  held.
 - Click into the place you want the text _before_ you dictate.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open paren … close paren",
   "5 point 5" → 5.5. Section names such as "impression" and "plan" come out as
   headings: "impression colon no acute findings period" →
-  `IMPRESSION: No acute findings.`
+  `IMPRESSION: No acute findings.` Medical Dictation types only the
+  punctuation you say; to also keep punctuation MedASR adds by itself, turn
+  on **Settings → Medical Dictation → Auto Punctuation**.
 - The **Help** tab lists every spoken command.
 - The **Recent** tab keeps your last few dictations on this computer, in case
   text went to the wrong window.
 
 ### Dictation microphones
 
-In **Settings → Dictation → Microphone button**, choose **Set up** and press
-the record button on your PowerMic, SpeechMike or similar. From then on that
-button works exactly like the keyboard shortcut. If your microphone's own
+In **Settings → Floating microphone and record button → Microphone button**,
+choose **Set up** and press the record button on your PowerMic, SpeechMike or
+similar. From then on that button works exactly like the keyboard shortcut. If your microphone's own
 software can make the button send a key instead, you can simply choose that key
 as the shortcut.
 
@@ -160,16 +167,16 @@ Microsoft's [Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-
 (open to individual developers in Canada and the US) once these are set under
 the repository's **Settings → Secrets and variables → Actions**:
 
-| Kind | Name | Value |
-| --- | --- | --- |
-| Secret | `AZURE_TENANT_ID` | Directory (tenant) ID of the app registration |
-| Secret | `AZURE_CLIENT_ID` | Application (client) ID of the app registration |
-| Secret | `AZURE_CLIENT_SECRET` | A client secret of that app registration |
+| Kind     | Name                        | Value                                                               |
+| -------- | --------------------------- | ------------------------------------------------------------------- |
+| Secret   | `AZURE_TENANT_ID`           | Directory (tenant) ID of the app registration                       |
+| Secret   | `AZURE_CLIENT_ID`           | Application (client) ID of the app registration                     |
+| Secret   | `AZURE_CLIENT_SECRET`       | A client secret of that app registration                            |
 | Variable | `ARTIFACT_SIGNING_ENDPOINT` | The account's endpoint, such as `https://eus.codesigning.azure.net` |
-| Variable | `ARTIFACT_SIGNING_ACCOUNT` | The Artifact Signing account name |
-| Variable | `ARTIFACT_SIGNING_PROFILE` | The certificate profile name |
+| Variable | `ARTIFACT_SIGNING_ACCOUNT`  | The Artifact Signing account name                                   |
+| Variable | `ARTIFACT_SIGNING_PROFILE`  | The certificate profile name                                        |
 
-The app registration needs the *Artifact Signing Certificate Profile Signer*
+The app registration needs the _Artifact Signing Certificate Profile Signer_
 role on the certificate profile. Without these settings the build is unsigned,
 as before. Signing does not remove SmartScreen's warning on day one: Windows
 builds reputation for the signed publisher as people download and run it.
