@@ -1457,13 +1457,18 @@ export type MicButtonBinding = { vendor_id: number; product_id: number; usage_pa
  */
 byte_index: number; 
 /**
- * The one bit of that byte that is set while the button is down.
+ * The one bit of that byte that is set while the button is down (or
+ * while a slide switch is at REC).
  */
 mask: number; 
 /**
  * Shown in Settings ("PowerMic III").
  */
-device_name: string }
+device_name: string; 
+/**
+ * The bit is a slide switch's REC position, not a button.
+ */
+slider: boolean }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**

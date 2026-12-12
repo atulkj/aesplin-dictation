@@ -8,6 +8,13 @@
 //! then on that bit drives dictation like the keyboard shortcut, with its own
 //! hold-to-talk or tap-to-toggle setting (`mic_button_activation`).
 //!
+//! A slide switch (SpeechMike Premium Air SMP4010 and other "INT" slider
+//! SpeechMikes, which have REC, STOP, PLAY and rewind positions and no record
+//! button) reports its position as one bit that stays on while the switch
+//! sits there, so sliding from STOP to REC turns one bit off and another on
+//! in the same report. It is learned by sliding to REC and back, and then
+//! always works like holding a button: REC starts, sliding away stops.
+//!
 //! Microphones that are set up to send a keystroke instead (for example a
 //! SpeechMike configured in Philips SpeechControl) need none of this: their
 //! keystroke is simply chosen as the shortcut.
@@ -37,10 +44,14 @@ pub struct MicButtonBinding {
     pub usage: u16,
     /// Byte offset in the input report, as hidapi returns it.
     pub byte_index: u32,
-    /// The one bit of that byte that is set while the button is down.
+    /// The one bit of that byte that is set while the button is down (or
+    /// while a slide switch is at REC).
     pub mask: u8,
     /// Shown in Settings ("PowerMic III").
     pub device_name: String,
+    /// The bit is a slide switch's REC position, not a button.
+    #[serde(default)]
+    pub slider: bool,
 }
 
 impl MicButtonBinding {
@@ -48,6 +59,24 @@ impl MicButtonBinding {
         report
             .get(self.byte_index as usize)
             .map(|byte| byte & self.mask != 0)
+    }
+}
+
+/// SpeechMikes and the PowerMic 4 send other 9-byte reports besides button
+/// events: wireless status (0x94) and motion (0x9E, picked up or laid down).
+/// Their later bytes mean something else, so they are not button states.
+fn is_status_report(vendor_id: u16, product_id: u16, report: &[u8]) -> bool {
+    let speechmike_protocol = vendor_id == 0x0911 || (vendor_id, product_id) == (0x0554, 0x0064);
+    speechmike_protocol && matches!(report.first(), Some(0x94 | 0x9e))
+}
+
+/// A slide switch stays where it is put, so it always works like holding a
+/// button; a real button has its own `mic_button_activation`.
+pub fn activation(settings: &crate::settings::AppSettings) -> crate::settings::ShortcutActivation {
+    if settings.mic_button.as_ref().is_some_and(|b| b.slider) {
+        crate::settings::ShortcutActivation::PushToTalk
+    } else {
+        settings.mic_button_activation
     }
 }
 
@@ -63,17 +92,35 @@ const LEARN_TIMEOUT: Duration = Duration::from_secs(15);
 const LEARN_MAX_DEVICES: usize = 48;
 /// Largest input report read.
 const REPORT_BUFFER: usize = 256;
+/// Changed reports written to the log while learning, so a microphone that
+/// does not learn can be looked into from its log.
+const LEARN_LOG_LINES: usize = 200;
+
+/// The bit that turned on (a press, or a slide switch arriving at a
+/// position), waiting to go back off.
+#[derive(Clone, Copy)]
+struct Candidate {
+    byte: usize,
+    mask: u8,
+    /// The byte's value while pressed.
+    pressed: u8,
+    /// The byte's value before: what it returns to on release.
+    before: u8,
+    slider: bool,
+}
+
+/// What learning found: the byte, the bit, and whether it is a slide switch.
+type Learned = (usize, u8, bool);
 
 /// Finds the single bit that goes on and off while the user presses and
-/// releases a button, ignoring devices whose reports change in other ways
-/// (trackballs, level meters).
+/// releases a button (or slides a switch to REC and back), ignoring devices
+/// whose reports change in other ways (trackballs, level meters).
 #[derive(Default)]
 struct Learner {
     /// Per device: the last report with no candidate press.
     baselines: Vec<Option<Vec<u8>>>,
-    /// Per device: the bit that turned on (byte, mask, the byte's value
-    /// while pressed), waiting for it to turn off.
-    candidates: Vec<Option<(usize, u8, u8)>>,
+    /// Per device: the bit that turned on, waiting for it to turn off.
+    candidates: Vec<Option<Candidate>>,
     /// Per device: the baseline is still the first report ever seen.
     baseline_is_first: Vec<bool>,
 }
@@ -87,9 +134,9 @@ impl Learner {
         }
     }
 
-    /// Feeds one report from one device. Returns `(byte, mask)` once a single
-    /// bit has gone on and back off.
-    fn feed(&mut self, device: usize, report: &[u8]) -> Option<(usize, u8)> {
+    /// Feeds one report from one device. Returns what was learned once a
+    /// single bit has gone on and back off.
+    fn feed(&mut self, device: usize, report: &[u8]) -> Option<Learned> {
         let Some(baseline) = self.baselines[device].clone() else {
             self.baselines[device] = Some(report.to_vec());
             self.baseline_is_first[device] = true;
@@ -102,14 +149,14 @@ impl Learner {
             return None;
         }
 
-        if let Some((byte, mask, pressed_value)) = self.candidates[device] {
-            if report[byte] == pressed_value {
+        if let Some(c) = self.candidates[device] {
+            if report[c.byte] == c.pressed {
                 // Still held (other bytes may change meanwhile).
                 return None;
             }
-            if report[byte] == pressed_value & !mask {
-                // Exactly that bit went back off: learned.
-                return Some((byte, mask));
+            if report[c.byte] == c.before {
+                // Released, or the switch slid straight back: learned.
+                return Some((c.byte, c.mask, c.slider));
             }
             // The byte changed some other way: it was noise, not a button.
             self.candidates[device] = None;
@@ -117,15 +164,23 @@ impl Learner {
             return None;
         }
 
-        match single_bit_change(&baseline, report) {
-            // Pressed: one bit newly on, nothing else changed.
-            Some((byte, mask, true)) => {
-                self.candidates[device] = Some((byte, mask, report[byte]));
+        match one_change(&baseline, report) {
+            // Pressed, or a switch slid to a position: one bit newly on
+            // (and, for a switch, the old position's bit off), nothing else.
+            Some((byte, on, off)) if on != 0 && !(baseline_is_first && off != 0) => {
+                self.candidates[device] = Some(Candidate {
+                    byte,
+                    mask: on,
+                    pressed: report[byte],
+                    before: baseline[byte],
+                    slider: off != 0,
+                });
                 None
             }
             // The first report seen was already the pressed state (devices
-            // that only report on change): this release identifies the bit.
-            Some((byte, mask, false)) if baseline_is_first => Some((byte, mask)),
+            // that only report on change): this release, or the switch
+            // sliding back to where it started, identifies the bit.
+            Some((byte, on, off)) if baseline_is_first && off != 0 => Some((byte, off, on != 0)),
             _ => {
                 // Noise (or nothing changed): follow it.
                 self.baselines[device] = Some(report.to_vec());
@@ -135,19 +190,20 @@ impl Learner {
     }
 }
 
-/// If `after` differs from `before` in exactly one bit, that bit's byte,
-/// mask, and whether it turned on.
-fn single_bit_change(before: &[u8], after: &[u8]) -> Option<(usize, u8, bool)> {
+/// If `after` differs from `before` in one byte only, by at most one bit
+/// turning on and at most one bit turning off, that byte and the two bits
+/// (`on`, `off`; zero when none). Both at once is a slide switch moving.
+fn one_change(before: &[u8], after: &[u8]) -> Option<(usize, u8, u8)> {
     let mut change = None;
     for (index, (old, new)) in before.iter().zip(after).enumerate() {
-        let diff = old ^ new;
-        if diff == 0 {
+        if old == new {
             continue;
         }
-        if change.is_some() || diff.count_ones() != 1 {
+        let (on, off) = (new & !old, old & !new);
+        if change.is_some() || on.count_ones() > 1 || off.count_ones() > 1 {
             return None;
         }
-        change = Some((index, diff, new & diff != 0));
+        change = Some((index, on, off));
     }
     change
 }
@@ -293,6 +349,9 @@ fn read_button(
         if len == 0 || learning.load(Ordering::SeqCst) {
             continue;
         }
+        if is_status_report(binding.vendor_id, binding.product_id, &buf[..len]) {
+            continue;
+        }
         if let Some(pressed) = edges.feed(binding, &buf[..len]) {
             debug!("Microphone button {}", if pressed { "down" } else { "up" });
             if pressed {
@@ -318,8 +377,15 @@ pub fn learn(app: &AppHandle) -> Result<Option<MicButtonBinding>, String> {
 
     if let Ok(Some(binding)) = &result {
         info!(
-            "Learned microphone button: {} byte {} mask {:#04x}",
-            binding.device_name, binding.byte_index, binding.mask
+            "Learned microphone {}: {} byte {} mask {:#04x}",
+            if binding.slider {
+                "slide switch"
+            } else {
+                "button"
+            },
+            binding.device_name,
+            binding.byte_index,
+            binding.mask
         );
         let mut settings = get_settings(app);
         settings.mic_button = Some(binding.clone());
@@ -359,6 +425,7 @@ fn learn_inner(cancel: &AtomicBool) -> Result<Option<MicButtonBinding>, String> 
                 info.vendor_id(),
                 info.product_id(),
             ),
+            slider: false,
         };
         devices.push((device, binding));
     }
@@ -372,6 +439,8 @@ fn learn_inner(cancel: &AtomicBool) -> Result<Option<MicButtonBinding>, String> 
 
     let mut learner = Learner::new(devices.len());
     let mut buf = [0u8; REPORT_BUFFER];
+    let mut last_logged: Vec<Vec<u8>> = vec![Vec::new(); devices.len()];
+    let mut log_lines = 0;
     let started = Instant::now();
     while started.elapsed() < LEARN_TIMEOUT {
         if cancel.load(Ordering::SeqCst) {
@@ -385,10 +454,28 @@ fn learn_inner(cancel: &AtomicBool) -> Result<Option<MicButtonBinding>, String> 
                     break;
                 }
                 idle = false;
-                if let Some((byte, mask)) = learner.feed(index, &buf[..len]) {
+                let report = &buf[..len];
+                if log_lines < LEARN_LOG_LINES && last_logged[index] != report {
+                    log_lines += 1;
+                    last_logged[index] = report.to_vec();
+                    info!(
+                        "Learning: {} ({:04x}:{:04x}, usage {:04x}:{:04x}) sent {}",
+                        binding.device_name,
+                        binding.vendor_id,
+                        binding.product_id,
+                        binding.usage_page,
+                        binding.usage,
+                        hex(report)
+                    );
+                }
+                if is_status_report(binding.vendor_id, binding.product_id, report) {
+                    continue;
+                }
+                if let Some((byte, mask, slider)) = learner.feed(index, report) {
                     return Ok(Some(MicButtonBinding {
                         byte_index: byte as u32,
                         mask,
+                        slider,
                         ..binding.clone()
                     }));
                 }
@@ -399,6 +486,15 @@ fn learn_inner(cancel: &AtomicBool) -> Result<Option<MicButtonBinding>, String> 
         }
     }
     Ok(None)
+}
+
+/// A report as hex bytes for the log: "80 00 00 00 00 00 00 00 01".
+fn hex(report: &[u8]) -> String {
+    report
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn cancel_learning(app: &AppHandle) {
@@ -464,6 +560,7 @@ mod tests {
             byte_index,
             mask,
             device_name: "PowerMic".into(),
+            slider: false,
         }
     }
 
@@ -473,7 +570,7 @@ mod tests {
         assert_eq!(learner.feed(0, &[0, 0, 0]), None); // idle baseline
         assert_eq!(learner.feed(0, &[0, 0x04, 0]), None); // pressed
         assert_eq!(learner.feed(0, &[0, 0x04, 0]), None); // still held
-        assert_eq!(learner.feed(0, &[0, 0, 0]), Some((1, 0x04))); // released
+        assert_eq!(learner.feed(0, &[0, 0, 0]), Some((1, 0x04, false))); // released
     }
 
     #[test]
@@ -481,7 +578,7 @@ mod tests {
         // Devices that only report on change: the press is the first report.
         let mut learner = Learner::new(1);
         assert_eq!(learner.feed(0, &[0x01, 0x10]), None);
-        assert_eq!(learner.feed(0, &[0x01, 0x00]), Some((1, 0x10)));
+        assert_eq!(learner.feed(0, &[0x01, 0x00]), Some((1, 0x10, false)));
     }
 
     #[test]
@@ -495,7 +592,7 @@ mod tests {
         // Meanwhile the real button on the second device is learned.
         assert_eq!(learner.feed(1, &[0, 0]), None);
         assert_eq!(learner.feed(1, &[0x02, 0]), None);
-        assert_eq!(learner.feed(1, &[0, 0]), Some((0, 0x02)));
+        assert_eq!(learner.feed(1, &[0, 0]), Some((0, 0x02, false)));
     }
 
     #[test]
@@ -505,7 +602,7 @@ mod tests {
         learner.feed(0, &[0x08, 0]);
         // Something else moves while the button is held.
         assert_eq!(learner.feed(0, &[0x08, 0x55]), None);
-        assert_eq!(learner.feed(0, &[0x00, 0x55]), Some((0, 0x08)));
+        assert_eq!(learner.feed(0, &[0x00, 0x55]), Some((0, 0x08, false)));
     }
 
     #[test]
@@ -518,16 +615,122 @@ mod tests {
         assert_eq!(learner.feed(0, &[0, 0x00]), None);
         // A real press and release afterwards is still learned.
         assert_eq!(learner.feed(0, &[0x40, 0x00]), None);
-        assert_eq!(learner.feed(0, &[0x00, 0x00]), Some((0, 0x40)));
+        assert_eq!(learner.feed(0, &[0x00, 0x00]), Some((0, 0x40, false)));
     }
 
     #[test]
-    fn single_bit_change_rules() {
-        assert_eq!(single_bit_change(&[0, 0], &[0, 0]), None);
-        assert_eq!(single_bit_change(&[0, 0], &[0, 1]), Some((1, 1, true)));
-        assert_eq!(single_bit_change(&[0, 3], &[0, 1]), Some((1, 2, false)));
-        assert_eq!(single_bit_change(&[0, 0], &[1, 1]), None);
-        assert_eq!(single_bit_change(&[0, 0], &[0, 3]), None);
+    fn one_change_rules() {
+        assert_eq!(one_change(&[0, 0], &[0, 0]), None);
+        assert_eq!(one_change(&[0, 0], &[0, 1]), Some((1, 1, 0)));
+        assert_eq!(one_change(&[0, 3], &[0, 1]), Some((1, 0, 2)));
+        // A slide switch: one bit off and another on in the same byte.
+        assert_eq!(one_change(&[0, 2], &[0, 1]), Some((1, 1, 2)));
+        assert_eq!(one_change(&[0, 0], &[1, 1]), None);
+        assert_eq!(one_change(&[0, 0], &[0, 3]), None);
+        assert_eq!(one_change(&[0, 3], &[0, 4]), None);
+    }
+
+    // SpeechMike Premium Air (SMP4010) event reports, as Google's and
+    // Philips's dictation_support kit decodes them: byte 0 0x80 is a button
+    // event, and byte 8 holds the switch: 0x01 REC, 0x02 STOP, 0x04 PLAY,
+    // 0x10 rewind. The switch's bit is in every report.
+    const AT_REC: [u8; 9] = [0x80, 0, 0, 0, 0, 0, 0, 0, 0x01];
+    const AT_STOP: [u8; 9] = [0x80, 0, 0, 0, 0, 0, 0, 0, 0x02];
+    const AT_PLAY: [u8; 9] = [0x80, 0, 0, 0, 0, 0, 0, 0, 0x04];
+
+    #[test]
+    fn learns_a_slide_switch_from_stop_to_rec_and_back() {
+        // The switch only reports when it moves: the first report is REC.
+        let mut learner = Learner::new(1);
+        assert_eq!(learner.feed(0, &AT_REC), None);
+        assert_eq!(learner.feed(0, &AT_STOP), Some((8, 0x01, true)));
+    }
+
+    /// A learner that has already followed the switch to STOP.
+    fn learner_at_stop() -> Learner {
+        let mut learner = Learner::new(1);
+        let mut noise = AT_STOP;
+        noise[3] = 0xff;
+        learner.feed(0, &noise);
+        assert_eq!(learner.feed(0, &AT_STOP), None);
+        learner
+    }
+
+    #[test]
+    fn learns_a_slide_switch_after_an_earlier_report() {
+        let mut learner = learner_at_stop();
+        assert_eq!(learner.feed(0, &AT_REC), None);
+        assert_eq!(learner.feed(0, &AT_REC), None);
+        assert_eq!(learner.feed(0, &AT_STOP), Some((8, 0x01, true)));
+    }
+
+    #[test]
+    fn a_switch_moving_on_is_not_learned() {
+        // STOP to PLAY to rewind: never back, so nothing is learned.
+        let mut learner = learner_at_stop();
+        assert_eq!(learner.feed(0, &AT_PLAY), None);
+        let mut at_rewind = AT_PLAY;
+        at_rewind[8] = 0x10;
+        assert_eq!(learner.feed(0, &at_rewind), None);
+    }
+
+    #[test]
+    fn a_button_pressed_with_the_switch_at_stop_is_a_button() {
+        // F1 (byte 7, 0x02) while the switch sits at STOP.
+        let mut learner = learner_at_stop();
+        let mut f1 = AT_STOP;
+        f1[7] = 0x02;
+        assert_eq!(learner.feed(0, &f1), None);
+        assert_eq!(learner.feed(0, &AT_STOP), Some((7, 0x02, false)));
+    }
+
+    #[test]
+    fn the_switch_at_rec_is_held() {
+        let mut b = binding(8, 0x01);
+        b.slider = true;
+        let mut edges = EdgeDetector::new();
+        assert_eq!(edges.feed(&b, &AT_STOP), None);
+        assert_eq!(edges.feed(&b, &AT_REC), Some(true));
+        assert_eq!(edges.feed(&b, &AT_STOP), Some(false));
+        assert_eq!(edges.feed(&b, &AT_PLAY), None);
+    }
+
+    #[test]
+    fn speechmike_status_reports_are_not_buttons() {
+        let laid_down = [0x9e, 0, 0, 0, 0, 0, 0, 0, 0x01];
+        let wireless = [0x94, 0, 0, 0, 0, 0x01, 0x02, 0, 0];
+        assert!(is_status_report(0x0911, 0x0c1d, &laid_down));
+        assert!(is_status_report(0x0911, 0x0c1d, &wireless));
+        assert!(is_status_report(0x0554, 0x0064, &laid_down));
+        assert!(!is_status_report(0x0911, 0x0c1d, &AT_REC));
+        // Other microphones' reports are left alone.
+        assert!(!is_status_report(0x0554, 0x1001, &[0x9e, 0x04, 0]));
+    }
+
+    #[test]
+    fn a_slide_switch_always_works_like_holding() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.mic_button_activation = crate::settings::ShortcutActivation::Toggle;
+        let mut b = binding(8, 0x01);
+        settings.mic_button = Some(b.clone());
+        assert_eq!(
+            activation(&settings),
+            crate::settings::ShortcutActivation::Toggle
+        );
+        b.slider = true;
+        settings.mic_button = Some(b);
+        assert_eq!(
+            activation(&settings),
+            crate::settings::ShortcutActivation::PushToTalk
+        );
+    }
+
+    #[test]
+    fn bindings_saved_before_sliders_load() {
+        let saved = r#"{"vendor_id":1364,"product_id":4097,"usage_page":65280,"usage":1,
+            "byte_index":1,"mask":4,"device_name":"PowerMic"}"#;
+        let b: MicButtonBinding = serde_json::from_str(saved).unwrap();
+        assert!(!b.slider);
     }
 
     #[test]

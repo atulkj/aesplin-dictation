@@ -10,8 +10,9 @@ import { SettingContainer } from "@/components/ui/SettingContainer";
 import { useSettings } from "@/hooks/useSettings";
 import { MIC_BUTTON_BEHAVIOURS, S } from "./strings";
 
-/** Learn the record button on a dictation microphone, or remove it, and
- * choose how it starts and stops dictation. */
+/** Learn the record button (or slide switch) on a dictation microphone, or
+ * remove it, and choose how a button starts and stops dictation. A slide
+ * switch always works like holding the button. */
 export const MicButtonSetting: React.FC = () => {
   const { getSetting, refreshSettings } = useSettings();
   const [waiting, setWaiting] = useState(false);
@@ -79,9 +80,11 @@ export const MicButtonSetting: React.FC = () => {
           ) : (
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm text-ink-2">
-                {binding
-                  ? S.micButton.learned(binding.device_name)
-                  : S.micButton.none}
+                {!binding
+                  ? S.micButton.none
+                  : binding.slider
+                    ? S.micButton.learnedSlider(binding.device_name)
+                    : S.micButton.learned(binding.device_name)}
               </span>
               <div className="flex gap-2">
                 {binding && (
@@ -96,10 +99,13 @@ export const MicButtonSetting: React.FC = () => {
             </div>
           )}
           {message && <p className="text-xs text-warning">{message}</p>}
+          {binding?.slider && !waiting && (
+            <p className="text-xs text-ink-2">{S.micButton.slider}</p>
+          )}
           <p className="text-xs text-ink-3">{S.micButton.keystrokeTip}</p>
         </div>
       </SettingContainer>
-      {binding && (
+      {binding && !binding.slider && (
         <SettingContainer
           title={S.micButton.behaviourTitle}
           description={S.micButton.behaviourDescription}

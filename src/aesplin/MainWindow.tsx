@@ -162,8 +162,10 @@ const DictateTab: React.FC<{
     micButton &&
     S.dictate.micButton(
       micButton.device_name,
-      MIC_BUTTON_BEHAVIOURS.find((b) => b.value === micButtonActivation)
-        ?.description ?? S.dictate.holdOrToggle,
+      micButton.slider
+        ? S.micButton.slider
+        : (MIC_BUTTON_BEHAVIOURS.find((b) => b.value === micButtonActivation)
+            ?.description ?? S.dictate.holdOrToggle),
     );
 
   const active = status === "recording" || status === "transcribing";
