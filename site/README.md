@@ -16,6 +16,6 @@ http://localhost:8000.
 ## Deploying on Netlify
 
 In Netlify: **Add new site → Import an existing project → GitHub →
-atulkj/aesplin**, then set **Base directory** to `site`, leave the build
+atulkj/aesplin-dictation**, then set **Base directory** to `site`, leave the build
 command empty and set **Publish directory** to `site`. Pushes to `main` that
 touch `site/` redeploy it.

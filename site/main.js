@@ -8,7 +8,7 @@
   // ---------- Download links ----------
 
   var RELEASE_API =
-    "https://api.github.com/repos/atulkj/aesplin/releases/latest";
+    "https://api.github.com/repos/atulkj/aesplin-dictation/releases/latest";
 
   function pickAsset(assets, kind) {
     for (var i = 0; i < assets.length; i++) {
