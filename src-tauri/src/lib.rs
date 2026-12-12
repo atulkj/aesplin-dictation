@@ -5,6 +5,8 @@ mod audio_feedback;
 pub mod audio_toolkit;
 mod auto_punctuation;
 mod autostart;
+// Aesplin: fits a dictation to the text before the cursor.
+mod caret_context;
 mod catalog;
 mod chinese_script;
 pub mod cli;
