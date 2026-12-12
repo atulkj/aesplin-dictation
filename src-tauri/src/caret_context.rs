@@ -1,0 +1,338 @@
+//! Fits the start of a dictation to the text just before the cursor, so a
+//! dictation inserted mid-sentence isn't capitalised.
+//!
+//! Rules, looking at the text before the cursor and skipping spaces and tabs:
+//! - Nothing, a line break, or `.` `?` `!` `:` (also when a closing quote or
+//!   bracket follows it): a new sentence, so a lower-case first word is
+//!   capitalised ("the" -> "The").
+//! - Anything else: mid-sentence, so a capitalised first word is lower-cased
+//!   ("The" -> "the"). "I", capitals such as "MRI" or "McDonald", and words
+//!   with digits ("B12") are left alone.
+//! - A period after an abbreviation ("b.i.d.", "e.g.", "Dr.") doesn't end a
+//!   sentence.
+//! - A space goes before the dictation when the text before the cursor doesn't
+//!   already end in one, except after an opening bracket or quote, and except
+//!   when the dictation itself starts with punctuation or a line break.
+//!
+//! When the text can't be read (Citrix, Remote Desktop, many Java programs,
+//! password boxes, apps run as administrator, or no answer within
+//! `READ_TIMEOUT`), the dictation is pasted exactly as before this existed.
+//!
+//! Privacy: at most `MAX_CHARS` characters are read. They are turned into the
+//! two decisions in `Context` straight away and are never logged or kept.
+
+/// How many characters before the cursor are read: enough to skip a couple of
+/// spaces and still see an abbreviation such as "b.i.d.".
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const MAX_CHARS: i32 = 10;
+
+/// Spaces that don't count as text before the cursor.
+const SPACES: &[char] = &[' ', '\t', '\u{a0}'];
+/// Characters after which the next word starts a sentence.
+const SENTENCE_END: &[char] = &['.', '?', '!', ':'];
+/// Characters that may follow a sentence end without changing it: `."`, `.)`.
+const CLOSERS: &[char] = &[')', ']', '"', '\'', '\u{201d}', '\u{2019}'];
+/// Opening brackets and quotes: no space after them.
+const OPENERS: &[char] = &['(', '[', '\u{201c}', '\u{2018}'];
+/// Straight quotes open a quotation when nothing but a space comes before them.
+const STRAIGHT_QUOTES: &[char] = &['"', '\''];
+/// Abbreviations without an inner dot that a period doesn't end a sentence
+/// after. Ones with an inner dot ("b.i.d.", "e.g.") are recognised by shape.
+const ABBREVIATIONS: &[&str] = &["dr", "mr", "mrs", "ms", "vs"];
+/// A dictation starting with one of these needs no space before it.
+const NO_SPACE_BEFORE: &[char] = &['.', ',', ';', ':', '?', '!', ')', ']', ' ', '\n', '\r'];
+
+/// What the text before the cursor means for the dictation about to be pasted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Context {
+    pub starts_sentence: bool,
+    pub space_before: bool,
+}
+
+/// Reads the text before the cursor. `None` means it couldn't be read, or
+/// ends in something that can't be judged, such as an embedded table.
+pub fn context(before: &str) -> Option<Context> {
+    let text = before.trim_end_matches(SPACES);
+    let space_before = text.len() == before.len();
+    let Some(last) = text.chars().last() else {
+        // The start of the field.
+        return Some(Context {
+            starts_sentence: true,
+            space_before: false,
+        });
+    };
+    let rest = &text[..text.len() - last.len_utf8()];
+    let opens = OPENERS.contains(&last)
+        || (STRAIGHT_QUOTES.contains(&last)
+            && rest.chars().last().is_none_or(|c| c.is_whitespace()));
+    match last {
+        '\n' | '\r' => Some(Context {
+            starts_sentence: true,
+            space_before: false,
+        }),
+        // Windows' stand-in for an embedded object, such as a table or image.
+        '\u{fffc}' => None,
+        // After "(" the sentence is whatever it was before the bracket.
+        _ if opens => context(rest).map(|context| Context {
+            space_before: false,
+            ..context
+        }),
+        _ => Some(Context {
+            starts_sentence: ends_sentence(text),
+            space_before,
+        }),
+    }
+}
+
+/// Whether `text` (with no trailing spaces) ends a sentence.
+fn ends_sentence(text: &str) -> bool {
+    let text = text.trim_end_matches(CLOSERS);
+    match text.chars().last() {
+        Some('.') => !ends_in_abbreviation(text),
+        Some(c) => SENTENCE_END.contains(&c),
+        None => true,
+    }
+}
+
+/// Whether the period at the end of `text` belongs to an abbreviation.
+fn ends_in_abbreviation(text: &str) -> bool {
+    let word = text
+        .rsplit(|c: char| c.is_whitespace() || OPENERS.contains(&c))
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.');
+    let dotted = word.contains('.') && word.chars().all(|c| c.is_alphabetic() || c == '.');
+    dotted || ABBREVIATIONS.contains(&word.to_lowercase().as_str())
+}
+
+/// Capitalises or lower-cases the first word and adds a space before it, as
+/// `context` says. With no context the text is returned unchanged.
+pub fn fit(text: &str, context: Option<Context>) -> String {
+    let Some(context) = context else {
+        return text.to_string();
+    };
+    // A dictation starting with a line break or punctuation already fits.
+    match text.chars().next() {
+        Some(first) if !NO_SPACE_BEFORE.contains(&first) => {}
+        _ => return text.to_string(),
+    }
+    let word_len = text
+        .find(|c: char| !c.is_alphanumeric())
+        .unwrap_or(text.len());
+    let (word, rest) = text.split_at(word_len);
+    let mut letters = word.chars();
+    let first = letters.next();
+    let tail = letters.as_str();
+    let plain_tail = tail.chars().all(char::is_lowercase);
+    let word = match first {
+        // "the" -> "The"
+        Some(f) if context.starts_sentence && f.is_lowercase() && plain_tail => {
+            format!("{}{tail}", f.to_uppercase())
+        }
+        // "The" -> "the", but never "I", "MRI" or "B12"
+        Some(f) if !context.starts_sentence && f.is_uppercase() && plain_tail && word != "I" => {
+            format!("{}{tail}", f.to_lowercase())
+        }
+        _ => word.to_string(),
+    };
+    let space = if context.space_before { " " } else { "" };
+    format!("{space}{word}{rest}")
+}
+
+/// Fits a dictation to the text before the cursor in the focused app. Pastes
+/// it unchanged when that text can't be read.
+pub fn fit_to_caret(text: String) -> String {
+    let context = read_before_caret().and_then(|before| context(&before));
+    // The decision only: the text itself is never logged.
+    log::debug!("Text before the cursor gives {context:?}");
+    match context {
+        Some(_) => fit(&text, context),
+        None => text,
+    }
+}
+
+/// The text just before the cursor, or `None` when it can't be read in time.
+#[cfg(target_os = "windows")]
+fn read_before_caret() -> Option<String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Long enough for a busy app, short enough not to delay the paste.
+    const READ_TIMEOUT: Duration = Duration::from_millis(150);
+    /// Set while a read runs. A read stuck in a hung app is left to finish on
+    /// its own, and no other read starts behind it.
+    static READING: AtomicBool = AtomicBool::new(false);
+
+    if READING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let (sender, receiver) = mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("caret-context".into())
+        .spawn(move || {
+            // SAFETY: COM is set up and torn down on this thread only, and
+            // every interface is released before it is torn down.
+            let before = unsafe { uia::text_before_caret() }.ok().flatten();
+            READING.store(false, Ordering::SeqCst);
+            let _ = sender.send(before);
+        });
+    if spawned.is_err() {
+        READING.store(false, Ordering::SeqCst);
+        return None;
+    }
+    receiver.recv_timeout(READ_TIMEOUT).ok().flatten()
+}
+
+#[cfg(not(target_os = "windows"))]
+fn read_before_caret() -> Option<String> {
+    None
+}
+
+/// Reads the text before the cursor through Windows UI Automation, the
+/// interface screen readers use.
+#[cfg(target_os = "windows")]
+mod uia {
+    use super::MAX_CHARS;
+    use windows::core::{Result, BOOL};
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_MULTITHREADED,
+    };
+    use windows::Win32::UI::Accessibility::{
+        CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern,
+        IUIAutomationTextPattern2, IUIAutomationTextRange, TextPatternRangeEndpoint_End,
+        TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_TextPattern2Id, UIA_TextPatternId,
+    };
+
+    /// Must run on a thread with no COM set up yet.
+    pub(super) unsafe fn text_before_caret() -> Result<Option<String>> {
+        CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+        let before = read();
+        CoUninitialize();
+        before
+    }
+
+    unsafe fn read() -> Result<Option<String>> {
+        let automation: IUIAutomation =
+            CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+        let element = automation.GetFocusedElement()?;
+        if element.CurrentIsPassword()?.as_bool() {
+            return Ok(None);
+        }
+        let Some(cursor) = cursor_range(&element)? else {
+            return Ok(None);
+        };
+        // An empty range at the start of the selection (dictating over a
+        // selection replaces it), stretched back MAX_CHARS characters.
+        let before = cursor.Clone()?;
+        before.MoveEndpointByRange(
+            TextPatternRangeEndpoint_End,
+            &cursor,
+            TextPatternRangeEndpoint_Start,
+        )?;
+        let moved = before.MoveEndpointByUnit(
+            TextPatternRangeEndpoint_Start,
+            TextUnit_Character,
+            -MAX_CHARS,
+        )?;
+        let text = before.GetText(MAX_CHARS * 2)?.to_string();
+        // An app that says there is text but shows none can't be judged.
+        if moved != 0 && text.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(text))
+    }
+
+    /// The selection, or the empty range at the cursor.
+    unsafe fn cursor_range(
+        element: &IUIAutomationElement,
+    ) -> Result<Option<IUIAutomationTextRange>> {
+        if let Ok(pattern) =
+            element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+        {
+            let selection = pattern.GetSelection()?;
+            if selection.Length()? > 0 {
+                return Ok(Some(selection.GetElement(0)?));
+            }
+        }
+        if let Ok(pattern) =
+            element.GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
+        {
+            let mut active = BOOL::default();
+            return Ok(Some(pattern.GetCaretRange(&mut active)?));
+        }
+        Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn start(space_before: bool) -> Option<Context> {
+        Some(Context {
+            starts_sentence: true,
+            space_before,
+        })
+    }
+
+    fn mid(space_before: bool) -> Option<Context> {
+        Some(Context {
+            starts_sentence: false,
+            space_before,
+        })
+    }
+
+    #[test]
+    fn reads_the_text_before_the_cursor() {
+        let cases = [
+            ("", start(false)),
+            ("   ", start(false)),
+            ("findings\r\n", start(false)),
+            ("findings\r", start(false)),
+            ("is normal. ", start(false)),
+            ("is normal.", start(true)),
+            ("is normal?", start(true)),
+            ("PLAN: ", start(false)),
+            ("\"Yes.\" ", start(false)),
+            ("(see above.) ", start(false)),
+            ("the patient ", mid(false)),
+            ("the patient", mid(true)),
+            ("patient, ", mid(false)),
+            ("25 mg ", mid(false)),
+            ("mg b.i.d. ", mid(false)),
+            ("seen by Dr. ", mid(false)),
+            ("patient (", mid(false)),
+            ("patient \"", mid(false)),
+            ("is normal. (", start(false)),
+            ("table\u{fffc}", None),
+        ];
+        for (before, expected) in cases {
+            assert_eq!(context(before), expected, "before: {before:?}");
+        }
+    }
+
+    #[test]
+    fn fits_the_first_word() {
+        let cases = [
+            ("The heart is normal.", mid(true), " the heart is normal."),
+            ("The heart is normal.", mid(false), "the heart is normal."),
+            ("the heart is normal.", start(false), "The heart is normal."),
+            ("the heart", start(true), " The heart"),
+            ("I think so.", mid(false), "I think so."),
+            ("I'm sure.", mid(false), "I'm sure."),
+            ("MRI was normal.", mid(false), "MRI was normal."),
+            ("B12 is low.", mid(false), "B12 is low."),
+            ("McDonald", mid(false), "McDonald"),
+            ("Don't stop", mid(false), "don't stop"),
+            ("iPhone", start(false), "iPhone"),
+            (", and more", mid(true), ", and more"),
+            ("\nNew line", mid(true), "\nNew line"),
+            ("The heart", None, "The heart"),
+        ];
+        for (text, context, expected) in cases {
+            assert_eq!(fit(text, context), expected, "text: {text:?}");
+        }
+    }
+}

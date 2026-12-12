@@ -46,6 +46,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What a dictation keeps (text and audio, text only, or nothing), Delete all history, and keeping pasted text out of Windows clipboard history.                                                                                             |
+| `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, lower-cased mid-sentence, with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't.       |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -58,8 +59,12 @@ keep merging. Don't edit or delete them.
    MedASR, `auto_punctuation::strip` (unless Auto Punctuation is on) and
    `medical_format::format`. Everyday Dictation's text gets
    `spoken_punctuation::format` there instead.
-3. `actions.rs` saves history, runs the optional user hook and pastes. Pasting
-   adds a trailing space (not after a line break) and uses CRLF on Windows.
+3. `actions.rs` saves history, runs the optional user hook and pastes. Just
+   before pasting, `caret_context::fit_to_caret` reads up to 10 characters
+   before the cursor and capitalises the first word, or doesn't, and adds a
+   space before it if needed. When it can't read them (Citrix, Remote Desktop)
+   the text is pasted unchanged. Pasting adds a trailing space (not after a
+   line break) and uses CRLF on Windows.
 
 Inside `format()`, in order: remove model markers, complete a command cut off
 at the end, capitalise after spoken sentence ends, replace `{commands}` from
