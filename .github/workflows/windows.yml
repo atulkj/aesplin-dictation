@@ -21,6 +21,15 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    # Code signing with Azure Artifact Signing. It switches on by itself once
+    # the AZURE_* secrets and ARTIFACT_SIGNING_* variables are set in the
+    # repository (see README, "Code signing"); without them the build stays
+    # unsigned, so forks and pull requests from forks still build.
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      SIGN_WINDOWS: ${{ secrets.AZURE_CLIENT_SECRET != '' && vars.ARTIFACT_SIGNING_ACCOUNT != '' }}
     steps:
       - name: Enable long paths
         shell: pwsh
@@ -75,8 +84,33 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
+      # Tauri runs this command on the app binary, the uninstaller and the
+      # installer, so every .exe a user runs carries the signature.
+      - name: Set up code signing
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo install artifact-signing-cli --version 0.12.0 --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo install artifact-signing-cli failed" }
+          $cmd = "artifact-signing-cli -e $env:ENDPOINT -a $env:ACCOUNT -c $env:PROFILE -d `"Aesplin Dictation`" %1"
+          @{ bundle = @{ windows = @{ signCommand = $cmd } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP/signing.conf.json"
+          Add-Content $env:GITHUB_ENV "TAURI_SIGNING_CONFIG=$env:RUNNER_TEMP/signing.conf.json"
+
       - name: Build the installer
-        run: bun run tauri build --bundles nsis
+        shell: pwsh
+        run: |
+          if ($env:TAURI_SIGNING_CONFIG) {
+            bun run tauri build --bundles nsis --config "$env:TAURI_SIGNING_CONFIG"
+          } else {
+            bun run tauri build --bundles nsis
+          }
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
 
       # The installer is named after productName ("Aesplin Dictation"). Use a
       # hyphen, not a space, so the download keeps the same name on GitHub.
@@ -125,6 +159,20 @@ jobs:
           $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
           Compress-Archive -Path $out -DestinationPath "portable/Aesplin-Dictation_${version}_x64_portable.zip"
           if (-not (Test-Path "$out/aesplin.exe")) { throw "aesplin.exe missing" }
+
+      # Fail the build rather than ship an unsigned file when signing is on.
+      - name: Check signatures
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe") +
+                   @(Get-Item "portable/Aesplin Dictation/aesplin.exe")
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            Write-Host "$($f.Name): $($sig.Status) ($($sig.SignerCertificate.Subject))"
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name) is not validly signed" }
+          }
 
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
