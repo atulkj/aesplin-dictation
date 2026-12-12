@@ -20,10 +20,3 @@
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
-
-# Send the www address to the bare domain.
-[[redirects]]
-  from = "https://www.aesplin.com/*"
-  to = "https://aesplin.com/:splat"
-  status = 301
-  force = true
