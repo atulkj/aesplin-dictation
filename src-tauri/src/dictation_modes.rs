@@ -12,11 +12,16 @@
 //! `selected_model` never changes, so startup and the setup screen still see
 //! MedASR.
 //!
+//! Each shortcut has its own toggle-or-hold setting: `shortcut_activation`
+//! for Medical, `everyday_shortcut_activation` for Everyday (the microphone
+//! button has a third, `mic_button_activation`).
+//!
 //! Ctrl + Windows is part of Ctrl + Shift + Windows, so pressing Ctrl, then
 //! Windows, then Shift starts Medical Dictation a moment before the Everyday
 //! shortcut matches. An Everyday press that soon after a Medical start turns
 //! that recording into Everyday Dictation instead of being ignored, and the
-//! Everyday shortcut then works that recording like the Medical one would.
+//! Everyday shortcut then works that recording like the Medical one would,
+//! with Everyday's toggle-or-hold setting.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -163,6 +168,9 @@ pub fn route<'a>(app: &AppHandle, binding_id: &'a str, is_pressed: bool) -> Opti
     info!("Everyday Dictation takes over the recording Ctrl + Windows started");
     TAKEN_OVER.store(true, Ordering::SeqCst);
     set_current(app, DictationMode::Everyday);
+    if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
+        coordinator.take_over(settings.everyday_shortcut_activation);
+    }
     if let Some(tm) = app.try_state::<Arc<TranscriptionManager>>() {
         start_loading(app, tm.inner(), &settings.everyday_model);
     }
@@ -249,6 +257,19 @@ pub fn change_everyday_model_setting(app: AppHandle, model: String) -> Result<()
 pub fn change_mic_button_mode_setting(app: AppHandle, mode: DictationMode) {
     let mut settings = get_settings(&app);
     settings.mic_button_mode = mode;
+    write_settings(&app, settings);
+}
+
+/// Sets how the Everyday Dictation shortcut starts and stops dictation,
+/// apart from the Medical one.
+#[tauri::command]
+#[specta::specta]
+pub fn change_everyday_shortcut_activation_setting(
+    app: AppHandle,
+    activation: crate::settings::ShortcutActivation,
+) {
+    let mut settings = get_settings(&app);
+    settings.everyday_shortcut_activation = activation;
     write_settings(&app, settings);
 }
 

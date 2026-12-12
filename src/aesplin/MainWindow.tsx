@@ -7,7 +7,6 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Keycaps } from "@/components/shared/Keycaps";
 import { MicrophoneSelector } from "@/components/settings/MicrophoneSelector";
 import { ShortcutInput } from "@/components/settings/ShortcutInput";
-import { ShortcutActivationSetting } from "@/components/settings/ShortcutActivation";
 import { AudioFeedback } from "@/components/settings/AudioFeedback";
 import { ShowOverlay } from "@/components/settings/ShowOverlay";
 import { CustomWords } from "@/components/settings/CustomWords";
@@ -21,8 +20,10 @@ import { MicButtonSetting } from "./MicButtonSetting";
 import { FloatingMicSetting } from "./FloatingMicSetting";
 import { PrivacySettings } from "./PrivacySettings";
 import { EverydaySettings } from "./EverydaySettings";
+import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
+  behaviourText,
   HANDY_URL,
   isMedasrModel,
   MIC_BUTTON_BEHAVIOURS,
@@ -148,16 +149,13 @@ const DictateTab: React.FC<{
   const everydayBinding = getSetting("everyday_model")
     ? (getSetting("bindings")?.transcribe_everyday?.current_binding ?? "")
     : "";
-  const activation = getSetting("shortcut_activation") ?? "hold_or_double_tap";
+  const activationText = behaviourText(
+    getSetting("shortcut_activation") ?? "hold_or_double_tap",
+  );
+  const everydayActivationText = behaviourText(
+    getSetting("everyday_shortcut_activation") ?? "hold_or_double_tap",
+  );
   const micButton = getSetting("mic_button") ?? null;
-  const activationText =
-    activation === "push_to_talk"
-      ? S.dictate.pushToTalk
-      : activation === "toggle"
-        ? S.dictate.toggle
-        : activation === "hold_or_toggle"
-          ? S.dictate.holdOrToggle
-          : S.dictate.holdOrDoubleTap;
   const micButtonActivation =
     getSetting("mic_button_activation") ?? "hold_or_toggle";
   const micButtonText =
@@ -202,6 +200,7 @@ const DictateTab: React.FC<{
               {S.dictate.change}
             </button>
           </div>
+          <span className="text-small text-ink-2">{activationText}</span>
           {everydayBinding && (
             <>
               <span className="text-xs font-medium uppercase tracking-wide text-ink-3">
@@ -213,9 +212,11 @@ const DictateTab: React.FC<{
                   {S.dictate.everydayHint}
                 </span>
               </div>
+              <span className="text-small text-ink-2">
+                {everydayActivationText}
+              </span>
             </>
           )}
-          <span className="text-small text-ink-2">{activationText}</span>
           {getSetting("floating_mic") !== false && (
             <span className="text-small text-ink-2">
               {S.dictate.floatingMicHint}
@@ -297,10 +298,13 @@ const SettingsTab: React.FC = () => {
     <>
       <SettingsGroup title={S.settings.dictation}>
         <ShortcutInput shortcutId="transcribe" grouped />
+        <ShortcutBehaviourSetting mode="medical" />
         {everydayOn && (
-          <ShortcutInput shortcutId="transcribe_everyday" grouped />
+          <>
+            <ShortcutInput shortcutId="transcribe_everyday" grouped />
+            <ShortcutBehaviourSetting mode="everyday" />
+          </>
         )}
-        <ShortcutActivationSetting grouped />
         <FloatingMicSetting />
         <MicButtonSetting />
       </SettingsGroup>

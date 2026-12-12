@@ -1127,6 +1127,13 @@ async changeMicButtonModeSetting(mode: DictationMode) : Promise<void> {
     await TAURI_INVOKE("change_mic_button_mode_setting", { mode });
 },
 /**
+ * Sets how the Everyday Dictation shortcut starts and stops dictation,
+ * apart from the Medical one.
+ */
+async changeEverydayShortcutActivationSetting(activation: ShortcutActivation) : Promise<void> {
+    await TAURI_INVOKE("change_everyday_shortcut_activation_setting", { activation });
+},
+/**
  * Deletes every History entry and every file in the recordings folder.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
@@ -1282,7 +1289,13 @@ everyday_model?: string;
 /**
  * Aesplin: which dictation the microphone's record button starts.
  */
-mic_button_mode?: DictationMode }
+mic_button_mode?: DictationMode; 
+/**
+ * Aesplin: how the Everyday Dictation shortcut starts and stops
+ * dictation, apart from the Medical shortcut's `shortcut_activation`.
+ * Settings saved before it existed copy `shortcut_activation`.
+ */
+everyday_shortcut_activation?: ShortcutActivation }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 

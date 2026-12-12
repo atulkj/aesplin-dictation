@@ -181,6 +181,19 @@ export const S = {
     reset: "Reset position",
   },
 
+  shortcutBehaviour: {
+    medicalTitle: "Medical shortcut behaviour",
+    medicalDescription:
+      "How the Medical Dictation shortcut starts and stops dictation. The floating microphone works the same way, but never needs a double-tap.",
+    everydayTitle: "Everyday shortcut behaviour",
+    everydayDescription:
+      "How the Everyday Dictation shortcut starts and stops dictation. This is separate from the Medical Dictation shortcut.",
+    holdOrDoubleTap: "Hold, or double-tap",
+    holdOrToggle: "Hold, or tap once",
+    pushToTalk: "Hold",
+    toggle: "Toggle",
+  },
+
   micButton: {
     title: "Microphone button",
     description:
@@ -254,6 +267,40 @@ export const S = {
     },
   },
 };
+
+/** How a keyboard shortcut can start and stop dictation. Medical and
+ * Everyday Dictation each choose one. */
+export const SHORTCUT_BEHAVIOURS: {
+  value: ShortcutActivation;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "hold_or_double_tap",
+    label: S.shortcutBehaviour.holdOrDoubleTap,
+    description: S.dictate.holdOrDoubleTap,
+  },
+  {
+    value: "hold_or_toggle",
+    label: S.shortcutBehaviour.holdOrToggle,
+    description: S.dictate.holdOrToggle,
+  },
+  {
+    value: "push_to_talk",
+    label: S.shortcutBehaviour.pushToTalk,
+    description: S.dictate.pushToTalk,
+  },
+  {
+    value: "toggle",
+    label: S.shortcutBehaviour.toggle,
+    description: S.dictate.toggle,
+  },
+];
+
+/** What a shortcut behaviour does, for the Dictate tab. */
+export const behaviourText = (activation: ShortcutActivation) =>
+  SHORTCUT_BEHAVIOURS.find((b) => b.value === activation)?.description ??
+  S.dictate.holdOrDoubleTap;
 
 /** The microphone button's own behaviours. Double-tap is left out: one
  * press of a button already means "start". */

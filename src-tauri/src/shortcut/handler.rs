@@ -13,13 +13,20 @@ use crate::settings::{get_settings, AppSettings, ShortcutActivation};
 use crate::transcription_coordinator::is_transcribe_binding;
 use crate::TranscriptionCoordinator;
 
-/// Aesplin: the microphone button has its own activation setting. The
-/// floating microphone and the microphone button are pressed on purpose, so a
-/// single click or press starts and stops dictation there; double-tapping is
-/// only for the keyboard shortcut.
-fn activation_for_source(settings: &AppSettings, source: &str) -> ShortcutActivation {
+/// Aesplin: the microphone button and the Everyday Dictation shortcut each
+/// have their own activation setting; the floating microphone follows the
+/// Medical Dictation shortcut. The floating microphone and the microphone
+/// button are pressed on purpose, so a single click or press starts and stops
+/// dictation there; double-tapping is only for the keyboard shortcuts.
+fn activation_for_source(
+    settings: &AppSettings,
+    binding_id: &str,
+    source: &str,
+) -> ShortcutActivation {
     let setting = if source == crate::mic_button::SOURCE {
         crate::mic_button::activation(settings)
+    } else if binding_id == crate::dictation_modes::EVERYDAY_BINDING {
+        settings.everyday_shortcut_activation
     } else {
         settings.shortcut_activation
     };
@@ -51,7 +58,9 @@ pub fn handle_shortcut_event(
     is_pressed: bool,
 ) {
     // Aesplin: Everyday Dictation's shortcut when it is off, or pressed as
-    // part of the Ctrl + Windows chord (see `dictation_modes`).
+    // part of the Ctrl + Windows chord (see `dictation_modes`). Its edges keep
+    // Everyday's activation even when routed to the Medical shortcut.
+    let pressed_binding = binding_id;
     let Some(binding_id) = crate::dictation_modes::route(app, binding_id, is_pressed) else {
         return;
     };
@@ -65,7 +74,7 @@ pub fn handle_shortcut_event(
                 binding_id,
                 hotkey_string,
                 is_pressed,
-                activation_for_source(&settings, hotkey_string),
+                activation_for_source(&settings, pressed_binding, hotkey_string),
                 std::time::Duration::from_millis(settings.hold_threshold_ms),
             );
         } else {
@@ -116,18 +125,18 @@ mod tests {
         let mode = ShortcutActivation::HoldOrDoubleTap;
         let s = settings(mode, mode);
         assert_eq!(
-            activation_for_source(&s, crate::floating_mic::SOURCE),
+            activation_for_source(&s, "transcribe", crate::floating_mic::SOURCE),
             ShortcutActivation::HoldOrToggle
         );
         assert_eq!(
-            activation_for_source(&s, crate::mic_button::SOURCE),
+            activation_for_source(&s, "transcribe", crate::mic_button::SOURCE),
             ShortcutActivation::HoldOrToggle
         );
-        assert_eq!(activation_for_source(&s, "ctrl+win"), mode);
+        assert_eq!(activation_for_source(&s, "transcribe", "ctrl+win"), mode);
         // The floating microphone follows any other shortcut choice.
         let s = settings(ShortcutActivation::PushToTalk, mode);
         assert_eq!(
-            activation_for_source(&s, crate::floating_mic::SOURCE),
+            activation_for_source(&s, "transcribe", crate::floating_mic::SOURCE),
             ShortcutActivation::PushToTalk
         );
     }
@@ -137,15 +146,15 @@ mod tests {
         // Shortcut toggles, microphone button is held.
         let s = settings(ShortcutActivation::Toggle, ShortcutActivation::PushToTalk);
         assert_eq!(
-            activation_for_source(&s, crate::mic_button::SOURCE),
+            activation_for_source(&s, "transcribe", crate::mic_button::SOURCE),
             ShortcutActivation::PushToTalk
         );
         assert_eq!(
-            activation_for_source(&s, "ctrl+win"),
+            activation_for_source(&s, "transcribe", "ctrl+win"),
             ShortcutActivation::Toggle
         );
         assert_eq!(
-            activation_for_source(&s, crate::floating_mic::SOURCE),
+            activation_for_source(&s, "transcribe", crate::floating_mic::SOURCE),
             ShortcutActivation::Toggle
         );
     }
@@ -154,6 +163,35 @@ mod tests {
     fn the_microphone_button_defaults_to_hold_or_tap_once() {
         assert_eq!(
             crate::settings::get_default_settings().mic_button_activation,
+            ShortcutActivation::HoldOrToggle
+        );
+    }
+
+    #[test]
+    fn the_everyday_shortcut_has_its_own_setting() {
+        // AJ's choice: Medical toggles, Everyday is held.
+        let s = AppSettings {
+            everyday_shortcut_activation: ShortcutActivation::PushToTalk,
+            ..settings(ShortcutActivation::Toggle, ShortcutActivation::HoldOrToggle)
+        };
+        let everyday = crate::dictation_modes::EVERYDAY_BINDING;
+        assert_eq!(
+            activation_for_source(&s, everyday, "ctrl+shift+win"),
+            ShortcutActivation::PushToTalk
+        );
+        assert_eq!(
+            activation_for_source(&s, "transcribe", "ctrl+win"),
+            ShortcutActivation::Toggle
+        );
+        // The floating microphone follows Medical Dictation's shortcut.
+        assert_eq!(
+            activation_for_source(&s, "transcribe", crate::floating_mic::SOURCE),
+            ShortcutActivation::Toggle
+        );
+        // The microphone button keeps its own setting, whichever dictation
+        // it starts.
+        assert_eq!(
+            activation_for_source(&s, everyday, crate::mic_button::SOURCE),
             ShortcutActivation::HoldOrToggle
         );
     }

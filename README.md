@@ -54,7 +54,8 @@ The installer also offers a portable install on its second page.
 - **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
   Flow), speak, and let go. For longer dictation, **double-tap** it to keep
   listening, then press it once to stop. A single quick tap does nothing.
-  (Settings → Shortcut Behavior can switch to a single tap instead.)
+  (Settings → Medical shortcut behaviour can switch to a single tap, hold
+  only, or toggle.)
 - Or use the **floating microphone**, a small button that stays in the
   bottom-right corner of your screen like the DragonBar. It is blue when
   ready, red while listening and amber while writing. Hold it to dictate, or
@@ -64,6 +65,8 @@ The installer also offers a portable install on its second page.
   or Better) and use **Ctrl + Shift + Windows key**. It uses a general speech
   model, [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),
   that writes its own punctuation; spoken commands are for Medical Dictation.
+  Its shortcut has its own **Everyday shortcut behaviour**, so Medical can
+  toggle while Everyday is held.
 - Click into the place you want the text _before_ you dictate.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open paren … close paren",
