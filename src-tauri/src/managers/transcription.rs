@@ -1750,6 +1750,12 @@ fn post_process_transcription_text(
         // MedASR's spoken commands become punctuation, headings and line
         // breaks. Done last: the normalisation above collapses line breaks.
         let text = if medical_format {
+            // Aesplin: only dictated punctuation, unless Auto Punctuation is on.
+            let text = if settings.medical_auto_punctuation {
+                text
+            } else {
+                crate::auto_punctuation::strip(&text)
+            };
             let formatted = crate::medical_format::format(&text);
             if !formatted.unknown_commands.is_empty() {
                 // Aesplin: they are dictated words, so releases redact them.
@@ -2160,6 +2166,34 @@ mod tests {
             true,
         );
         assert_eq!(only_break, "\n\n");
+    }
+
+    #[test]
+    fn medasr_keeps_its_own_punctuation_only_with_auto_punctuation() {
+        // Aesplin: MedASR typed "," and "." that were not dictated.
+        let medical = |settings: &AppSettings| {
+            post_process_transcription_text(
+                "[IMPRESSION] {colon} heart normal, lungs clear. {period} at 10:30 b.i.d."
+                    .to_string(),
+                settings,
+                false,
+                &OutputLanguageEvidence::UserSelected("en".to_string()),
+                &languages(&["en"]),
+                true,
+            )
+        };
+        assert_eq!(
+            medical(&AppSettings::default()),
+            "IMPRESSION: heart normal lungs clear. At 10:30 b.i.d."
+        );
+        let auto = AppSettings {
+            medical_auto_punctuation: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            medical(&auto),
+            "IMPRESSION: heart normal, lungs clear. At 10:30 b.i.d."
+        );
     }
 
     #[test]

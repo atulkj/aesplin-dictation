@@ -3,7 +3,6 @@ import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { SettingContainer } from "@/components/ui/SettingContainer";
-import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { useSettings } from "@/hooks/useSettings";
 import { useModelStore } from "@/stores/modelStore";
 import { EVERYDAY_MODELS, S } from "./strings";
@@ -19,8 +18,7 @@ const prefersLight = () => {
 };
 
 /** Turn Everyday Dictation on with the Light or Better model, or off, and
- * download the chosen model. While it is on, turn its spoken punctuation on
- * or off. */
+ * download the chosen model. */
 export const EverydaySettings: React.FC = () => {
   const { getSetting, refreshSettings } = useSettings();
   const model = getSetting("everyday_model") ?? "";
@@ -30,18 +28,6 @@ export const EverydaySettings: React.FC = () => {
   const progress = useModelStore((s) => s.downloadProgress[model]);
   const downloadModel = useModelStore((s) => s.downloadModel);
   const [failed, setFailed] = useState(false);
-  const punctuation = getSetting("everyday_spoken_punctuation") ?? true;
-  const [punctuationBusy, setPunctuationBusy] = useState(false);
-
-  const changePunctuation = async (on: boolean) => {
-    setPunctuationBusy(true);
-    try {
-      await commands.changeEverydaySpokenPunctuationSetting(on);
-      await refreshSettings();
-    } finally {
-      setPunctuationBusy(false);
-    }
-  };
 
   const download = async (id: string) => {
     setFailed(false);
@@ -77,41 +63,29 @@ export const EverydaySettings: React.FC = () => {
   }
 
   return (
-    <>
-      <SettingContainer
-        title={S.everyday.modelTitle}
-        description={S.everyday.modelDescription}
-        grouped
-        layout="stacked"
-      >
-        <div className="flex flex-col gap-2">
-          <Dropdown
-            options={[
-              { value: OFF, label: S.everyday.off },
-              { value: EVERYDAY_MODELS.light, label: S.everyday.light },
-              { value: EVERYDAY_MODELS.better, label: S.everyday.better },
-            ]}
-            selectedValue={model || OFF}
-            onSelect={change}
-            disabled={downloading}
-          />
-          {model !== EVERYDAY_MODELS.light && prefersLight() && (
-            <p className="text-xs text-ink-3">{S.everyday.recommendLight}</p>
-          )}
-          {state && <div className="text-sm text-ink-2">{state}</div>}
-          <p className="text-xs text-ink-3">{S.everyday.credit}</p>
-        </div>
-      </SettingContainer>
-      {model && (
-        <ToggleSwitch
-          checked={punctuation}
-          onChange={changePunctuation}
-          isUpdating={punctuationBusy}
-          label={S.everyday.punctuationTitle}
-          description={S.everyday.punctuationDescription}
-          grouped
+    <SettingContainer
+      title={S.everyday.modelTitle}
+      description={S.everyday.modelDescription}
+      grouped
+      layout="stacked"
+    >
+      <div className="flex flex-col gap-2">
+        <Dropdown
+          options={[
+            { value: OFF, label: S.everyday.off },
+            { value: EVERYDAY_MODELS.light, label: S.everyday.light },
+            { value: EVERYDAY_MODELS.better, label: S.everyday.better },
+          ]}
+          selectedValue={model || OFF}
+          onSelect={change}
+          disabled={downloading}
         />
-      )}
-    </>
+        {model !== EVERYDAY_MODELS.light && prefersLight() && (
+          <p className="text-xs text-ink-3">{S.everyday.recommendLight}</p>
+        )}
+        {state && <div className="text-sm text-ink-2">{state}</div>}
+        <p className="text-xs text-ink-3">{S.everyday.credit}</p>
+      </div>
+    </SettingContainer>
   );
 };

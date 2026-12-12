@@ -120,10 +120,16 @@ export const S = {
   },
 
   settings: {
-    dictation: "Dictation",
+    medical: "Medical Dictation",
+    medicalNote:
+      "For clinical notes. Medical Dictation uses MedASR and types the punctuation you say, such as “period” and “new paragraph”.",
+    autoPunctuationTitle: "Auto Punctuation",
+    autoPunctuationDescription:
+      "Also keep punctuation MedASR adds by itself. Off: only the punctuation you dictate is typed.",
     everyday: "Everyday Dictation",
     everydayNote:
       "For letters, emails and greetings. Everyday Dictation uses a general speech model instead of MedASR. It writes its own punctuation, and can also follow the punctuation you say.",
+    controls: "Floating microphone and record button",
     microphone: "Microphone and sound",
     words: "Words",
     startup: "Startup",

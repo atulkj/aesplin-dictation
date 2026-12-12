@@ -21,6 +21,7 @@ import { FloatingMicSetting } from "./FloatingMicSetting";
 import { PrivacySettings } from "./PrivacySettings";
 import { EverydaySettings } from "./EverydaySettings";
 import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
+import { CommandToggle } from "./CommandToggle";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   behaviourText,
@@ -296,23 +297,40 @@ const SettingsTab: React.FC = () => {
   const everydayOn = !!getSetting("everyday_model");
   return (
     <>
-      <SettingsGroup title={S.settings.dictation}>
+      <SettingsGroup
+        title={S.settings.medical}
+        description={S.settings.medicalNote}
+      >
         <ShortcutInput shortcutId="transcribe" grouped />
         <ShortcutBehaviourSetting mode="medical" />
-        {everydayOn && (
-          <>
-            <ShortcutInput shortcutId="transcribe_everyday" grouped />
-            <ShortcutBehaviourSetting mode="everyday" />
-          </>
-        )}
-        <FloatingMicSetting />
-        <MicButtonSetting />
+        <CommandToggle
+          checked={getSetting("medical_auto_punctuation") ?? false}
+          save={commands.changeMedicalAutoPunctuationSetting}
+          label={S.settings.autoPunctuationTitle}
+          description={S.settings.autoPunctuationDescription}
+        />
       </SettingsGroup>
       <SettingsGroup
         title={S.settings.everyday}
         description={S.settings.everydayNote}
       >
         <EverydaySettings />
+        {everydayOn && (
+          <>
+            <ShortcutInput shortcutId="transcribe_everyday" grouped />
+            <ShortcutBehaviourSetting mode="everyday" />
+            <CommandToggle
+              checked={getSetting("everyday_spoken_punctuation") ?? true}
+              save={commands.changeEverydaySpokenPunctuationSetting}
+              label={S.everyday.punctuationTitle}
+              description={S.everyday.punctuationDescription}
+            />
+          </>
+        )}
+      </SettingsGroup>
+      <SettingsGroup title={S.settings.controls}>
+        <FloatingMicSetting />
+        <MicButtonSetting />
       </SettingsGroup>
       <SettingsGroup title={S.settings.microphone}>
         <MicrophoneSelector grouped />

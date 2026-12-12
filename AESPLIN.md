@@ -38,6 +38,7 @@ must leave the code as simple as it found it.
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src-tauri/src/medical_format.rs`                    | The formatter: MedASR's `{period}`, `{new paragraph}`, `[IMPRESSION]` become text.                                                                                                                                                        |
 | `src-tauri/src/spoken_lists.rs`                      | "Number one, ... number two, ..." becomes a numbered list (a text pass, see below).                                                                                                                                                       |
+| `src-tauri/src/auto_punctuation.rs`                  | Medical Dictation: removes punctuation MedASR typed without it being dictated, unless the `medical_auto_punctuation` setting (Auto Punctuation, off by default) is on. Runs on raw MedASR text before the formatter.                      |
 | `src-tauri/src/spoken_punctuation.rs`                | Everyday Dictation: spoken "period", "comma", "new paragraph" become punctuation. Cohere writes them as words, so this pass decides from the pauses around them. The `everyday_spoken_punctuation` setting turns it off.                  |
 | `src-tauri/src/mic_button.rs`                        | Learns a dictation microphone's record button (USB HID).                                                                                                                                                                                  |
 | `src-tauri/src/floating_mic.rs`, `src/floating-mic/` | The always-on-top microphone. It shows the `dictation-state` event from `tray::set_tray_state`, and replaces Handy's recording pill (now off by default). The app's close handler hides windows, so it is shown and hidden, never closed. |
@@ -54,7 +55,8 @@ keep merging. Don't edit or delete them.
 1. MedASR returns raw text, such as `[PLAN] {colon} number one {comma} do this {period}</s>`.
 2. `post_process_transcription_text` in `managers/transcription.rs` runs
    Handy's steps (custom words, fillers, normalising), then, last and only for
-   MedASR, `medical_format::format`. Everyday Dictation's text gets
+   MedASR, `auto_punctuation::strip` (unless Auto Punctuation is on) and
+   `medical_format::format`. Everyday Dictation's text gets
    `spoken_punctuation::format` there instead.
 3. `actions.rs` saves history, runs the optional user hook and pastes. Pasting
    adds a trailing space (not after a line break) and uses CRLF on Windows.

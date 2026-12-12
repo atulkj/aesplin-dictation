@@ -1140,6 +1140,12 @@ async changeEverydaySpokenPunctuationSetting(enabled: boolean) : Promise<void> {
     await TAURI_INVOKE("change_everyday_spoken_punctuation_setting", { enabled });
 },
 /**
+ * Turns Medical Dictation's Auto Punctuation on or off.
+ */
+async changeMedicalAutoPunctuationSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_medical_auto_punctuation_setting", { enabled });
+},
+/**
  * Deletes every History entry and every file in the recordings folder.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
@@ -1306,7 +1312,13 @@ everyday_shortcut_activation?: ShortcutActivation;
  * Aesplin: Everyday Dictation turns spoken "period", "comma" and "new
  * paragraph" into punctuation (see `spoken_punctuation`).
  */
-everyday_spoken_punctuation?: boolean }
+everyday_spoken_punctuation?: boolean; 
+/**
+ * Aesplin: Medical Dictation keeps punctuation MedASR adds without it
+ * being dictated. Off, only dictated punctuation is typed (see
+ * `auto_punctuation`).
+ */
+medical_auto_punctuation?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
