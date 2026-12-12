@@ -72,7 +72,9 @@ The installer also offers a portable install on its second page.
   other spoken commands are for Medical Dictation. Its shortcut has its own
   **Everyday shortcut behaviour**, so Medical can toggle while Everyday is
   held.
-- Click into the place you want the text _before_ you dictate.
+- Click into the place you want the text _before_ you dictate. Aesplin looks
+  at the text just before the cursor, so a dictation starts with a capital
+  only at the start of a sentence, and gets a space before it when needed.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open paren … close paren",
   "5 point 5" → 5.5. Section names such as "impression" and "plan" come out as
@@ -81,8 +83,9 @@ The installer also offers a portable install on its second page.
   punctuation you say; to also keep punctuation MedASR adds by itself, turn
   on **Settings → Medical Dictation → Auto Punctuation**.
 - The **Help** tab lists every spoken command.
-- The **Recent** tab keeps your last few dictations on this computer, in case
-  text went to the wrong window.
+- The **Recent** tab keeps your last few Everyday dictations on this
+  computer, in case text went to the wrong window. Medical dictations aren't
+  kept unless you change **Settings → Privacy → Keep Medical dictations**.
 
 ### Dictation microphones
 
