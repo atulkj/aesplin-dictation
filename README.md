@@ -148,12 +148,26 @@ GitHub Actions builds the Windows installer on every push
 (`.github/workflows/windows.yml`); pushing a tag like `v0.1.0` attaches it to a
 draft release.
 
-### Code signing (optional)
+### Code signing
 
-Unsigned installers trigger SmartScreen warnings. Microsoft's Artifact Signing
-service works for individuals in Canada and the US. Once set up, add a
-`signCommand` under `bundle.windows` in `src-tauri/tauri.conf.json` (see
-[Tauri's Windows signing guide](https://v2.tauri.app/distribute/sign/windows/)).
+The Windows workflow signs the app, its uninstaller and the installer with
+Microsoft's [Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/)
+(open to individual developers in Canada and the US) once these are set under
+the repository's **Settings → Secrets and variables → Actions**:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `AZURE_TENANT_ID` | Directory (tenant) ID of the app registration |
+| Secret | `AZURE_CLIENT_ID` | Application (client) ID of the app registration |
+| Secret | `AZURE_CLIENT_SECRET` | A client secret of that app registration |
+| Variable | `ARTIFACT_SIGNING_ENDPOINT` | The account's endpoint, such as `https://eus.codesigning.azure.net` |
+| Variable | `ARTIFACT_SIGNING_ACCOUNT` | The Artifact Signing account name |
+| Variable | `ARTIFACT_SIGNING_PROFILE` | The certificate profile name |
+
+The app registration needs the *Artifact Signing Certificate Profile Signer*
+role on the certificate profile. Without these settings the build is unsigned,
+as before. Signing does not remove SmartScreen's warning on day one: Windows
+builds reputation for the signed publisher as people download and run it.
 
 ## Credits and licences
 
