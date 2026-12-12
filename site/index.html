@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aesplin Dictation: local medical dictation for Windows</title>
+    <meta
+      name="description"
+      content="An experimental fork of Handy that runs Google's MedASR on your own Windows PC. Hold a key or your SpeechMike button, speak, and the text is typed where your cursor is. Not a medical device."
+    />
+    <meta name="theme-color" content="#fbf8f1" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/assets/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aesplin.com/" />
+    <meta property="og:title" content="Aesplin Dictation" />
+    <meta
+      property="og:description"
+      content="Medical dictation that stays on your PC. An experimental fork of Handy. Not a medical device."
+    />
+    <meta property="og:image" content="https://aesplin.com/assets/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/main.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+
+    <p class="ribbon" role="note">
+      <strong>Experimental.</strong> A personal fork of
+      <a href="https://handy.computer">Handy</a>. Not a medical device. Use at
+      your own risk.
+    </p>
+
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Aesplin home">
+        <img src="/assets/favicon-64.png" alt="" width="36" height="36" />
+        <span>aesplin</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#download">download</a>
+        <a href="#how">how it works</a>
+        <a href="#handy">handy</a>
+        <a href="#safety">safety</a>
+        <a
+          class="icon-link"
+          href="https://github.com/atulkj/aesplin"
+          aria-label="Aesplin on GitHub"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+        </a>
+      </nav>
+    </header>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <img
+        class="hero-art"
+        src="/assets/aesplin-figure.webp"
+        alt="Line drawing of a seated physician in a robe, holding a dictation microphone"
+        width="720"
+        height="949"
+      />
+      <div class="hero-copy">
+        <h1 id="hero-title">medical dictation that stays on your PC</h1>
+        <p class="lede">
+          hold a key or your dictation mic's button, speak, let go. the text is
+          typed wherever your cursor is.
+        </p>
+      </div>
+    </section>
+
+    <main id="main">
+      <div class="download" id="download">
+        <div class="split">
+          <a
+            class="dl-main"
+            data-asset="setup"
+            href="https://github.com/atulkj/aesplin/releases/latest"
+          >
+            <span class="dl-title">download for windows</span>
+            <span class="dl-meta"
+              >x64 installer <span aria-hidden="true">•</span>
+              <span data-version>latest release</span></span
+            >
+          </a>
+          <details class="dl-more">
+            <summary aria-label="Other downloads">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d="M5 8l5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </summary>
+            <ul>
+              <li>
+                <a
+                  data-asset="setup"
+                  href="https://github.com/atulkj/aesplin/releases/latest"
+                  >Installer (.exe)<small
+                    >Recommended. No admin rights.</small
+                  ></a
+                >
+              </li>
+              <li>
+                <a
+                  data-asset="portable"
+                  href="https://github.com/atulkj/aesplin/releases/latest"
+                  >Portable (.zip)<small
+                    >No install. Runs from a folder or USB stick.</small
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/atulkj/aesplin/releases"
+                  >All releases<small
+                    >Release notes and older versions.</small
+                  ></a
+                >
+              </li>
+            </ul>
+          </details>
+        </div>
+        <p class="dl-note">
+          Windows 10 or 11, 64-bit. Free and open source.
+          <a href="#install">Windows will warn you the first time</a>, because
+          the installer isn't code-signed yet.
+        </p>
+      </div>
+
+      <section class="demo" aria-label="Example dictations">
+        <div class="demo-tabs" role="tablist" aria-label="Dictation type">
+          <button role="tab" aria-selected="true" data-mode="medical">
+            Medical
+          </button>
+          <button role="tab" aria-selected="false" data-mode="everyday">
+            Everyday
+          </button>
+        </div>
+
+        <div class="screen">
+          <div class="window">
+            <div class="window-bar">
+              <span></span><span></span><span></span>
+              <b data-window-title>Progress note</b>
+            </div>
+            <div class="field" aria-live="off">
+              <pre data-typed></pre>
+              <i class="caret" aria-hidden="true"></i>
+            </div>
+          </div>
+
+          <div class="mic-row">
+            <div class="said" aria-hidden="true">
+              <span class="said-label">you say</span>
+              <span class="said-text"><span data-said></span></span>
+            </div>
+            <div
+              class="badge"
+              data-state="ready"
+              data-mode="medical"
+              role="img"
+              aria-label="The floating microphone"
+            >
+              <svg class="badge-mic" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2M8.5 21.3h7" />
+              </svg>
+              <span class="badge-mode" aria-hidden="true">
+                <svg class="i-steth" viewBox="0 0 24 24">
+                  <path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2" />
+                  <circle cx="20" cy="10.5" r="2.2" />
+                </svg>
+                <svg class="i-mail" viewBox="0 0 24 24">
+                  <rect x="3" y="5.5" width="18" height="13" rx="2" />
+                  <path d="M4 7l8 6 8-6" />
+                </svg>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <p class="demo-caption" data-caption>
+          Red while listening, amber while writing. The stethoscope means
+          Medical Dictation.
+        </p>
+
+        <noscript>
+          <p class="demo-caption">
+            Say “impression colon no acute findings period” and Aesplin types
+            <code>IMPRESSION: No acute findings.</code>
+          </p>
+        </noscript>
+      </section>
+
+      <hr class="trace" />
+
+      <section class="features" id="how" aria-label="What it does">
+        <div>
+          <h2>Local</h2>
+          <p>
+            Speech is turned into text on your own PC. After a one-time model
+            download, no audio or text leaves it. No accounts, telemetry or
+            update checks.
+          </p>
+        </div>
+        <div>
+          <h2>Medical</h2>
+          <p>
+            Google's
+            <a href="https://huggingface.co/google/medasr">MedASR</a>, trained
+            on clinical dictation. Say “period”, “new paragraph” or “plan colon”
+            and get punctuation, headings and numbered lists.
+          </p>
+        </div>
+        <div>
+          <h2>Everyday</h2>
+          <p>
+            For letters and emails, turn on
+            <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
+              >Cohere Transcribe</a
+            >, which punctuates by itself. It has its own shortcut, so both are
+            one keypress away.
+          </p>
+        </div>
+        <div>
+          <h2>Your mic</h2>
+          <p>
+            The record button on a Philips SpeechMike or a Nuance/Microsoft
+            PowerMic works, with its own setting: hold, toggle, or either.
+            Separate from the keyboard shortcut.
+          </p>
+        </div>
+        <div>
+          <h2>Private</h2>
+          <p>
+            Keep text and audio, text only, or nothing at all. Pasted text stays
+            out of Windows clipboard history, and logs never contain what you
+            said.
+          </p>
+        </div>
+        <div>
+          <h2>Simple</h2>
+          <p>
+            One small window and a floating microphone in the corner of the
+            screen. Install normally, or run it portable from a folder.
+          </p>
+        </div>
+      </section>
+
+      <section class="keys" aria-labelledby="keys-title">
+        <h2 id="keys-title">how you dictate</h2>
+        <dl>
+          <div>
+            <dt><kbd>Ctrl</kbd> + <kbd>Win</kbd></dt>
+            <dd>
+              Medical Dictation. Hold, speak, let go. Double-tap to keep
+              listening for longer notes.
+            </dd>
+          </div>
+          <div>
+            <dt><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Win</kbd></dt>
+            <dd>Everyday Dictation, once you've turned it on in Settings.</dd>
+          </div>
+          <div>
+            <dt><kbd class="mic-key">● REC</kbd></dt>
+            <dd>
+              Your SpeechMike or PowerMic button. You choose which dictation it
+              starts.
+            </dd>
+          </div>
+        </dl>
+        <ul class="said-chips" aria-label="Examples of spoken commands">
+          <li><q>period</q> <span>.</span></li>
+          <li><q>comma</q> <span>,</span></li>
+          <li><q>new paragraph</q> <span>¶</span></li>
+          <li><q>impression colon</q> <span>IMPRESSION:</span></li>
+          <li><q>number one</q> <span>1.</span></li>
+          <li><q>5 point 5</q> <span>5.5</span></li>
+        </ul>
+        <p class="keys-note">
+          Every command is listed in the app's Help tab. Shortcuts can be
+          changed in Settings.
+        </p>
+      </section>
+
+      <section class="handy" id="handy" aria-labelledby="handy-title">
+        <div class="handy-card">
+          <p class="handy-kicker">built on handy</p>
+          <h2 id="handy-title">
+            Aesplin is a fork of Handy. Handy does the hard part.
+          </h2>
+          <p>
+            <a href="https://handy.computer">Handy</a> is the free, open-source
+            speech-to-text app by <a href="https://cjpais.com">CJ Pais</a> and
+            its contributors. Recording, running the speech model, the global
+            shortcut and typing into other apps are all Handy's work. Aesplin
+            takes Handy's updates as they are released and adds a medical layer
+            on top: MedASR, spoken punctuation and headings, dictation-mic
+            buttons, the floating microphone and one simple window.
+          </p>
+          <p>
+            If Aesplin is useful to you, the best thank-you is to support Handy.
+          </p>
+          <div class="handy-links">
+            <a class="btn btn-handy" href="https://handy.computer/donate"
+              >support handy</a
+            >
+            <a class="btn btn-ghost" href="https://handy.computer"
+              >handy.computer</a
+            >
+            <a class="btn btn-ghost" href="https://github.com/cjpais/Handy"
+              >Handy on GitHub</a
+            >
+          </div>
+          <p class="handy-small">
+            Aesplin is an independent project and is not affiliated with or
+            endorsed by Handy. Please report Aesplin problems on
+            <a href="https://github.com/atulkj/aesplin/issues"
+              >Aesplin's GitHub</a
+            >, not to Handy.
+          </p>
+        </div>
+      </section>
+
+      <section class="safety" id="safety" aria-labelledby="safety-title">
+        <h2 id="safety-title">please read this first</h2>
+        <div class="safety-grid">
+          <div>
+            <h3>Experimental</h3>
+            <p>
+              Aesplin is a personal, experimental fork of Handy, built in small
+              steps. Features change between releases and things can break.
+            </p>
+          </div>
+          <div>
+            <h3>Not a medical device</h3>
+            <p>
+              It is a typing aid. It has not been reviewed, cleared or approved
+              by Health Canada, the FDA or any other regulator, and it makes no
+              clinical decisions.
+            </p>
+          </div>
+          <div>
+            <h3>Review everything</h3>
+            <p>
+              Speech recognition makes mistakes, especially with drug names,
+              doses and dates. Check every dictation before it becomes part of a
+              patient's record.
+            </p>
+          </div>
+          <div>
+            <h3>Your own risk</h3>
+            <p>
+              It is provided as is, without warranty, under the
+              <a href="https://github.com/atulkj/aesplin/blob/main/LICENSE"
+                >MIT licence</a
+              >. Check your organisation's privacy and IT rules before using it
+              with patient information.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="install" id="install" aria-labelledby="install-title">
+        <h2 id="install-title">install in a minute</h2>
+        <ol>
+          <li>
+            <h3>Download and run</h3>
+            <p>
+              Get the installer from
+              <a href="https://github.com/atulkj/aesplin/releases/latest"
+                >the latest release</a
+              >. It installs for your Windows account only, so no administrator
+              rights are needed.
+            </p>
+          </li>
+          <li>
+            <h3>Get past SmartScreen</h3>
+            <p>
+              The installer isn't code-signed yet, so Windows says it “protected
+              your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.
+            </p>
+            <div class="smartscreen" aria-hidden="true">
+              <span class="ss-title">Windows protected your PC</span>
+              <span class="ss-body"
+                >Microsoft Defender SmartScreen prevented an unrecognized app
+                from starting.</span
+              >
+              <span class="ss-link">More info</span>
+              <span class="ss-actions"
+                ><span class="ss-run">Run anyway</span
+                ><span class="ss-dont">Don't run</span></span
+              >
+            </div>
+          </li>
+          <li>
+            <h3>Normal or portable</h3>
+            <p>
+              Pick a normal install, or portable to keep everything in one
+              folder you can copy to another PC.
+            </p>
+          </li>
+          <li>
+            <h3>Download MedASR once</h3>
+            <p>
+              Accept
+              <a
+                href="https://developers.google.com/health-ai-developer-foundations/terms"
+                >Google's MedASR terms</a
+              >, let the model (about 130 MB) download, choose your microphone
+              and try a practice dictation.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">for IT and privacy</h2>
+        <details>
+          <summary>Where does the audio go?</summary>
+          <p>
+            Nowhere. Speech is transcribed on the PC; no audio or text is sent
+            anywhere. The only network use is downloading MedASR once (and the
+            Everyday model, if a user turns it on) from Hugging Face.
+          </p>
+        </details>
+        <details>
+          <summary>What does it keep on the PC?</summary>
+          <p>
+            Settings, plus the text of the last few dictations by default.
+            Settings → Privacy can change that to text and audio, or nothing,
+            and <i>Delete all history now</i> clears it. A portable copy keeps
+            no dictations unless changed.
+          </p>
+        </details>
+        <details>
+          <summary>What does it install?</summary>
+          <p>
+            A per-user installer to <code>%LOCALAPPDATA%</code>. No admin
+            rights, services or drivers. It listens for its own shortcut
+            system-wide and pastes with Ctrl+V, which is how every dictation
+            tool works, so security software may flag the keyboard hook.
+          </p>
+        </details>
+        <details>
+          <summary>What hardware does it need?</summary>
+          <p>
+            Any 64-bit Windows 10 or 11 PC. MedASR runs on the CPU, many times
+            faster than real time on an ordinary laptop, and uses a Vulkan GPU
+            if there is one. Everyday Dictation's larger model wants a faster
+            PC.
+          </p>
+        </details>
+        <p class="faq-more">
+          More detail is in the
+          <a
+            href="https://github.com/atulkj/aesplin#for-it-and-privacy-officers"
+            >README</a
+          >.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p class="credits">
+        Built on <a href="https://github.com/cjpais/Handy">Handy</a> by CJ Pais
+        and contributors. Speech models:
+        <a href="https://huggingface.co/google/medasr">MedASR</a> by Google (<a
+          href="https://developers.google.com/health-ai-developer-foundations/terms"
+          >terms</a
+        >),
+        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
+          >Cohere Transcribe</a
+        >, run through
+        <a href="https://github.com/handy-computer/transcribe.cpp"
+          >transcribe.cpp</a
+        >. Models are downloaded by each user and not redistributed here.
+      </p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/atulkj/aesplin">github</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/atulkj/aesplin/releases">releases</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/atulkj/aesplin/issues">report a problem</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/atulkj/aesplin/blob/main/LICENSE"
+          >MIT licence</a
+        >
+      </nav>
+      <p class="fine">
+        © 2026 Aesplin contributors. Not a medical device. This site uses no
+        cookies or analytics.
+      </p>
+    </footer>
+  </body>
+</html>
