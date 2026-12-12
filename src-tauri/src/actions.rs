@@ -935,6 +935,10 @@ impl ShortcutAction for TranscribeAction {
                                         // UI while this paste ran.
                                         let owns_ui =
                                             || RECORDING_SESSION.load(Ordering::SeqCst) == session;
+                                        // Aesplin: capitalise and space the dictation to
+                                        // fit the text before the cursor.
+                                        let final_text =
+                                            crate::caret_context::fit_to_caret(final_text);
                                         let (outcome, notice) =
                                             match utils::paste(final_text, ah_clone.clone()) {
                                                 Ok(utils::PasteOutcome::Pasted) => {
