@@ -251,10 +251,10 @@ Signing C:\...\handy.exe with a custom signing command
 failed to bundle project `program not found`
 ```
 
-that's the code-signing step: a custom `signCommand` (`artifact-signing-cli`,
-Azure Artifact Signing) is configured, which only exists in the release CI
-environment. Aesplin's CI passes it with `--config` only when signing secrets
-are set, so `tauri.conf.json` has none. Local development doesn't need it:
+that's the code-signing step: a custom `signCommand`
+(`scripts/ci/sign-windows.ps1`, Azure Artifact Signing) is configured, which
+only works in the release CI environment. Aesplin's CI passes it with
+`--config` only when signing secrets are set, so `tauri.conf.json` has none. Local development doesn't need it:
 
 ```powershell
 # Development (no bundling/signing at all):
