@@ -617,6 +617,10 @@ pub struct AppSettings {
     /// `auto_punctuation`).
     #[serde(default)]
     pub medical_auto_punctuation: bool,
+    /// Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
+    /// applied after all formatting (see `replacements`). Empty by default.
+    #[serde(default)]
+    pub replacements: Vec<crate::replacements::Replacement>,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1173,6 +1177,7 @@ pub fn get_default_settings() -> AppSettings {
         everyday_shortcut_activation: ShortcutActivation::default(),
         everyday_spoken_punctuation: default_everyday_spoken_punctuation(),
         medical_auto_punctuation: false,
+        replacements: Vec::new(),
     }
 }
 
