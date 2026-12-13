@@ -1026,13 +1026,15 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             error!("Transcription failed: {}", err);
+                            // Aesplin: out of memory gets a notice that says what to do.
+                            let message = err.to_string();
                             notices::raise(
                                 &ah,
                                 Notice::new(
-                                    NoticeCode::TranscriptionFailed,
+                                    NoticeCode::for_transcription_error(&message),
                                     NoticeSource::Dictation,
                                 )
-                                .with_detail(err.to_string()),
+                                .with_detail(message),
                             );
                             // Save entry with empty text so user can retry
                             if wav_saved {
