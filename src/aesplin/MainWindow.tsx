@@ -19,6 +19,7 @@ import { Brand, MicMark } from "./Brand";
 import { MicButtonSetting } from "./MicButtonSetting";
 import { FloatingMicSetting } from "./FloatingMicSetting";
 import { PrivacySettings } from "./PrivacySettings";
+import { PasteMethodSetting } from "./PasteMethodSetting";
 import { EverydaySettings } from "./EverydaySettings";
 import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
 import { CommandToggle } from "./CommandToggle";
@@ -331,6 +332,12 @@ const SettingsTab: React.FC = () => {
       <SettingsGroup title={S.settings.controls}>
         <FloatingMicSetting />
         <MicButtonSetting />
+      </SettingsGroup>
+      <SettingsGroup
+        title={S.settings.pasteMethod}
+        description={S.settings.pasteMethodNote}
+      >
+        <PasteMethodSetting />
       </SettingsGroup>
       <SettingsGroup title={S.settings.microphone}>
         <MicrophoneSelector grouped />
