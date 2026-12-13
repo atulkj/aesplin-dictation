@@ -13,6 +13,8 @@ pub mod cli;
 mod clipboard;
 mod commands;
 mod dictation_modes;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))] // Aesplin: Windows typing
+mod direct_typing;
 pub mod engine_supervisor;
 mod floating_mic;
 mod helpers;

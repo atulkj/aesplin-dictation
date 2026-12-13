@@ -1,7 +1,7 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
-import type { ShortcutActivation } from "@/bindings";
+import type { PasteMethod, ShortcutActivation } from "@/bindings";
 
 export const APP_NAME = "Aesplin Dictation";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
@@ -133,6 +133,8 @@ export const S = {
     microphone: "Microphone and sound",
     words: "Words",
     startup: "Startup",
+    pasteMethod: "Putting text into other apps",
+    pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
     privacy: "Privacy",
     privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here.`,
   },
@@ -185,6 +187,23 @@ export const S = {
       "Which dictation the microphone's record button starts. The keyboard shortcuts stay as set above.",
     medical: "Medical Dictation",
     everyday: "Everyday Dictation",
+  },
+
+  pasteMethod: {
+    title: {
+      ctrl_v: "Paste with Ctrl+V",
+      shift_insert: "Paste with Shift+Insert",
+      direct: "Direct",
+    },
+    description: {
+      ctrl_v:
+        "Fastest, and works in most apps. Undo removes the whole dictation at once.",
+      shift_insert:
+        "Another paste shortcut. Try it when an app ignores Ctrl+V, which some older programs do.",
+      direct:
+        "Types your words letter by letter, as if on the keyboard. Use it for apps where pasting isn't possible. Slower for longer text, and undo may remove it a few letters at a time.",
+    },
+    recommended: "Recommended",
   },
 
   floatingMic: {
@@ -322,6 +341,13 @@ export const behaviourText = (activation: ShortcutActivation) =>
 
 /** The microphone button's own behaviours. Double-tap is left out: one
  * press of a button already means "start". */
+/** The ways of putting text into other apps that Settings offers, in order. */
+export const PASTE_METHODS = [
+  "ctrl_v",
+  "shift_insert",
+  "direct",
+] as const satisfies readonly PasteMethod[];
+
 export const MIC_BUTTON_BEHAVIOURS: {
   value: ShortcutActivation;
   label: string;
