@@ -91,6 +91,7 @@ export const S = {
   tabs: {
     dictate: "Dictate",
     settings: "Settings",
+    autotext: "Auto Text",
     history: "Recent",
     help: "Help",
   },
@@ -264,10 +265,36 @@ export const S = {
     copied: "Copied",
     delete: "Delete",
     clearHelp: "Change how many are kept in Settings → Privacy.",
+    addReplacement: "Add as replacement",
     notKept: (mode: "medical" | "everyday") =>
       `${mode === "medical" ? "Medical" : "Everyday"} dictations aren't kept.`,
     keepingNothing:
       "Dictations aren't kept on this computer. Change this in Settings → Privacy.",
+  },
+
+  autoText: {
+    title: "Replacements",
+    note: `After every dictation, ${APP_NAME} swaps the words on the left for the words on the right, anywhere in a sentence. Only whole words are swapped, so “U” never changes “US”. Works in Medical and Everyday Dictation.`,
+    empty:
+      "No replacements yet. Add one below, for example “afib” → “atrial fibrillation”.",
+    from: "When it writes",
+    to: "Change it to",
+    fromPlaceholder: "When it writes…",
+    toPlaceholder: "Change it to…",
+    on: "On",
+    exactCase: "Exact capitals",
+    anyCase: "Any capitals",
+    exactCaseOnly: "Exact capitals only",
+    caseHelp: "Click to switch between exact capitals and any capitals",
+    add: "Add",
+    update: "Update",
+    delete: (from: string) => `Delete “${from}”`,
+    tip: "Tip: in Recent, select a word and choose “Add as replacement”.",
+    tryTitle: "Try it",
+    tryNote: "Nothing is saved or pasted.",
+    tryPlaceholder: "Type a sentence, for example: Start a pixa ban 5 mg QD",
+    reviewNote:
+      "A replacement changes every dictation that matches it. Check new ones here first, especially drug names and doses.",
   },
 
   help: {
