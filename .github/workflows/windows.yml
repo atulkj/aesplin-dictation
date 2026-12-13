@@ -194,6 +194,12 @@ jobs:
             Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $exe) { throw "No app binary in target/release" }
           Copy-Item $exe "$out/aesplin.exe"
+          # Tauri signs the exe it packs into the installer, but the copy left
+          # in target/release can be unsigned, so sign the portable one here.
+          if ($env:SIGN_WINDOWS -eq 'true' -and
+              (Get-AuthenticodeSignature "$out/aesplin.exe").Status -ne 'Valid') {
+            & ./scripts/ci/sign-windows.ps1 "$out/aesplin.exe"
+          }
           Copy-Item src-tauri/transcribe-libs/* $out -Recurse
           Copy-Item src-tauri/resources "$out/resources" -Recurse
           Set-Content -Path "$out/portable" -Value "Handy Portable Mode" -NoNewline
