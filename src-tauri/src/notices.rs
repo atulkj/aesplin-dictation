@@ -51,6 +51,8 @@ pub enum NoticeCode {
     PostProcessFailed,
     FileTranscriptionFailed,
     FilePostProcessFailed,
+    /// Aesplin: a dictation failed because the PC ran out of memory.
+    TranscriptionOutOfMemory,
 }
 
 impl NoticeCode {
@@ -65,7 +67,8 @@ impl NoticeCode {
             | Self::RecordingFailed
             | Self::ModelLoadFailed
             | Self::NoModelSelected
-            | Self::FileTranscriptionFailed => NoticeLevel::Error,
+            | Self::FileTranscriptionFailed
+            | Self::TranscriptionOutOfMemory => NoticeLevel::Error,
             Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
         }
     }
@@ -85,6 +88,17 @@ impl NoticeCode {
             Self::PostProcessFailed => &strings.post_process_failed_title,
             Self::FileTranscriptionFailed => &strings.file_transcription_failed_title,
             Self::FilePostProcessFailed => &strings.file_post_process_failed_title,
+            Self::TranscriptionOutOfMemory => &strings.transcription_out_of_memory_title,
+        }
+    }
+
+    /// Aesplin: the notice for a failed dictation. Running out of memory gets
+    /// its own, which says what to do; transcribe.cpp words it "out of memory".
+    pub fn for_transcription_error(message: &str) -> Self {
+        if message.to_ascii_lowercase().contains("out of memory") {
+            Self::TranscriptionOutOfMemory
+        } else {
+            Self::TranscriptionFailed
         }
     }
 }
@@ -236,6 +250,32 @@ pub fn dismiss_overlay_notice(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn out_of_memory_gets_its_own_dictation_notice() {
+        let cases = [
+            (
+                "transcribe-cpp transcription failed: out of memory: run: out of memory (status 7)",
+                NoticeCode::TranscriptionOutOfMemory,
+            ),
+            (
+                "transcribe-cpp transcription failed: transcription backend failed (out of memory: run)",
+                NoticeCode::TranscriptionOutOfMemory,
+            ),
+            (
+                "transcribe-cpp transcription failed: transcription worker crashed (exit code 1)",
+                NoticeCode::TranscriptionFailed,
+            ),
+            ("no transcription model is loaded", NoticeCode::TranscriptionFailed),
+        ];
+        for (message, expected) in cases {
+            assert_eq!(
+                NoticeCode::for_transcription_error(message),
+                expected,
+                "{message}"
+            );
+        }
+    }
 
     fn dictation(code: NoticeCode) -> Notice {
         Notice::new(code, NoticeSource::Dictation)

@@ -58,6 +58,11 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.filePostProcessFailedTitle",
     explanation: (t) => t("errors.filePostProcessFailed"),
   },
+  // Aesplin: a dictation that ran out of memory says what to do.
+  TranscriptionOutOfMemory: {
+    title: "errors.transcriptionOutOfMemoryTitle",
+    explanation: (t) => t("errors.transcriptionOutOfMemory"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];

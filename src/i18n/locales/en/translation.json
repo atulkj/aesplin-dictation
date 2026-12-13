@@ -965,7 +965,9 @@
     "filePostProcessFailedTitle": "Transcribed Without Post-Processing",
     "filePostProcessFailed": "Post Process didn't finish, so the transcript was saved as is.",
     "fileTranscriptionFailedTitle": "File Transcription Failed",
-    "transcriptionFailedTitle": "Transcription Failed"
+    "transcriptionFailedTitle": "Transcription Failed",
+    "transcriptionOutOfMemoryTitle": "Not Enough Memory",
+    "transcriptionOutOfMemory": "This PC ran out of memory while transcribing. Close some programs and dictate again. If it keeps happening, quit and reopen Aesplin Dictation."
   },
   "notices": {
     "errorOne": "{{n}} error",

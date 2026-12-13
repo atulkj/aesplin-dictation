@@ -109,7 +109,7 @@ pub fn run() -> i32 {
                         session = Some(loaded);
                         Response::Loaded(info)
                     }
-                    Err(e) => Response::Error(e),
+                    Err(response) => response,
                 }
             }
             Request::Run { options } => match session.as_mut() {
@@ -119,7 +119,7 @@ pub fn run() -> i32 {
                     } else {
                         match session.run(&pcm, &options) {
                             Ok(transcript) => Response::Transcript(transcript),
-                            Err(e) => run_error(e),
+                            Err(e) => run_error(e, info.on_gpu),
                         }
                     }
                 }
@@ -139,7 +139,7 @@ pub fn run() -> i32 {
                         crate::memory::trim_freed_memory();
                         continue;
                     }
-                    Err(e) => run_error(e),
+                    Err(e) => run_error(e, info.on_gpu),
                 },
                 None => not_loaded(),
             },
@@ -211,7 +211,7 @@ fn serve_stream(
                             .then(|| stream.text());
                         (Response::Fed { update, text }, false)
                     }
-                    Err(e) => (run_error(e), false),
+                    Err(e) => (run_error(e, on_gpu), false),
                 }
             }
             Request::Finalize { want_language } => {
@@ -237,7 +237,7 @@ fn serve_stream(
                         )
                     }
                     // Finalize ends the stream even when it fails.
-                    Err(e) => (run_error(e), true),
+                    Err(e) => (run_error(e, on_gpu), true),
                 }
             }
             Request::StreamReset => {
@@ -265,11 +265,35 @@ fn not_loaded() -> Response {
 /// failed graph compute) can leave this process's backend unusable for
 /// every later run, so it gets its own response and the parent replaces
 /// the worker.
-fn run_error(e: transcribe_cpp::Error) -> Response {
-    if e.kind() == ErrorKind::Backend {
+fn run_error(e: transcribe_cpp::Error, on_gpu: bool) -> Response {
+    if replaces_worker(e.kind(), on_gpu) {
         Response::BackendError(e.to_string())
     } else {
         Response::Error(e.to_string())
+    }
+}
+
+/// Whether an error means the worker's backend can't be trusted again.
+///
+/// Aesplin: on a GPU, "out of memory" counts too. A GPU driver that is
+/// updated or reset while the app runs leaves the worker's device unable to
+/// allocate, and transcribe.cpp reports that as out of memory, so every
+/// dictation failed until the app was restarted. As a backend error it gets
+/// the same recovery: a fresh worker on the GPU, then the CPU. On the CPU it
+/// stays an ordinary error, since a fresh worker would have no more memory.
+fn replaces_worker(kind: ErrorKind, on_gpu: bool) -> bool {
+    kind == ErrorKind::Backend || (on_gpu && kind == ErrorKind::OutOfMemory)
+}
+
+/// A failed model load or session. Aesplin: out of memory on any backend but
+/// the CPU is answered as a backend error, so the parent loads the model on
+/// the CPU instead (see [`replaces_worker`]).
+fn load_error(context: &str, e: transcribe_cpp::Error, backend: Backend) -> Response {
+    let message = format!("{context}: {e}");
+    if replaces_worker(e.kind(), backend != Backend::Cpu) {
+        Response::BackendError(message)
+    } else {
+        Response::Error(message)
     }
 }
 
@@ -281,7 +305,7 @@ fn load(
     path: &Path,
     backend: Backend,
     selector: DeviceSelector,
-) -> Result<(Session, LoadedInfo), String> {
+) -> Result<(Session, LoadedInfo), Response> {
     let device = match selector {
         DeviceSelector::Auto => None,
         DeviceSelector::Key(key) => {
@@ -302,13 +326,15 @@ fn load(
                 .into_iter()
                 .find(|d| d.index == Some(index))
                 .ok_or_else(|| {
-                    format!("No compute device with index {index} (see --list-devices)")
+                    Response::Error(format!(
+                        "No compute device with index {index} (see --list-devices)"
+                    ))
                 })?;
             if matches!(device.device_type, DeviceType::Accel | DeviceType::Unknown) {
-                return Err(format!(
+                return Err(Response::Error(format!(
                     "Device index {index} ({}) cannot host a model",
                     device.kind
-                ));
+                )));
             }
             Some(device)
         }
@@ -323,10 +349,10 @@ fn load(
             ..Default::default()
         },
     )
-    .map_err(|e| format!("Failed to load model: {e}"))?;
+    .map_err(|e| load_error("Failed to load model", e, backend))?;
     let session = model
         .session()
-        .map_err(|e| format!("Failed to create session: {e}"))?;
+        .map_err(|e| load_error("Failed to create session", e, backend))?;
     let bound = model.device().ok().map(|d| DeviceInfo::from_device(&d));
     let backend_name = model.backend();
     let info = LoadedInfo {
@@ -344,7 +370,7 @@ fn load(
         device_uuid: bound.as_ref().and_then(|d| d.device_uuid.clone()),
         capabilities: model
             .capabilities()
-            .map_err(|e| format!("Failed to read model capabilities: {e}"))?,
+            .map_err(|e| Response::Error(format!("Failed to read model capabilities: {e}")))?,
         supports_initial_prompt: model.supports(Feature::InitialPrompt),
         supports_long_form: model.supports(Feature::LongForm),
         supports_vocabulary: model.supports(Feature::Vocabulary),
@@ -514,5 +540,42 @@ fn take_stdout_for_protocol() -> io::Result<File> {
             return Err(io::Error::last_os_error());
         }
         Ok(File::from_raw_handle(handle as _))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn out_of_memory_replaces_a_gpu_worker_but_not_a_cpu_one() {
+        let cases = [
+            (ErrorKind::Backend, true, true),
+            (ErrorKind::Backend, false, true),
+            (ErrorKind::OutOfMemory, true, true),
+            (ErrorKind::OutOfMemory, false, false),
+            (ErrorKind::InvalidArgument, true, false),
+            (ErrorKind::InputTooLong, true, false),
+        ];
+        for (kind, on_gpu, expected) in cases {
+            assert_eq!(
+                replaces_worker(kind, on_gpu),
+                expected,
+                "{kind:?} on_gpu={on_gpu}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_gpu_load_out_of_memory_falls_back_to_the_cpu() {
+        let oom = || transcribe_cpp::Error::OutOfMemory("alloc".into());
+        assert!(matches!(
+            load_error("Failed to load model", oom(), Backend::Auto),
+            Response::BackendError(_)
+        ));
+        assert!(matches!(
+            load_error("Failed to load model", oom(), Backend::Cpu),
+            Response::Error(_)
+        ));
     }
 }
