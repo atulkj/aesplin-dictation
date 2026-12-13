@@ -46,6 +46,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, and keeping pasted text out of Windows clipboard history.                                                   |
+| `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation.                                                                          |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, lower-cased mid-sentence, with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't.       |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
@@ -58,7 +59,8 @@ keep merging. Don't edit or delete them.
    Handy's steps (custom words, fillers, normalising), then, last and only for
    MedASR, `auto_punctuation::strip` (unless Auto Punctuation is on) and
    `medical_format::format`. Everyday Dictation's text gets
-   `spoken_punctuation::format` there instead.
+   `spoken_punctuation::format` there instead. Both then get
+   `replacements::apply`, the doctor's own pairs.
 3. `actions.rs` saves history, runs the optional user hook and pastes. Just
    before pasting, `caret_context::fit_to_caret` reads up to 10 characters
    before the cursor and capitalises the first word, or doesn't, and adds a

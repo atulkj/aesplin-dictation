@@ -23,6 +23,7 @@ import { PasteMethodSetting } from "./PasteMethodSetting";
 import { EverydaySettings } from "./EverydaySettings";
 import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
 import { CommandToggle } from "./CommandToggle";
+import { AutoTextTab } from "./AutoTextTab";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   behaviourText,
@@ -36,12 +37,15 @@ import {
   TERMS_URL,
 } from "./strings";
 
-type Tab = "dictate" | "settings" | "history" | "help";
-const TABS: Tab[] = ["dictate", "settings", "history", "help"];
+type Tab = "dictate" | "settings" | "autotext" | "history" | "help";
+const TABS: Tab[] = ["dictate", "settings", "autotext", "history", "help"];
 
-/** The one window: status and practice box, settings, recent dictations, help. */
+/** The one window: status and practice box, settings, replacement pairs,
+ * recent dictations, help. */
 export const MainWindow: React.FC = () => {
   const [tab, setTab] = useState<Tab>("dictate");
+  // A word chosen in Recent with "Add as replacement".
+  const [replacementFrom, setReplacementFrom] = useState("");
   const { status, modelDownloaded } = useDictationStatus();
   const currentModel = useModelStore((s) => s.currentModel);
   const selectModel = useModelStore((s) => s.selectModel);
@@ -68,7 +72,10 @@ export const MainWindow: React.FC = () => {
             type="button"
             role="tab"
             aria-selected={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setReplacementFrom("");
+              setTab(t);
+            }}
             className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px cursor-pointer transition-colors ${
               tab === t
                 ? "border-background-ui text-text"
@@ -89,7 +96,15 @@ export const MainWindow: React.FC = () => {
             />
           )}
           {tab === "settings" && <SettingsTab />}
-          {tab === "history" && <HistoryTab />}
+          {tab === "autotext" && <AutoTextTab prefill={replacementFrom} />}
+          {tab === "history" && (
+            <HistoryTab
+              onAddReplacement={(from) => {
+                setReplacementFrom(from);
+                setTab("autotext");
+              }}
+            />
+          )}
           {tab === "help" && <HelpTab />}
         </div>
       </main>
@@ -375,7 +390,17 @@ const formatTime = (timestamp: number) => {
 const entryText = (entry: HistoryEntry) =>
   entry.post_processed_text ?? entry.transcription_text;
 
-const HistoryTab: React.FC = () => {
+/** The text selected inside `element`, if any. */
+const selectedTextIn = (element: Element | null) => {
+  const selection = window.getSelection();
+  if (!element || !selection || selection.isCollapsed) return "";
+  const node = selection.anchorNode;
+  return node && element.contains(node) ? selection.toString().trim() : "";
+};
+
+const HistoryTab: React.FC<{ onAddReplacement: (from: string) => void }> = ({
+  onAddReplacement,
+}) => {
   const { getSetting } = useSettings();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -447,6 +472,23 @@ const HistoryTab: React.FC = () => {
                 {formatTime(entry.timestamp)}
               </span>
               <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  // Keep the selected word selected while the button is pressed.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) =>
+                    onAddReplacement(
+                      selectedTextIn(
+                        e.currentTarget
+                          .closest("section")
+                          ?.querySelector("[data-entry-text]") ?? null,
+                      ),
+                    )
+                  }
+                >
+                  {S.history.addReplacement}
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => copy(entry)}>
                   {copiedId === entry.id ? S.history.copied : S.history.copy}
                 </Button>
@@ -459,7 +501,10 @@ const HistoryTab: React.FC = () => {
                 </Button>
               </div>
             </div>
-            <p className="text-small whitespace-pre-wrap select-text cursor-text">
+            <p
+              data-entry-text
+              className="text-small whitespace-pre-wrap select-text cursor-text"
+            >
               {entryText(entry)}
             </p>
           </Card>

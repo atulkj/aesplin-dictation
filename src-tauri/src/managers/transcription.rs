@@ -1779,6 +1779,8 @@ fn post_process_transcription_text(
         } else {
             text
         };
+        // Aesplin: the doctor's replacement pairs, after all formatting.
+        let text = crate::replacements::apply(&text, &settings.replacements);
         // Short, wordless clips often come back as just "." or "?".
         if text.chars().any(char::is_alphanumeric) {
             text
