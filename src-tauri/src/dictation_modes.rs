@@ -291,6 +291,23 @@ pub fn change_medical_auto_punctuation_setting(app: AppHandle, enabled: bool) {
     write_settings(&app, settings);
 }
 
+/// Saves the replacement pairs from the Auto Text tab, in order.
+#[tauri::command]
+#[specta::specta]
+pub fn change_replacements_setting(app: AppHandle, pairs: Vec<crate::replacements::Replacement>) {
+    let mut settings = get_settings(&app);
+    settings.replacements = pairs;
+    write_settings(&app, settings);
+}
+
+/// What `text` becomes with `pairs`, for the Auto Text tab's "Try it" box.
+/// Nothing is saved or pasted.
+#[tauri::command]
+#[specta::specta]
+pub fn preview_replacements(text: String, pairs: Vec<crate::replacements::Replacement>) -> String {
+    crate::replacements::apply(&text, &pairs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

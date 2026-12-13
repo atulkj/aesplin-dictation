@@ -1146,6 +1146,19 @@ async changeMedicalAutoPunctuationSetting(enabled: boolean) : Promise<void> {
     await TAURI_INVOKE("change_medical_auto_punctuation_setting", { enabled });
 },
 /**
+ * Saves the replacement pairs from the Auto Text tab, in order.
+ */
+async changeReplacementsSetting(pairs: Replacement[]) : Promise<void> {
+    await TAURI_INVOKE("change_replacements_setting", { pairs });
+},
+/**
+ * What `text` becomes with `pairs`, for the Auto Text tab's "Try it" box.
+ * Nothing is saved or pasted.
+ */
+async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> {
+    return await TAURI_INVOKE("preview_replacements", { text, pairs });
+},
+/**
  * Deletes every History entry and every file in the recordings folder.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
@@ -1323,7 +1336,12 @@ everyday_spoken_punctuation?: boolean;
  * being dictated. Off, only dictated punctuation is typed (see
  * `auto_punctuation`).
  */
-medical_auto_punctuation?: boolean }
+medical_auto_punctuation?: boolean; 
+/**
+ * Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
+ * applied after all formatting (see `replacements`). Empty by default.
+ */
+replacements?: Replacement[] }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1594,6 +1612,14 @@ export type RecordingPhase =
 "cancelled"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase }
+/**
+ * One "when it writes" -> "change it to" pair.
+ */
+export type Replacement = { from: string; to: string; 
+/**
+ * Match capitals exactly ("QD" but not "qd").
+ */
+exact_case?: boolean; enabled?: boolean }
 /**
  * A retired ONNX model found on disk.
  */

@@ -33,6 +33,7 @@ pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
 mod privacy;
+mod replacements;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -849,6 +850,8 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_everyday_shortcut_activation_setting,
             dictation_modes::change_everyday_spoken_punctuation_setting,
             dictation_modes::change_medical_auto_punctuation_setting,
+            dictation_modes::change_replacements_setting,
+            dictation_modes::preview_replacements,
             privacy::delete_all_history,
         ])
         .events(collect_events![
