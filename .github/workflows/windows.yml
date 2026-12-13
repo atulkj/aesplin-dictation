@@ -84,8 +84,18 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
-      # Tauri runs this command on the app binary, the uninstaller and the
-      # installer, so every .exe a user runs carries the signature.
+      # The signing library (dlib) behind signtool needs the .NET 10 runtime.
+      - name: Install .NET for code signing
+        if: env.SIGN_WINDOWS == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Tauri runs scripts/ci/sign-windows.ps1 on the app binary, the
+      # uninstaller and the installer, so every .exe a user runs is signed.
+      # This step also signs a throwaway copy of signtool.exe first, so a
+      # credential or permission problem fails here in a minute, with
+      # signtool's own message, instead of deep inside the build.
       - name: Set up code signing
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
@@ -95,10 +105,51 @@ jobs:
           PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
         run: |
           $ErrorActionPreference = 'Stop'
-          cargo install artifact-signing-cli --version 0.12.0 --locked
-          if ($LASTEXITCODE -ne 0) { throw "cargo install artifact-signing-cli failed" }
-          $cmd = "artifact-signing-cli -e $env:ENDPOINT -a $env:ACCOUNT -c $env:PROFILE -d `"Aesplin Dictation`" %1"
-          @{ bundle = @{ windows = @{ signCommand = $cmd } } } |
+          $dir = "$env:RUNNER_TEMP/artifact-signing"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+
+          # Microsoft's signing library for signtool, pinned.
+          $version = "1.0.151"
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.ArtifactSigning.Client/$version" -OutFile "$dir/client.zip"
+          Expand-Archive "$dir/client.zip" "$dir/client" -Force
+          $dlib = "$dir/client/bin/x64/Azure.CodeSigning.Dlib.dll"
+          if (-not (Test-Path $dlib)) { throw "Azure.CodeSigning.Dlib.dll not found in the package" }
+
+          # Sign with the app registration's secret only (AZURE_* env vars).
+          @{
+            Endpoint = $env:ENDPOINT.TrimEnd('/')
+            CodeSigningAccountName = $env:ACCOUNT
+            CertificateProfileName = $env:PROFILE
+            ExcludeCredentials = @(
+              "ManagedIdentityCredential", "WorkloadIdentityCredential",
+              "SharedTokenCacheCredential", "VisualStudioCredential",
+              "VisualStudioCodeCredential", "AzureCliCredential",
+              "AzurePowerShellCredential", "AzureDeveloperCliCredential",
+              "InteractiveBrowserCredential")
+          } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$dir/metadata.json"
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          Write-Host "Using $($signtool.FullName)"
+
+          $env:SIGNTOOL_PATH = $signtool.FullName
+          $env:ARTIFACT_SIGNING_DLIB = (Resolve-Path $dlib).Path
+          $env:ARTIFACT_SIGNING_METADATA = (Resolve-Path "$dir/metadata.json").Path
+          Add-Content $env:GITHUB_ENV "SIGNTOOL_PATH=$env:SIGNTOOL_PATH"
+          Add-Content $env:GITHUB_ENV "ARTIFACT_SIGNING_DLIB=$env:ARTIFACT_SIGNING_DLIB"
+          Add-Content $env:GITHUB_ENV "ARTIFACT_SIGNING_METADATA=$env:ARTIFACT_SIGNING_METADATA"
+
+          $script = Join-Path $env:GITHUB_WORKSPACE "scripts/ci/sign-windows.ps1"
+          $test = "$dir/signing-test.exe"
+          Copy-Item $signtool.FullName $test
+          & $script $test
+          $sig = Get-AuthenticodeSignature $test
+          Write-Host "Test signature: $($sig.Status), $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "The test file was not validly signed" }
+
+          $sign = @{ cmd = "pwsh"; args = @("-NoProfile", "-NonInteractive", "-File", $script, "%1") }
+          @{ bundle = @{ windows = @{ signCommand = $sign } } } |
             ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP/signing.conf.json"
           Add-Content $env:GITHUB_ENV "TAURI_SIGNING_CONFIG=$env:RUNNER_TEMP/signing.conf.json"
 
