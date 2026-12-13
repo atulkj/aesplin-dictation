@@ -35,8 +35,9 @@ is useful to you, consider [supporting Handy](https://handy.computer/donate).
 1. Download `Aesplin-Dictation_x.y.z_x64-setup.exe` from the
    [Releases](../../releases) page (or from a build's artifacts).
 2. Run it. It installs for your Windows account only, so **no administrator
-   rights are needed**. If Windows SmartScreen says it "protected your PC",
-   choose **More info → Run anyway** (the installer is not code-signed yet).
+   rights are needed**. The installer is code-signed. While Windows is still
+   learning the publisher's name, SmartScreen may say it "protected your PC":
+   choose **More info**, check the publisher, then **Run anyway**.
 3. The first time Aesplin opens it walks you through three steps:
    agreeing to Google's MedASR terms, downloading MedASR and choosing your
    microphone, and a practice dictation.

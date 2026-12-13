@@ -211,7 +211,8 @@ jobs:
           this whole folder to another computer or a USB stick.
 
           Needs Windows 10 or 11 (they include the WebView2 component it uses).
-          If Windows says it protected your PC, choose More info, then Run anyway.
+          If Windows says it protected your PC, choose More info, check the
+          publisher, then Run anyway.
           "@
           $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
           Compress-Archive -Path $out -DestinationPath "portable/Aesplin-Dictation_${version}_x64_portable.zip"
