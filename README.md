@@ -181,8 +181,12 @@ the repository's **Settings → Secrets and variables → Actions**:
 
 The app registration needs the _Artifact Signing Certificate Profile Signer_
 role on the certificate profile. Without these settings the build is unsigned,
-as before. Signing does not remove SmartScreen's warning on day one: Windows
-builds reputation for the signed publisher as people download and run it.
+as before. Only builds of `main` and of version tags are signed; pull requests
+build unsigned, so nothing is signed before it is reviewed and merged. The
+secret is given only to the steps that sign, and every action the workflows
+use is pinned to an exact commit. Signing does not remove SmartScreen's
+warning on day one: Windows builds reputation for the signed publisher as
+people download and run it.
 
 ## Credits and licences
 
