@@ -347,18 +347,6 @@ mod tests {
     }
 
     #[test]
-    fn spoken_brackets() {
-        assert_eq!(
-            f("ejection fraction {open bracket} 55 {percent} {close bracket} is normal {period}"),
-            "Ejection fraction (55%) is normal."
-        );
-        assert_eq!(
-            f("aspirin {left bracket} 81 mg {right bracket} daily"),
-            "Aspirin (81 mg) daily"
-        );
-    }
-
-    #[test]
     fn multi_word_headings() {
         assert_eq!(
             f("[PAST MEDICAL HISTORY] {colon} hypertension {comma} diabetes {period}"),
@@ -416,6 +404,18 @@ mod tests {
         assert!(applies_to_arch("medasr"));
         assert!(applies_to_arch("MedASR"));
         assert!(!applies_to_arch("whisper"));
+    }
+
+    #[test]
+    fn spoken_brackets() {
+        assert_eq!(
+            f("ejection fraction {open bracket} 55 {percent} {close bracket} is normal {period}"),
+            "Ejection fraction (55%) is normal."
+        );
+        assert_eq!(
+            f("aspirin {left bracket} 81 mg {right bracket} daily"),
+            "Aspirin (81 mg) daily"
+        );
     }
 
     #[test]
