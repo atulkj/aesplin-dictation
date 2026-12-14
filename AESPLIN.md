@@ -185,3 +185,7 @@ and `strsim`, with a stub `catalog` module for the one catalog test.
   not tested.
 - Conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`,
   `chore:`), with the message focused on why.
+- Commit as `Claude <noreply@anthropic.com>` or a GitHub `noreply` address,
+  never a personal email. History was rewritten on 2026-12-14 to take one out,
+  so delete any clone made before then and clone again instead of pushing
+  from it.
