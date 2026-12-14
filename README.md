@@ -184,6 +184,25 @@ role on the certificate profile. Without these settings the build is unsigned,
 as before. Signing does not remove SmartScreen's warning on day one: Windows
 builds reputation for the signed publisher as people download and run it.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/),
+certificate by [SignPath Foundation](https://signpath.org/).
+
+- Committers and reviewers: [the repository's contributors](https://github.com/atulkj/aesplin-dictation/graphs/contributors)
+- Approvers: [the repository owner](https://github.com/atulkj)
+
+Only files built by this repository's GitHub Actions workflow, from its own
+source, are signed, and each release is approved by hand before signing.
+
+**Privacy:** Aesplin will not transfer any information to other networked
+systems unless specifically requested by the user. Dictation is transcribed on
+the PC. The only network use is downloading the speech models the user chooses,
+from Hugging Face ([privacy policy](https://huggingface.co/privacy)) or its mirror, and, if
+Windows lacks it, Microsoft's WebView2 component during installation
+([privacy statement](https://privacy.microsoft.com/privacystatement)). See
+[For IT and privacy officers](#for-it-and-privacy-officers).
+
 ## Credits and licences
 
 - Aesplin is a fork of [Handy](https://github.com/cjpais/Handy) © CJ Pais and contributors. Both are MIT licensed (see [LICENSE](LICENSE)).
