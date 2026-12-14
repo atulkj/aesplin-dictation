@@ -54,9 +54,14 @@ static TOKEN_MAP: &[(&str, &str)] = &[
     ("open paren", " ("),
     ("open parenthesis", " ("),
     ("left paren", " ("),
+    // Dragon's "open bracket" / "close bracket" give round brackets too.
+    ("open bracket", " ("),
+    ("left bracket", " ("),
     ("close paren", ")"),
     ("close parenthesis", ")"),
     ("right paren", ")"),
+    ("close bracket", ")"),
+    ("right bracket", ")"),
     ("percent", "%"),
     ("percent sign", "%"),
     ("new line", "\n"),
@@ -421,6 +426,18 @@ mod tests {
         assert!(applies_to_arch("medasr"));
         assert!(applies_to_arch("MedASR"));
         assert!(!applies_to_arch("whisper"));
+    }
+
+    #[test]
+    fn spoken_brackets() {
+        assert_eq!(
+            f("ejection fraction {open bracket} 55 {percent} {close bracket} is normal {period}"),
+            "Ejection fraction (55%) is normal."
+        );
+        assert_eq!(
+            f("aspirin {left bracket} 81 mg {right bracket} daily"),
+            "Aspirin (81 mg) daily"
+        );
     }
 
     #[test]
