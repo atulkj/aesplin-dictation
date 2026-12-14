@@ -76,7 +76,8 @@ The installer also offers a portable install on its second page.
   at the text just before the cursor, so a dictation starts with a capital
   only at the start of a sentence, and gets a space before it when needed.
 - Say punctuation where you want it: "period", "comma", "colon",
-  "question mark", "new line", "new paragraph", "open paren … close paren",
+  "question mark", "new line", "new paragraph", "open bracket … close bracket"
+  (or "open paren … close paren"),
   "5 point 5" → 5.5. Section names such as "impression" and "plan" come out as
   headings: "impression colon no acute findings period" →
   `IMPRESSION: No acute findings.` Medical Dictation types only the
@@ -86,6 +87,14 @@ The installer also offers a portable install on its second page.
 - The **Recent** tab keeps your last few Everyday dictations on this
   computer, in case text went to the wrong window. Medical dictations aren't
   kept unless you change **Settings → Privacy → Keep Medical dictations**.
+- If a word always comes out wrong, add your own replacement in the
+  **Auto Text** tab, such as "a pixa ban" → "apixaban" or "afib" →
+  "atrial fibrillation". Replacements apply to whole words in every
+  dictation, and the **Try it** box shows the result before you rely on it.
+  In **Recent**, select a word and choose **Add as replacement**.
+- If text doesn't appear in an app (some programs reached through Citrix
+  ignore Ctrl+V), change **Settings → Putting text into other apps** to
+  **Paste with Shift+Insert** or **Direct**, which types the text instead.
 
 ### Dictation microphones
 
