@@ -57,13 +57,10 @@ pub fn handle_shortcut_event(
     hotkey_string: &str,
     is_pressed: bool,
 ) {
-    // Aesplin: Everyday Dictation's shortcut when it is off, or pressed as
-    // part of the Ctrl + Windows chord (see `dictation_modes`). Its edges keep
-    // Everyday's activation even when routed to the Medical shortcut.
-    let pressed_binding = binding_id;
-    let Some(binding_id) = crate::dictation_modes::route(app, binding_id, is_pressed) else {
+    // Aesplin: Everyday Dictation's shortcut does nothing while it is off.
+    if !crate::dictation_modes::accepts(app, binding_id) {
         return;
-    };
+    }
 
     let settings = get_settings(app);
 
@@ -74,7 +71,7 @@ pub fn handle_shortcut_event(
                 binding_id,
                 hotkey_string,
                 is_pressed,
-                activation_for_source(&settings, pressed_binding, hotkey_string),
+                activation_for_source(&settings, binding_id, hotkey_string),
                 std::time::Duration::from_millis(settings.hold_threshold_ms),
             );
         } else {
@@ -176,7 +173,7 @@ mod tests {
         };
         let everyday = crate::dictation_modes::EVERYDAY_BINDING;
         assert_eq!(
-            activation_for_source(&s, everyday, "ctrl+shift+win"),
+            activation_for_source(&s, everyday, "alt+win"),
             ShortcutActivation::PushToTalk
         );
         assert_eq!(
