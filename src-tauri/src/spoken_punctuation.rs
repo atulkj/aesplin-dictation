@@ -11,9 +11,12 @@
 //! - "Comma", "semicolon", "question mark", "exclamation mark" and "new
 //!   paragraph" are always commands. People rarely say them as words.
 //! - "Period", "full stop", "colon" and "new line" are also ordinary words,
-//!   so they are commands only after a pause: the model's punctuation, a line
-//!   break or the start of the dictation just before them. "A period of two
-//!   weeks", "after a waiting period." and "the sigmoid colon" are left alone.
+//!   so they are commands only between two pauses. Before: the model's
+//!   punctuation, a line break or the start of the dictation. After: the
+//!   model's punctuation, a line break or the end, unless another command
+//!   comes just before ("comma new line thanks"). "A period of two weeks",
+//!   "after a waiting period.", "the sigmoid colon" and "Colon cancer
+//!   screening" are left alone.
 //! - Spoken punctuation replaces the model's punctuation on either side of
 //!   it, so nothing doubles. A spoken line break keeps the punctuation before
 //!   it ("Dear Sam, new paragraph" gives "Dear Sam," and a blank line).
@@ -65,6 +68,15 @@ fn needs_pause(spoken: &str) -> bool {
         .any(|(words, ordinary)| *ordinary && *words == key)
 }
 
+/// Whether `after` starts at a pause: nothing, a line break or punctuation.
+fn starts_at_pause(after: &str) -> bool {
+    after
+        .trim_start_matches(SPACES)
+        .chars()
+        .next()
+        .is_none_or(|c| c == '\n' || MODEL_PUNCT.contains(&c))
+}
+
 /// Whether `before` ends at a pause: nothing, a line break or punctuation.
 fn ends_at_pause(before: &str) -> bool {
     before
@@ -103,12 +115,14 @@ pub fn format(text: &str) -> String {
         let spoken = found.as_str();
         let pending = &text[copied_to..found.start()];
         // A command just before counts as a pause ("comma new line").
-        let paused = if pending.trim_matches(SPACES).is_empty() {
+        let after_command = pending.trim_matches(SPACES).is_empty() && !out.is_empty();
+        let paused = if after_command {
             ends_at_pause(&out)
         } else {
             ends_at_pause(pending)
         };
-        if needs_pause(spoken) && !paused {
+        let paused_after = after_command || starts_at_pause(&text[found.end()..]);
+        if needs_pause(spoken) && !(paused && paused_after) {
             continue;
         }
         let Some(value) = token_value(spoken) else {
@@ -197,6 +211,13 @@ mod tests {
             "The sigmoid colon is normal.",
             "We will draw a new line under it.",
             "It came to a full stop.",
+            // A pause before but none after: the word starts a sentence.
+            "Colon cancer screening is due.",
+            "Bowel prep. Colon was clean.",
+            "End of first trimester. Period was regular.",
+            "Period pain is worse.",
+            "Seen today. New line of therapy started.",
+            "Stable. Full stop of anticoagulation advised.",
         ] {
             assert_eq!(format(text), text);
         }

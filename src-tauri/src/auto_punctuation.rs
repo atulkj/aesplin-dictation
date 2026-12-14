@@ -11,6 +11,8 @@
 //!   a command, a heading or the end) is removed.
 //! - Punctuation inside a word or number is kept: "10:30", "2.5", "1,000".
 //! - Letter-dot abbreviations keep their dots: "b.i.d.", "e.g.", "p.r.n.".
+//! - So do a single capital letter ("E. coli", "C. difficile") and the
+//!   abbreviations in `caret_context::ABBREVIATIONS` ("Dr.", "St.", "vs.").
 //! - Everything else, including hyphens, slashes and brackets, is kept.
 
 use once_cell::sync::Lazy;
@@ -27,13 +29,20 @@ static ABBREVIATION: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(?:[A-Za-z]\.)+[A-
 pub fn strip(raw: &str) -> String {
     ENDING_PUNCT
         .replace_all(raw, |caps: &Captures| {
-            if ABBREVIATION.is_match(&caps[1]) {
+            if ABBREVIATION.is_match(&caps[1]) || keeps_its_period(&caps[1], &caps[2]) {
                 caps[0].to_string()
             } else {
                 format!("{}{}", &caps[1], &caps[3])
             }
         })
         .into_owned()
+}
+
+/// "E." and "Dr." keep their period; it belongs to the word.
+fn keeps_its_period(word: &str, punct: &str) -> bool {
+    let single_capital = word.chars().count() == 1 && word.chars().all(char::is_uppercase);
+    let listed = crate::caret_context::ABBREVIATIONS.contains(&word.to_lowercase().as_str());
+    punct == "." && (single_capital || listed)
 }
 
 #[cfg(test)]
@@ -76,8 +85,17 @@ mod tests {
             strip("metoprolol b.i.d. and e.g. nitrates p.r.n."),
             "metoprolol b.i.d. and e.g. nitrates p.r.n."
         );
-        // Other abbreviations lose a final dot, as any word does.
-        assert_eq!(strip("seen by Dr. Smith"), "seen by Dr Smith");
+        assert_eq!(
+            strip("grew E. coli and C. difficile"),
+            "grew E. coli and C. difficile"
+        );
+        assert_eq!(
+            strip("seen by Dr. Smith at St. Michael's vs. placebo"),
+            "seen by Dr. Smith at St. Michael's vs. placebo"
+        );
+        // Only a period: a stray comma still goes, and so does a period
+        // after a lower-case letter or an unlisted word.
+        assert_eq!(strip("Dr, a. temp."), "Dr a temp");
     }
 
     #[test]
