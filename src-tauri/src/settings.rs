@@ -1274,6 +1274,8 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    // Aesplin: no cloud post-processing or external paste script (see `privacy`).
+    crate::privacy::keep_text_local(&mut settings);
     settings
 }
 
