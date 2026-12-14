@@ -45,7 +45,7 @@ must leave the code as simple as it found it.
 | `src/App.tsx`, `src/aesplin/`                        | The whole interface: setup and one main window. All text in `strings.ts`.                                                                                                                                                                                                                 |
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                                                                   |
-| `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, and keeping pasted text out of Windows clipboard history.                                                                                                   |
+| `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, keeping pasted text out of Windows clipboard history, and keeping dictated text away from cloud services and other programs.                                |
 | `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation.                                                                                                                          |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't. |
 
@@ -61,7 +61,9 @@ keep merging. Don't edit or delete them.
    `medical_format::format`. Everyday Dictation's text gets
    `spoken_punctuation::format` there instead. Both then get
    `replacements::apply`, the doctor's own pairs.
-3. `actions.rs` saves history, runs the optional user hook and pastes. Just
+3. `actions.rs` saves history and pastes. (Handy's user hook, AI
+   post-processing and external paste script are off: `TEXT_STAYS_LOCAL` in
+   `privacy.rs`.) Just
    before pasting, `caret_context::fit_to_caret` reads up to 10 characters
    before the cursor and capitalises the first word, or doesn't, and adds a
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
