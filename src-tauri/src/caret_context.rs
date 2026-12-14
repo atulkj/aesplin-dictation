@@ -5,9 +5,10 @@
 //! - Nothing, a line break, or `.` `?` `!` `:` (also when a closing quote or
 //!   bracket follows it): a new sentence, so a lower-case first word is
 //!   capitalised ("the" -> "The").
-//! - Anything else: mid-sentence, so a capitalised first word is lower-cased
-//!   ("The" -> "the"). "I", capitals such as "MRI" or "McDonald", and words
-//!   with digits ("B12") are left alone.
+//! - Anything else: mid-sentence, so a first word from `LOWER_MID_SENTENCE`
+//!   is lower-cased ("The" -> "the"). Every other word keeps its capital,
+//!   since it may be a name ("Smith", "Lasix", "Toronto"): a stray capital is
+//!   easier to spot than a name that lost its own.
 //! - A period after an abbreviation ("b.i.d.", "e.g.", "Dr.") doesn't end a
 //!   sentence.
 //! - A space goes before the dictation when the text before the cursor doesn't
@@ -38,7 +39,16 @@ const OPENERS: &[char] = &['(', '[', '\u{201c}', '\u{2018}'];
 const STRAIGHT_QUOTES: &[char] = &['"', '\''];
 /// Abbreviations without an inner dot that a period doesn't end a sentence
 /// after. Ones with an inner dot ("b.i.d.", "e.g.") are recognised by shape.
-const ABBREVIATIONS: &[&str] = &["dr", "mr", "mrs", "ms", "vs"];
+/// `auto_punctuation` keeps their period too.
+pub(crate) const ABBREVIATIONS: &[&str] = &["dr", "mr", "mrs", "ms", "st", "vs"];
+/// Common words a dictation starts with when it continues a sentence. Only
+/// these are lower-cased there.
+const LOWER_MID_SENTENCE: &[&str] = &[
+    "a", "an", "the", "and", "but", "or", "so", "then", "also", "with", "without", "which", "who",
+    "that", "this", "these", "those", "there", "it", "he", "she", "they", "we", "his", "her",
+    "their", "is", "was", "are", "were", "has", "had", "in", "on", "at", "for", "to", "of", "from",
+    "by", "as", "if", "no", "not", "patient",
+];
 /// A dictation starting with one of these needs no space before it.
 const NO_SPACE_BEFORE: &[char] = &['.', ',', ';', ':', '?', '!', ')', ']', ' ', '\n', '\r'];
 
@@ -129,8 +139,13 @@ pub fn fit(text: &str, context: Option<Context>) -> String {
         Some(f) if context.starts_sentence && f.is_lowercase() && plain_tail => {
             format!("{}{tail}", f.to_uppercase())
         }
-        // "The" -> "the", but never "I", "MRI" or "B12"
-        Some(f) if !context.starts_sentence && f.is_uppercase() && plain_tail && word != "I" => {
+        // "The" -> "the", but never "Smith", "MRI" or "B12"
+        Some(f)
+            if !context.starts_sentence
+                && f.is_uppercase()
+                && plain_tail
+                && LOWER_MID_SENTENCE.contains(&word.to_lowercase().as_str()) =>
+        {
             format!("{}{tail}", f.to_lowercase())
         }
         _ => word.to_string(),
@@ -303,6 +318,7 @@ mod tests {
             ("25 mg ", mid(false)),
             ("mg b.i.d. ", mid(false)),
             ("seen by Dr. ", mid(false)),
+            ("at St. ", mid(false)),
             ("patient (", mid(false)),
             ("patient \"", mid(false)),
             ("is normal. (", start(false)),
@@ -325,7 +341,15 @@ mod tests {
             ("MRI was normal.", mid(false), "MRI was normal."),
             ("B12 is low.", mid(false), "B12 is low."),
             ("McDonald", mid(false), "McDonald"),
-            ("Don't stop", mid(false), "don't stop"),
+            ("With aspirin", mid(false), "with aspirin"),
+            // Names and other words keep their capital mid-sentence.
+            ("Smith was consulted.", mid(false), "Smith was consulted."),
+            ("Lasix was held.", mid(false), "Lasix was held."),
+            (
+                "Toronto General Hospital",
+                mid(false),
+                "Toronto General Hospital",
+            ),
             ("iPhone", start(false), "iPhone"),
             (", and more", mid(true), ", and more"),
             ("\nNew line", mid(true), "\nNew line"),
