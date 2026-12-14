@@ -16,6 +16,10 @@ const HOOK_TIMEOUT: Duration = Duration::from_secs(30);
 /// Returns the hook's output, or `text` unchanged if there's no hook or it
 /// fails. Dropping the future kills the hook, so callers can cancel it.
 pub async fn apply(app: &AppHandle, text: String) -> String {
+    // Aesplin: dictated text is never handed to another program (see `privacy`).
+    if crate::privacy::TEXT_STAYS_LOCAL {
+        return text;
+    }
     let Ok(dir) = crate::portable::app_data_dir(app) else {
         return text;
     };

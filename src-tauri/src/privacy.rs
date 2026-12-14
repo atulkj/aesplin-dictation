@@ -14,6 +14,11 @@
 //!   out of clipboard history (Win+V) and cloud clipboard sync. It is not
 //!   hidden from clipboard monitors, which remote-desktop and Citrix clients
 //!   use to carry a paste into the remote session.
+//! - Dictated text goes only into the app at the cursor. Handy can also send
+//!   it to a cloud AI service (post-processing), a program in the hooks
+//!   folder, or an external paste script. Aesplin has no setting for any of
+//!   them, and `TEXT_STAYS_LOCAL` keeps all three off even if the settings
+//!   file is edited by hand.
 
 use std::sync::Arc;
 
@@ -23,7 +28,23 @@ use tauri::{AppHandle, State};
 
 use crate::dictation_modes::DictationMode;
 use crate::managers::history::HistoryManager;
-use crate::settings::{get_settings, write_settings, AppSettings};
+use crate::settings::{get_settings, write_settings, AppSettings, PasteMethod};
+
+/// Dictated text never goes to a cloud service or another program: Handy's
+/// AI post-processing, transcription hook and external paste script are off.
+pub const TEXT_STAYS_LOCAL: bool = true;
+
+/// Switches off, in settings just read, the Handy features that would pass
+/// dictated text on. Not saved, so nothing in the settings file changes.
+pub fn keep_text_local(settings: &mut AppSettings) {
+    if !TEXT_STAYS_LOCAL {
+        return;
+    }
+    settings.post_process_enabled = false;
+    if settings.paste_method == PasteMethod::ExternalScript {
+        settings.paste_method = PasteMethod::CtrlV;
+    }
+}
 
 /// What a dictation keeps in History.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
@@ -105,6 +126,33 @@ pub fn write_clipboard_text(text: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dictated_text_is_never_passed_on() {
+        // A settings file edited by hand to turn Handy's features back on.
+        let mut settings = AppSettings {
+            post_process_enabled: true,
+            paste_method: PasteMethod::ExternalScript,
+            ..crate::settings::get_default_settings()
+        };
+        keep_text_local(&mut settings);
+        assert!(!settings.post_process_enabled);
+        assert_eq!(settings.paste_method, PasteMethod::CtrlV);
+
+        // Aesplin's own paste methods are left as chosen.
+        for method in [
+            PasteMethod::CtrlV,
+            PasteMethod::ShiftInsert,
+            PasteMethod::Direct,
+        ] {
+            let mut settings = AppSettings {
+                paste_method: method,
+                ..crate::settings::get_default_settings()
+            };
+            keep_text_local(&mut settings);
+            assert_eq!(settings.paste_method, method);
+        }
+    }
 
     #[test]
     fn only_text_and_audio_writes_audio() {
