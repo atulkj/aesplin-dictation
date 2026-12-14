@@ -2,8 +2,8 @@
 //!
 //! - **Medical Dictation** is the `transcribe` shortcut (Ctrl + Windows) and
 //!   uses the selected model, MedASR, with the medical formatter.
-//! - **Everyday Dictation** is the `transcribe_everyday` shortcut (Ctrl +
-//!   Shift + Windows) and uses `everyday_model`, a general model for letters,
+//! - **Everyday Dictation** is the `transcribe_everyday` shortcut (Alt +
+//!   Windows) and uses `everyday_model`, a general model for letters,
 //!   emails and greetings. It is off while `everyday_model` is empty, and its
 //!   shortcut then does nothing.
 //!
@@ -16,24 +16,21 @@
 //! for Medical, `everyday_shortcut_activation` for Everyday (the microphone
 //! button has a third, `mic_button_activation`).
 //!
-//! Ctrl + Windows is part of Ctrl + Shift + Windows, so pressing Ctrl, then
-//! Windows, then Shift starts Medical Dictation a moment before the Everyday
-//! shortcut matches. An Everyday press that soon after a Medical start turns
-//! that recording into Everyday Dictation instead of being ignored, and the
-//! Everyday shortcut then works that recording like the Medical one would,
-//! with Everyday's toggle-or-hold setting.
+//! Neither default shortcut contains the other, so the order the keys are
+//! pressed in never decides which dictation starts. (Everyday used to be
+//! Ctrl + Shift + Windows, which contains Ctrl + Windows; settings still on
+//! it move to Alt + Windows, see `settings::apply_settings_migrations`.)
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
-use log::{debug, error, info};
+use log::{debug, error};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use transcribe_cpp::TranscriptStyle;
 
-use crate::managers::audio::AudioRecordingManager;
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{get_settings, write_settings, AppSettings};
 
@@ -41,15 +38,17 @@ use crate::settings::{get_settings, write_settings, AppSettings};
 pub const EVERYDAY_BINDING: &str = "transcribe_everyday";
 const MEDICAL_BINDING: &str = "transcribe";
 
+/// Everyday Dictation's default shortcut on Windows. It shares no chord with
+/// Medical Dictation's Ctrl + Windows.
+pub const EVERYDAY_SHORTCUT: &str = "alt+win";
+/// The default before v0.5.0, which contained Ctrl + Windows.
+const OLD_EVERYDAY_SHORTCUT: &str = "ctrl+shift+win";
+
 /// The two general models Everyday Dictation offers: Light, then Better.
 pub const EVERYDAY_MODELS: [&str; 2] = [
     "handy-computer/cohere-transcribe-2.0-nano-gguf/cohere-transcribe-2.0-nano-Q8_0.gguf",
     "handy-computer/cohere-transcribe-2.0-gguf/cohere-transcribe-2.0-Q8_0.gguf",
 ];
-
-/// How soon after a Medical start an Everyday press takes the recording over
-/// (the keys of one chord pressed in the "wrong" order).
-const CHORD_WINDOW: Duration = Duration::from_millis(300);
 
 /// Sent to the windows whenever a dictation starts or changes mode, with
 /// "medical" or "everyday", so the floating microphone can show which.
@@ -63,11 +62,8 @@ pub enum DictationMode {
     Everyday,
 }
 
-/// The current (or last) dictation's mode, and when it started.
+/// The current (or last) dictation's mode.
 static EVERYDAY_ACTIVE: AtomicBool = AtomicBool::new(false);
-static STARTED_AT: Mutex<Option<Instant>> = Mutex::new(None);
-/// The recording was started by the Medical shortcut and taken over.
-static TAKEN_OVER: AtomicBool = AtomicBool::new(false);
 
 pub fn mode_for_binding(binding_id: &str) -> DictationMode {
     if binding_id == EVERYDAY_BINDING {
@@ -82,6 +78,23 @@ fn binding_for(mode: DictationMode) -> &'static str {
         DictationMode::Medical => MEDICAL_BINDING,
         DictationMode::Everyday => EVERYDAY_BINDING,
     }
+}
+
+/// Moves an Everyday shortcut still on the old default, and the default that
+/// Reset goes back to, to the new one. A shortcut the person chose themselves
+/// is kept. Returns whether anything changed.
+pub fn move_off_old_everyday_shortcut(settings: &mut AppSettings) -> bool {
+    let Some(binding) = settings.bindings.get_mut(EVERYDAY_BINDING) else {
+        return false;
+    };
+    let mut moved = false;
+    for shortcut in [&mut binding.current_binding, &mut binding.default_binding] {
+        if shortcut == OLD_EVERYDAY_SHORTCUT {
+            *shortcut = EVERYDAY_SHORTCUT.to_string();
+            moved = true;
+        }
+    }
+    moved
 }
 
 /// The model a mode transcribes with. Empty means none (Everyday is off).
@@ -128,53 +141,17 @@ fn set_current(app: &AppHandle, mode: DictationMode) {
 pub fn begin(app: &AppHandle, binding_id: &str) -> String {
     let mode = mode_for_binding(binding_id);
     set_current(app, mode);
-    TAKEN_OVER.store(false, Ordering::SeqCst);
-    *STARTED_AT.lock().unwrap() = Some(Instant::now());
     model_for(&get_settings(app), mode)
 }
 
-/// Whether an Everyday press should take over the Medical recording that
-/// started `since_start` ago, rather than be ignored.
-fn takes_over(current: DictationMode, recording: bool, since_start: Option<Duration>) -> bool {
-    current == DictationMode::Medical
-        && recording
-        && since_start.is_some_and(|elapsed| elapsed <= CHORD_WINDOW)
-}
-
-/// Called for every shortcut edge before the coordinator sees it, with the
-/// binding the edge goes to, or `None` to drop it. Only Everyday edges
-/// change: dropped while Everyday Dictation is off; a press just after a
-/// Medical start takes that recording over; and while a taken-over recording
-/// runs, its edges go to the Medical shortcut that owns it.
-pub fn route<'a>(app: &AppHandle, binding_id: &'a str, is_pressed: bool) -> Option<&'a str> {
-    if binding_id != EVERYDAY_BINDING {
-        return Some(binding_id);
-    }
-    let settings = get_settings(app);
-    if settings.everyday_model.is_empty() {
+/// Whether a shortcut edge should reach the coordinator: Everyday
+/// Dictation's shortcut does nothing while it is off.
+pub fn accepts(app: &AppHandle, binding_id: &str) -> bool {
+    if binding_id == EVERYDAY_BINDING && get_settings(app).everyday_model.is_empty() {
         debug!("Everyday Dictation is off; ignoring its shortcut");
-        return None;
+        return false;
     }
-    let recording = app
-        .try_state::<Arc<AudioRecordingManager>>()
-        .is_some_and(|rm| rm.is_recording());
-    if recording && TAKEN_OVER.load(Ordering::SeqCst) {
-        return Some(MEDICAL_BINDING);
-    }
-    let since_start = STARTED_AT.lock().unwrap().map(|at| at.elapsed());
-    if !is_pressed || !takes_over(current(), recording, since_start) {
-        return Some(binding_id);
-    }
-    info!("Everyday Dictation takes over the recording Ctrl + Windows started");
-    TAKEN_OVER.store(true, Ordering::SeqCst);
-    set_current(app, DictationMode::Everyday);
-    if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
-        coordinator.take_over(settings.everyday_shortcut_activation);
-    }
-    if let Some(tm) = app.try_state::<Arc<TranscriptionManager>>() {
-        start_loading(app, tm.inner(), &settings.everyday_model);
-    }
-    None
+    true
 }
 
 /// Starts loading `model` in the background unless it is already loaded.
@@ -348,7 +325,7 @@ mod tests {
         assert_eq!(
             settings.bindings[EVERYDAY_BINDING].current_binding,
             if cfg!(target_os = "windows") {
-                "ctrl+shift+win"
+                "alt+win"
             } else {
                 "ctrl+alt+e"
             }
@@ -363,6 +340,29 @@ mod tests {
         assert_eq!(settings.mic_button_mode, DictationMode::Medical);
         assert!(settings.everyday_spoken_punctuation);
         assert!(!settings.medical_auto_punctuation);
+    }
+
+    #[test]
+    fn the_old_everyday_shortcut_moves_but_a_chosen_one_stays() {
+        let mut settings = crate::settings::get_default_settings();
+        let binding = settings.bindings.get_mut(EVERYDAY_BINDING).unwrap();
+        binding.current_binding = OLD_EVERYDAY_SHORTCUT.to_string();
+        binding.default_binding = OLD_EVERYDAY_SHORTCUT.to_string();
+        assert!(move_off_old_everyday_shortcut(&mut settings));
+        assert_eq!(
+            settings.bindings[EVERYDAY_BINDING].current_binding,
+            EVERYDAY_SHORTCUT
+        );
+        // Moved once: nothing more to do.
+        assert!(!move_off_old_everyday_shortcut(&mut settings));
+
+        let binding = settings.bindings.get_mut(EVERYDAY_BINDING).unwrap();
+        binding.current_binding = "f9".to_string();
+        binding.default_binding = OLD_EVERYDAY_SHORTCUT.to_string();
+        assert!(move_off_old_everyday_shortcut(&mut settings));
+        let binding = &settings.bindings[EVERYDAY_BINDING];
+        assert_eq!(binding.current_binding, "f9");
+        assert_eq!(binding.default_binding, EVERYDAY_SHORTCUT);
     }
 
     #[test]
@@ -381,19 +381,5 @@ mod tests {
         assert_eq!(transcript_style("medasr"), TranscriptStyle::Default);
         assert_eq!(transcript_style("cohere"), TranscriptStyle::Default);
         assert_eq!(transcript_style("whisper"), TranscriptStyle::Default);
-    }
-
-    #[test]
-    fn an_everyday_press_takes_over_only_a_medical_recording_just_begun() {
-        let soon = Some(Duration::from_millis(80));
-        let late = Some(Duration::from_millis(900));
-        assert!(takes_over(DictationMode::Medical, true, soon));
-        // Too late: Medical Dictation was meant, and keeps going.
-        assert!(!takes_over(DictationMode::Medical, true, late));
-        // Nothing recording: the press starts Everyday Dictation normally.
-        assert!(!takes_over(DictationMode::Medical, false, soon));
-        assert!(!takes_over(DictationMode::Medical, false, None));
-        // Already Everyday.
-        assert!(!takes_over(DictationMode::Everyday, true, soon));
     }
 }

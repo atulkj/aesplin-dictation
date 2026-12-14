@@ -1066,7 +1066,7 @@ pub fn get_default_settings() -> AppSettings {
     );
     // Aesplin: Everyday Dictation (see `dictation_modes`).
     #[cfg(target_os = "windows")]
-    let default_everyday_shortcut = "ctrl+shift+win";
+    let default_everyday_shortcut = crate::dictation_modes::EVERYDAY_SHORTCUT;
     #[cfg(not(target_os = "windows"))]
     let default_everyday_shortcut = "ctrl+alt+e";
     bindings.insert(
@@ -1360,6 +1360,11 @@ fn apply_settings_migrations(
     // stores it.
     if settings_value.get("everyday_shortcut_activation").is_none() {
         settings.everyday_shortcut_activation = settings.shortcut_activation;
+    }
+
+    // Aesplin: Everyday's old shortcut contained Medical's (see `dictation_modes`).
+    if crate::dictation_modes::move_off_old_everyday_shortcut(settings) {
+        updated = true;
     }
 
     // One-time spoken languages backfill for users onboarded before it was asked.
