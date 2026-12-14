@@ -63,7 +63,7 @@ The installer also offers a portable install on its second page.
   it off or put it back in **Settings → Floating microphone and record
   button**.
 - For letters and emails, turn on **Everyday Dictation** in Settings (Light
-  or Better) and use **Ctrl + Shift + Windows key**. It uses a general speech
+  or Better) and use **Alt + Windows key**. It uses a general speech
   model, [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),
   that writes its own punctuation. It also follows spoken "comma",
   "question mark" and "new paragraph"; pause before "period", "colon" and
