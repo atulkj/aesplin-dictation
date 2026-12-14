@@ -313,6 +313,7 @@ export const S = {
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review, or add them under Settings → Words.",
       "Everyday Dictation, for letters and emails, writes its own punctuation. It also follows spoken period, comma, colon, semicolon, question mark, exclamation mark, new line and new paragraph; pause before “period”, “colon” and “new line”.",
+      "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Type the name, or dictate it with Everyday Dictation.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",
