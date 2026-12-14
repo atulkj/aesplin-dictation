@@ -466,7 +466,9 @@ pub(crate) async fn process_transcription_output(
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
 
-    if post_process {
+    // Aesplin: `--toggle-post-process` reaches here without checking the
+    // setting, which `privacy::keep_text_local` keeps off.
+    if post_process && settings.post_process_enabled {
         // A reply that's blank once cleaned is no better than none.
         let outcome = match tokio::time::timeout(
             POST_PROCESS_TIMEOUT,
