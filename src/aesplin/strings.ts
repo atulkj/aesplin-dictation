@@ -404,6 +404,7 @@ export const SPOKEN_COMMANDS: [string, string][] = [
   ["new line", "line break"],
   ["new paragraph", "blank line"],
   ["number one  …  number two", "numbered list"],
+  ["open bracket  …  close bracket", "( … )"],
   ["open paren  …  close paren", "( … )"],
   ["hyphen  /  dash", "-  /  –"],
   ["slash", "/"],
