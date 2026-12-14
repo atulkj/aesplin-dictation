@@ -11,9 +11,11 @@
 //!   capitalised after. Text the model wrote itself ("b.i.d.", "e.g.",
 //!   "10:30") is left exactly as it was.
 //! - Headings are kept as plain text ("[IMPRESSION]" -> "IMPRESSION").
-//! - A name placeholder ("[MEDICALPROFESSIONALNAME]") is dropped. MedASR was
-//!   trained on recordings with names removed and sometimes writes one where
-//!   a name was dictated. The name itself was never transcribed.
+//! - A one-word tag with a lower-case letter in it is not a heading and is
+//!   dropped, closed or not: "[unintelligible]", "[MedPsionNe]", "[Medicith".
+//!   MedASR was trained on recordings with names removed, and writes these,
+//!   often garbled, where a doctor's name was dictated. The name itself was
+//!   never transcribed. Headings come in capitals and are kept.
 //! - Spoken "dot" / "point" join their neighbours ("5 point 5" -> "5.5").
 //! - A command cut off by the end of a recording ("{questiona") is completed
 //!   when it is unambiguous, otherwise dropped.
@@ -83,6 +85,9 @@ static SPECIAL_TOKENS: Lazy<Regex> =
 static BRACED_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{\s*([A-Za-z _\-]+?)\s*\}").unwrap());
 static HEADER_TOKEN: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\[\s*([^\[\]\{\}\n]{1,60}?)\s*\]").unwrap());
+/// A name tag MedASR never closed: "[MedicalProfessionalame in clinic".
+static UNCLOSED_NAME_TAG: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\[[A-Za-z]*[a-z][A-Za-z]*").unwrap());
 static UNCLOSED_TOKEN: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"([\{\[])\s*([A-Za-z _\-]*)$").unwrap());
 static TOKEN_RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"((?:\{[^{}\n]*\}\s*)+)([a-z])").unwrap());
@@ -128,7 +133,7 @@ fn braced_replacement(key: &str, unknown: &mut Vec<String>) -> String {
 
 /// A heading kept as text: "[IMPRESSION]" -> "IMPRESSION". A bracketed
 /// command ("[new paragraph]") is treated like a braced one, and a name
-/// placeholder (anything ending in "name") is dropped.
+/// tag (one word with a lower-case letter, see the module docs) is dropped.
 fn heading(name: &str) -> String {
     let spaced = name.replace('_', " ");
     let collapsed = WHITESPACE_RUN.replace_all(&spaced, " ");
@@ -136,7 +141,7 @@ fn heading(name: &str) -> String {
     if let Some(value) = token_value(key) {
         return value.to_string();
     }
-    if key.to_lowercase().ends_with("name") {
+    if !key.contains(' ') && key.chars().any(char::is_lowercase) {
         return String::new();
     }
     key.to_uppercase()
@@ -209,8 +214,12 @@ pub fn format(raw: &str) -> Formatted {
         if &caps[1] == "[" {
             if name.trim().is_empty() {
                 String::new()
-            } else {
+            } else if token_value(name).is_some() {
                 heading(name)
+            } else {
+                // A name tag swallows only its own word, not the words after.
+                let (tag, rest) = name.split_once(' ').unwrap_or((name, ""));
+                format!("{} {rest}", heading(tag))
             }
         } else {
             complete_cut_off(name)
@@ -236,6 +245,7 @@ pub fn format(raw: &str) -> Formatted {
         braced_replacement(&caps[1], &mut unknown)
     });
     let text = HEADER_TOKEN.replace_all(&text, |caps: &Captures| heading(&caps[1]));
+    let text = UNCLOSED_NAME_TAG.replace_all(&text, "");
 
     // Malformed commands can leave stray braces ("{next} para}graph}").
     let text = text.replace(['{', '}'], "");
@@ -354,18 +364,37 @@ mod tests {
     }
 
     #[test]
-    fn name_placeholders_are_dropped() {
-        // Dictated "grew E. coli, seen by Dr. Smith"; pasted "...Dr. MEDICALPROFESSIONALNAME".
-        assert_eq!(
-            f("grew E. coli {comma} seen by Dr. [MEDICALPROFESSIONALNAME] {period}</s>"),
-            "Grew E. coli, seen by Dr."
-        );
-        assert_eq!(
-            f("[PATIENT_NAME] was seen by Dr. [MEDICAL PROFESSIONAL NAME] today {period}"),
-            "Was seen by Dr. today."
-        );
-        // A heading is still a heading.
-        assert_eq!(f("[NAMED INSURED] {colon} self"), "NAMED INSURED: self");
+    fn name_tags_are_dropped() {
+        // What MedASR wrote for "Dr. Smith", "Dr. Patel" and "Dr. Nguyen".
+        let cases = [
+            (
+                "I am going to contact Dr. [Medicith",
+                "I am going to contact Dr.",
+            ),
+            (
+                "I am going to contact Dr. [unintelligible]",
+                "I am going to contact Dr.",
+            ),
+            (
+                "I am going to contact Dr. [MedicalsNam",
+                "I am going to contact Dr.",
+            ),
+            (
+                "seen by Dr. [MedicalProfessionalame in clinic today",
+                "Seen by Dr. in clinic today",
+            ),
+            (
+                "referred by Dr. [MedPsionNe] for chest pain",
+                "Referred by Dr. for chest pain",
+            ),
+            // Headings come in capitals and stay, whole or cut off.
+            ("[IMPRESSION] {colon} stable", "IMPRESSION: stable"),
+            ("normal {period} [IMPRESS", "Normal. IMPRESS"),
+            ("[new paragraph] seen today", "\n\nSeen today"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
     }
 
     #[test]
