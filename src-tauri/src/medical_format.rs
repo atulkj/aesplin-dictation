@@ -11,6 +11,9 @@
 //!   capitalised after. Text the model wrote itself ("b.i.d.", "e.g.",
 //!   "10:30") is left exactly as it was.
 //! - Headings are kept as plain text ("[IMPRESSION]" -> "IMPRESSION").
+//! - A name placeholder ("[MEDICALPROFESSIONALNAME]") is dropped. MedASR was
+//!   trained on recordings with names removed and sometimes writes one where
+//!   a name was dictated. The name itself was never transcribed.
 //! - Spoken "dot" / "point" join their neighbours ("5 point 5" -> "5.5").
 //! - A command cut off by the end of a recording ("{questiona") is completed
 //!   when it is unambiguous, otherwise dropped.
@@ -119,13 +122,17 @@ fn braced_replacement(key: &str, unknown: &mut Vec<String>) -> String {
 }
 
 /// A heading kept as text: "[IMPRESSION]" -> "IMPRESSION". A bracketed
-/// command ("[new paragraph]") is treated like a braced one.
+/// command ("[new paragraph]") is treated like a braced one, and a name
+/// placeholder (anything ending in "name") is dropped.
 fn heading(name: &str) -> String {
     let spaced = name.replace('_', " ");
     let collapsed = WHITESPACE_RUN.replace_all(&spaced, " ");
     let key = collapsed.trim();
     if let Some(value) = token_value(key) {
         return value.to_string();
+    }
+    if key.to_lowercase().ends_with("name") {
+        return String::new();
     }
     key.to_uppercase()
 }
@@ -339,6 +346,21 @@ mod tests {
     #[test]
     fn malformed_braces_do_not_leak() {
         assert_eq!(f("normal {period} {next} para}graph}"), "Normal. Paragraph");
+    }
+
+    #[test]
+    fn name_placeholders_are_dropped() {
+        // Dictated "grew E. coli, seen by Dr. Smith"; pasted "...Dr. MEDICALPROFESSIONALNAME".
+        assert_eq!(
+            f("grew E. coli {comma} seen by Dr. [MEDICALPROFESSIONALNAME] {period}</s>"),
+            "Grew E. coli, seen by Dr."
+        );
+        assert_eq!(
+            f("[PATIENT_NAME] was seen by Dr. [MEDICAL PROFESSIONAL NAME] today {period}"),
+            "Was seen by Dr. today."
+        );
+        // A heading is still a heading.
+        assert_eq!(f("[NAMED INSURED] {colon} self"), "NAMED INSURED: self");
     }
 
     #[test]
