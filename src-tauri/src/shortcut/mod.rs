@@ -1326,6 +1326,10 @@ pub async fn fetch_post_process_models(
     app: AppHandle,
     provider_id: String,
 ) -> Result<Vec<String>, String> {
+    // Aesplin: no AI post-processing, so no calls to its providers (see `privacy`).
+    if crate::privacy::TEXT_STAYS_LOCAL {
+        return Err("Aesplin does not use AI post-processing.".to_string());
+    }
     let settings = settings::get_settings(&app);
 
     // Find the provider
