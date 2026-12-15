@@ -617,6 +617,10 @@ pub struct AppSettings {
     /// `auto_punctuation`).
     #[serde(default)]
     pub medical_auto_punctuation: bool,
+    /// Aesplin: pause media that is playing while dictating, and resume it
+    /// after (Windows only; see `media_pause`). Off by default.
+    #[serde(default)]
+    pub pause_media_while_dictating: bool,
     /// Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
     /// applied after all formatting (see `replacements`). Empty by default.
     #[serde(default)]
@@ -1177,6 +1181,7 @@ pub fn get_default_settings() -> AppSettings {
         everyday_shortcut_activation: ShortcutActivation::default(),
         everyday_spoken_punctuation: default_everyday_spoken_punctuation(),
         medical_auto_punctuation: false,
+        pause_media_while_dictating: false,
         replacements: Vec::new(),
     }
 }

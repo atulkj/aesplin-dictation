@@ -8,6 +8,7 @@ import { Keycaps } from "@/components/shared/Keycaps";
 import { MicrophoneSelector } from "@/components/settings/MicrophoneSelector";
 import { ShortcutInput } from "@/components/settings/ShortcutInput";
 import { AudioFeedback } from "@/components/settings/AudioFeedback";
+import { MuteWhileRecording } from "@/components/settings/MuteWhileRecording";
 import { ShowOverlay } from "@/components/settings/ShowOverlay";
 import { CustomWords } from "@/components/settings/CustomWords";
 import { AutostartToggle } from "@/components/settings/AutostartToggle";
@@ -357,6 +358,13 @@ const SettingsTab: React.FC = () => {
       <SettingsGroup title={S.settings.microphone}>
         <MicrophoneSelector grouped />
         <AudioFeedback grouped />
+        <CommandToggle
+          checked={getSetting("pause_media_while_dictating") ?? false}
+          save={commands.changePauseMediaSetting}
+          label={S.settings.pauseMediaTitle}
+          description={S.settings.pauseMediaDescription}
+        />
+        <MuteWhileRecording grouped />
         <ShowOverlay grouped />
       </SettingsGroup>
       <SettingsGroup title={S.settings.words}>
