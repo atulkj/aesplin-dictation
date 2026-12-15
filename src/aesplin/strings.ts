@@ -130,6 +130,9 @@ export const S = {
     everyday: "Everyday Dictation",
     everydayNote:
       "For letters, emails and greetings. Everyday Dictation uses a general speech model instead of MedASR. It writes its own punctuation, and can also follow the punctuation you say.",
+    pauseMediaTitle: "Pause media while dictating",
+    pauseMediaDescription:
+      "Pauses music and videos while you dictate, then resumes them. Works with browsers, Spotify and most players. Anything that won't pause keeps playing: Mute While Recording silences it.",
     controls: "Floating microphone and record button",
     microphone: "Microphone and sound",
     words: "Words",

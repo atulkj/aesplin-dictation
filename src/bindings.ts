@@ -1146,6 +1146,12 @@ async changeMedicalAutoPunctuationSetting(enabled: boolean) : Promise<void> {
     await TAURI_INVOKE("change_medical_auto_punctuation_setting", { enabled });
 },
 /**
+ * Turns Pause Media While Dictating on or off.
+ */
+async changePauseMediaSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_pause_media_setting", { enabled });
+},
+/**
  * Saves the replacement pairs from the Auto Text tab, in order.
  */
 async changeReplacementsSetting(pairs: Replacement[]) : Promise<void> {
@@ -1337,6 +1343,11 @@ everyday_spoken_punctuation?: boolean;
  * `auto_punctuation`).
  */
 medical_auto_punctuation?: boolean; 
+/**
+ * Aesplin: pause media that is playing while dictating, and resume it
+ * after (Windows only; see `media_pause`). Off by default.
+ */
+pause_media_while_dictating?: boolean; 
 /**
  * Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
  * applied after all formatting (see `replacements`). Empty by default.

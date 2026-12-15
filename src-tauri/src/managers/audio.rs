@@ -1126,6 +1126,8 @@ impl AudioRecordingManager {
     /// so the two can never drift: a new `RecordingState` variant only needs
     /// its active-set membership decided here, once.
     fn set_state(&self, guard: &mut RecordingState, new_state: RecordingState) {
+        // Aesplin: pause media while recording (see `media_pause`).
+        crate::media_pause::state_changed(&self.app_handle, guard, &new_state);
         *guard = new_state;
         self.recording_active.store(
             matches!(
