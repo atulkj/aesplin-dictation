@@ -20,7 +20,11 @@
 //! - Spoken punctuation replaces the model's punctuation on either side of
 //!   it, so nothing doubles. A spoken line break keeps the punctuation before
 //!   it ("Dear Sam, new paragraph" gives "Dear Sam," and a blank line).
-//! - After a spoken ".", "?", "!" or line break, the next word is capitalised.
+//! - After a spoken ".", "?", "!" or line break, the next word is capitalised,
+//!   unless it already has a capital after its first letter ("pH", "mL",
+//!   "eGFR" stay as written).
+//! - A period just before a digit is a decimal point, never the model's
+//!   punctuation: "Give comma .5 mg" keeps ".5".
 //! - Everything else, including punctuation the model wrote on its own, is
 //!   left as it was.
 //!
@@ -86,18 +90,31 @@ fn ends_at_pause(before: &str) -> bool {
         .is_none_or(|c| c == '\n' || MODEL_PUNCT.contains(&c))
 }
 
-/// Appends `segment`, capitalising its first letter if `capitalise` is set.
+/// Skips the model's punctuation at the start of `text`. A period before a
+/// digit is a decimal point (".5 mg"), so it stays.
+fn skip_model_punct(text: &str) -> &str {
+    let mut rest = text;
+    while let Some(c) = rest.chars().next().filter(|c| MODEL_PUNCT.contains(c)) {
+        let after = &rest[c.len_utf8()..];
+        if c == '.' && after.starts_with(|d: char| d.is_ascii_digit()) {
+            break;
+        }
+        rest = after;
+    }
+    rest
+}
+
+/// Appends `segment`, capitalising its first word if `capitalise` is set.
 /// The flag is cleared once anything but white space has been appended.
 fn push_segment(out: &mut String, segment: &str, capitalise: &mut bool) {
     if !*capitalise {
         out.push_str(segment);
         return;
     }
-    match segment.char_indices().find(|(_, c)| !c.is_whitespace()) {
-        Some((i, first)) => {
+    match segment.find(|c: char| !c.is_whitespace()) {
+        Some(i) => {
             out.push_str(&segment[..i]);
-            out.extend(first.to_uppercase());
-            out.push_str(&segment[i + first.len_utf8()..]);
+            out.push_str(&crate::medical_format::capitalise(&segment[i..]));
             *capitalise = false;
         }
         None => out.push_str(segment),
@@ -142,12 +159,11 @@ pub fn format(text: &str) -> String {
         out.push_str(value);
 
         let after = &text[found.end()..];
-        let mut rest = after
-            .trim_start_matches(SPACES)
-            .trim_start_matches(MODEL_PUNCT);
+        let mut rest = skip_model_punct(after.trim_start_matches(SPACES));
         if line_break {
             rest = rest.trim_start_matches(SPACES);
-        } else if rest.starts_with(char::is_alphanumeric) {
+        } else if rest.starts_with(|c: char| c.is_alphanumeric() || c == '.') {
+            // A word, or a decimal point that `skip_model_punct` kept.
             out.push(' ');
         }
         copied_to = text.len() - rest.len();
@@ -255,6 +271,40 @@ mod tests {
     fn any_case_and_hyphens() {
         assert_eq!(format("Really QUESTION-MARK"), "Really?");
         assert_eq!(format("Wait, semi-colon, then go"), "Wait; then go");
+    }
+
+    #[test]
+    fn a_decimal_point_after_a_command_stays() {
+        let cases = [
+            ("Give comma .5 mg daily", "Give, .5 mg daily"),
+            ("Dose comma .25 mg", "Dose, .25 mg"),
+            ("Give comma 0.5 mg daily", "Give, 0.5 mg daily"),
+            ("Dose. New line. .5 mg", "Dose.\n.5 mg"),
+            ("Dose semicolon .5 mg", "Dose; .5 mg"),
+            // The model's own punctuation still gives way to the spoken one.
+            ("See you then, comma. thanks", "See you then, thanks"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(format(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn mixed_case_units_keep_their_case() {
+        let cases = [
+            ("Results new paragraph pH 7.32", "Results\n\npH 7.32"),
+            ("Units new paragraph mL", "Units\n\nmL"),
+            (
+                "Renal function new paragraph eGFR 45",
+                "Renal function\n\neGFR 45",
+            ),
+            ("Is it low question mark pH 7.2", "Is it low? pH 7.2"),
+            // Ordinary words are still capitalised.
+            ("Hello new paragraph thanks", "Hello\n\nThanks"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(format(text), expected, "{text}");
+        }
     }
 
     #[test]

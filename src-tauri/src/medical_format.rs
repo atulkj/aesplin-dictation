@@ -25,6 +25,8 @@
 //! - Spoken "dot" / "point" join their neighbours ("5 point 5" -> "5.5").
 //! - A command cut off by the end of a recording ("{questiona", "{new
 //!   parag") is completed when it is unambiguous, otherwise its letters stay.
+//!   A whole word is never completed into a command: "{right ear" stays
+//!   "right ear", not ")".
 //! - Capitalising never changes a word that already has a capital after its
 //!   first letter: "pH", "mL" and "eGFR" stay as written.
 //! - Line breaks are kept, including a trailing "new paragraph", so the next
@@ -172,25 +174,40 @@ fn repair(inner: &str, cut_off: bool, unknown: &mut Vec<String>) -> String {
 }
 
 /// The command a recording ended inside, such as "{questiona" or "{new
-/// parag". Only the last word can be cut short, so with two words the first
-/// must start a command whole: "{new parag" can be one, "{perio no" cannot.
+/// parag". Only the last word can be cut short, and a whole clinical word
+/// must never be taken for one:
+/// - Two words: the first is a command's first word and the second is the
+///   start of that command's second word. "{new parag" is one; "{right ear"
+///   and "{perio no" are not.
+/// - One word: completed from the closest command, unless it is a whole word
+///   that only starts longer commands ("{right", "{open"), which stays.
 fn cut_off_command(words: &[&str]) -> Option<&'static str> {
-    let starts_a_command = |word: &str| {
-        let word = word.to_lowercase();
-        TOKEN_MAP
-            .iter()
-            .any(|(key, _)| key.split(' ').next() == Some(word.as_str()))
-    };
-    match words {
-        [_] => {}
-        [first, _] if starts_a_command(first) => {}
-        _ => return None,
+    let words: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    match words.as_slice() {
+        [first, second] => {
+            let mut keys = TOKEN_MAP.iter().filter(|(key, _)| {
+                key.split_once(' ')
+                    .is_some_and(|(a, b)| a == first && b.starts_with(second.as_str()))
+            });
+            let (key, value) = keys.next()?;
+            // A start that fits commands with different symbols is a guess.
+            keys.all(|(_, v)| v == value).then_some(*key)
+        }
+        [only] => {
+            let starts_longer_command = TOKEN_MAP
+                .iter()
+                .any(|(key, _)| key.split(' ').next() == Some(only.as_str()) && key.contains(' '));
+            if starts_longer_command {
+                return None;
+            }
+            let value = complete_cut_off(only)?;
+            TOKEN_MAP
+                .iter()
+                .find(|(_, v)| *v == value)
+                .map(|(key, _)| *key)
+        }
+        _ => None,
     }
-    let value = complete_cut_off(&words.join(" "))?;
-    TOKEN_MAP
-        .iter()
-        .find(|(_, v)| *v == value)
-        .map(|(key, _)| *key)
 }
 
 /// A heading kept as text: "[IMPRESSION]" -> "IMPRESSION". A bracketed
@@ -463,6 +480,25 @@ mod tests {
             ("aspirin {81 mg} daily", "Aspirin 81 mg daily"),
             // Real commands are unchanged.
             ("stable {period} no edema", "Stable. No edema"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn whole_words_are_never_taken_for_a_cut_off_command() {
+        let cases = [
+            // "right" starts "right paren": "ear" must not complete it.
+            ("pain in the {right ear", "Pain in the right ear"),
+            ("pain in the {right", "Pain in the right"),
+            ("{open wound", "Open wound"),
+            ("stable {perio no", "Stable perio no"),
+            // Real cut-off commands are still completed.
+            ("stable {new parag", "Stable\n\n"),
+            ("stable {question ma", "Stable?"),
+            ("stable {right par", "Stable)"),
+            ("stable {perio", "Stable."),
         ];
         for (raw, expected) in cases {
             assert_eq!(f(raw), expected, "{raw}");
