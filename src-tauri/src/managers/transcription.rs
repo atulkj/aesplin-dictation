@@ -1760,7 +1760,7 @@ fn post_process_transcription_text(
             if !formatted.unknown_commands.is_empty() {
                 // Aesplin: they are dictated words, so releases redact them.
                 info!(
-                    "Dropped unrecognised dictation commands: {}",
+                    "Kept unrecognised dictation commands as words: {}",
                     crate::utils::redact_text(&format!("{:?}", formatted.unknown_commands))
                 );
             }
