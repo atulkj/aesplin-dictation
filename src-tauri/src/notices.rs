@@ -53,6 +53,8 @@ pub enum NoticeCode {
     FilePostProcessFailed,
     /// Aesplin: a dictation failed because the PC ran out of memory.
     TranscriptionOutOfMemory,
+    /// Aesplin: Direct typing stopped because another window came to the front.
+    TypingStopped,
 }
 
 impl NoticeCode {
@@ -68,7 +70,8 @@ impl NoticeCode {
             | Self::ModelLoadFailed
             | Self::NoModelSelected
             | Self::FileTranscriptionFailed
-            | Self::TranscriptionOutOfMemory => NoticeLevel::Error,
+            | Self::TranscriptionOutOfMemory
+            | Self::TypingStopped => NoticeLevel::Error,
             Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
         }
     }
@@ -89,6 +92,17 @@ impl NoticeCode {
             Self::FileTranscriptionFailed => &strings.file_transcription_failed_title,
             Self::FilePostProcessFailed => &strings.file_post_process_failed_title,
             Self::TranscriptionOutOfMemory => &strings.transcription_out_of_memory_title,
+            Self::TypingStopped => &strings.typing_stopped_title,
+        }
+    }
+
+    /// Aesplin: the notice for a failed paste. Direct typing that stopped
+    /// because another window came to the front gets its own, which says so.
+    pub fn for_paste_error(message: &str) -> Self {
+        if message == crate::direct_typing::WINDOW_CHANGED {
+            Self::TypingStopped
+        } else {
+            Self::PasteFailed
         }
     }
 
@@ -275,6 +289,18 @@ mod tests {
                 "{message}"
             );
         }
+    }
+
+    #[test]
+    fn typing_stopped_has_its_own_notice() {
+        assert_eq!(
+            NoticeCode::for_paste_error(crate::direct_typing::WINDOW_CHANGED),
+            NoticeCode::TypingStopped
+        );
+        assert_eq!(
+            NoticeCode::for_paste_error("Failed to press Return key: denied"),
+            NoticeCode::PasteFailed
+        );
     }
 
     fn dictation(code: NoticeCode) -> Notice {

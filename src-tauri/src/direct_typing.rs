@@ -10,6 +10,10 @@
 //! apps turn into a second line break. A carriage return is dropped, so a
 //! Windows line ending (CRLF) is one Enter. Every other character is typed as
 //! it is.
+//!
+//! Typing stops if another window comes to the front, so the rest of a
+//! dictation never lands in a different app or a different patient's chart.
+//! The doctor is told with the "Typing Stopped" notice.
 
 use std::time::Duration;
 
@@ -35,19 +39,38 @@ pub fn keystrokes(text: &str) -> impl Iterator<Item = Keystroke> + '_ {
     })
 }
 
+/// The error `type_text` returns when another window came to the front.
+pub const WINDOW_CHANGED: &str = "Stopped typing: another window came to the front";
+
 /// Types `text` by calling `send` for each key, pausing [`KEY_PAUSE`] between
-/// keys. Stops at the first key that fails.
+/// keys. Before each key it asks `same_window` whether the window it started
+/// typing into is still in front, and stops with [`WINDOW_CHANGED`] if not.
+/// Stops at the first key that fails.
 pub fn type_text(
     text: &str,
+    mut same_window: impl FnMut() -> bool,
     mut send: impl FnMut(Keystroke) -> Result<(), String>,
 ) -> Result<(), String> {
     for (i, key) in keystrokes(text).enumerate() {
         if i > 0 {
             std::thread::sleep(KEY_PAUSE);
         }
+        if !same_window() {
+            return Err(WINDOW_CHANGED.to_string());
+        }
         send(key)?;
     }
     Ok(())
+}
+
+/// The window in front, as a number to compare. None when there is none.
+#[cfg(target_os = "windows")]
+pub fn foreground_window() -> Option<isize> {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    // SAFETY: GetForegroundWindow takes no arguments; the handle is only
+    // compared, never used.
+    let window = unsafe { GetForegroundWindow() };
+    (!window.is_invalid()).then_some(window.0 as isize)
 }
 
 #[cfg(test)]
@@ -87,10 +110,14 @@ mod tests {
     #[test]
     fn empty_text_sends_nothing() {
         let mut sent = 0;
-        type_text("", |_| {
-            sent += 1;
-            Ok(())
-        })
+        type_text(
+            "",
+            || true,
+            |_| {
+                sent += 1;
+                Ok(())
+            },
+        )
         .unwrap();
         assert_eq!(sent, 0);
     }
@@ -98,15 +125,54 @@ mod tests {
     #[test]
     fn stops_at_the_first_failed_key() {
         let mut sent = Vec::new();
-        let result = type_text("abc", |key| {
-            sent.push(key);
-            if key == Char('b') {
-                Err("blocked".into())
-            } else {
-                Ok(())
-            }
-        });
+        let result = type_text(
+            "abc",
+            || true,
+            |key| {
+                sent.push(key);
+                if key == Char('b') {
+                    Err("blocked".into())
+                } else {
+                    Ok(())
+                }
+            },
+        );
         assert_eq!(result, Err("blocked".to_string()));
         assert_eq!(sent, vec![Char('a'), Char('b')]);
+    }
+
+    #[test]
+    fn stops_when_another_window_comes_to_the_front() {
+        // The doctor clicks another window after two keys.
+        let mut checks = 0;
+        let mut sent = Vec::new();
+        let result = type_text(
+            "abcd",
+            || {
+                checks += 1;
+                checks <= 2
+            },
+            |key| {
+                sent.push(key);
+                Ok(())
+            },
+        );
+        assert_eq!(result, Err(WINDOW_CHANGED.to_string()));
+        assert_eq!(sent, vec![Char('a'), Char('b')]);
+    }
+
+    #[test]
+    fn types_everything_while_the_window_stays() {
+        let mut sent = Vec::new();
+        let result = type_text(
+            "ab\nc",
+            || true,
+            |key| {
+                sent.push(key);
+                Ok(())
+            },
+        );
+        assert_eq!(result, Ok(()));
+        assert_eq!(sent, vec![Char('a'), Char('b'), Enter, Char('c')]);
     }
 }

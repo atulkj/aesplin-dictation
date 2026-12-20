@@ -975,7 +975,8 @@ impl ShortcutAction for TranscribeAction {
                                                     (
                                                         TranscriptionOutcome::Failed,
                                                         Some(Notice::new(
-                                                            NoticeCode::PasteFailed,
+                                                            // Aesplin: or Typing Stopped.
+                                                            NoticeCode::for_paste_error(&e),
                                                             NoticeSource::Dictation,
                                                         )),
                                                     )
