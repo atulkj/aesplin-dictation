@@ -19,7 +19,12 @@
 //!   folder, or an external paste script. Aesplin has no setting for any of
 //!   them, and `TEXT_STAYS_LOCAL` keeps all three off even if the settings
 //!   file is edited by hand.
+//! - A portable copy that can't create its `Data` folder (a read-only folder
+//!   or stick) stops with a message, instead of quietly using the PC's own
+//!   storage and settings, where dictations would be kept by that copy's
+//!   rules (`stop_portable_without_data`).
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -60,6 +65,36 @@ impl KeepDictations {
     pub fn audio(self) -> bool {
         self == Self::TextAndAudio
     }
+}
+
+/// Stops a portable copy that can't create its `Data` folder, before anything
+/// is read or saved. Called from `portable::init`, before Tauri starts, so
+/// the message is a plain Windows message box.
+pub fn stop_portable_without_data(data_dir: &Path, error: &std::io::Error) -> ! {
+    let message = format!(
+        "Aesplin Dictation can't start from this folder.\n\n\
+         This is a portable copy, but it can't create its Data folder at {} ({error}).\n\n\
+         Move the Aesplin Dictation folder somewhere you can save files, such as \
+         Documents or a USB stick that isn't write-protected, then start it again. \
+         Nothing was saved on this PC.",
+        data_dir.display()
+    );
+    eprintln!("[portable] {message}");
+    #[cfg(target_os = "windows")]
+    {
+        use windows::core::HSTRING;
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        // SAFETY: both strings outlive the call, and no owner window is needed.
+        unsafe {
+            let _ = MessageBoxW(
+                None,
+                &HSTRING::from(message),
+                &HSTRING::from("Aesplin Dictation"),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+    std::process::exit(1);
 }
 
 /// Everyday Dictation's default: text but not audio, which is the more

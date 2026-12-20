@@ -39,7 +39,10 @@ pub fn init() {
 
         if is_portable {
             if !data_dir.exists() {
-                std::fs::create_dir_all(&data_dir).ok()?;
+                // Aesplin: never fall back to the PC's own storage.
+                if let Err(e) = std::fs::create_dir_all(&data_dir) {
+                    crate::privacy::stop_portable_without_data(&data_dir, &e);
+                }
             }
             let hf_home = hugging_face_home(&data_dir);
             std::env::set_var("HF_HOME", &hf_home);
