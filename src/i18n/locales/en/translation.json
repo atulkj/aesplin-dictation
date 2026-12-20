@@ -967,7 +967,9 @@
     "fileTranscriptionFailedTitle": "File Transcription Failed",
     "transcriptionFailedTitle": "Transcription Failed",
     "transcriptionOutOfMemoryTitle": "Not Enough Memory",
-    "transcriptionOutOfMemory": "This PC ran out of memory while transcribing. Close some programs and dictate again. If it keeps happening, quit and reopen Aesplin Dictation."
+    "transcriptionOutOfMemory": "This PC ran out of memory while transcribing. Close some programs and dictate again. If it keeps happening, quit and reopen Aesplin Dictation.",
+    "typingStoppedTitle": "Typing Stopped",
+    "typingStopped": "Another window came to the front while Aesplin Dictation was typing, so it stopped and the rest wasn't typed. Check what was typed, then dictate the rest again."
   },
   "notices": {
     "errorOne": "{{n}} error",

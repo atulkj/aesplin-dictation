@@ -63,6 +63,11 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.transcriptionOutOfMemoryTitle",
     explanation: (t) => t("errors.transcriptionOutOfMemory"),
   },
+  // Aesplin: Direct typing stopped because another window came to the front.
+  TypingStopped: {
+    title: "errors.typingStoppedTitle",
+    explanation: (t) => t("errors.typingStopped"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];

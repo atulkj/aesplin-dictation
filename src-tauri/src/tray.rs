@@ -704,13 +704,8 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         inputs.update_checks_enabled,
         None::<&str>,
     )?;
-    let copy_last_transcript_i = MenuItem::with_id(
-        app,
-        "copy_last_transcript",
-        &strings.copy_last_transcript,
-        true,
-        None::<&str>,
-    )?;
+    // Aesplin: no "Copy Last Dictation". Medical Dictation keeps no history
+    // by default, so it would copy an older, different dictation.
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)?;
     let separator = || PredefinedMenuItem::separator(app);
 
@@ -722,8 +717,6 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &version_i,
                 &separator()?,
                 &cancel_i,
-                &separator()?,
-                &copy_last_transcript_i,
                 &separator()?,
                 &settings_i,
                 &check_updates_i,
@@ -762,8 +755,6 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
             &[
                 &version_i,
                 &separator()?,
-                &copy_last_transcript_i,
-                &separator()?,
                 &model_submenu,
                 &unload_model_i,
                 &separator()?,
@@ -773,9 +764,10 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
-        // Right below the model submenu: version, separator, copy, separator, model.
+        // Right below the model submenu: version, separator, model.
+        // Aesplin: 3, not Handy's 5, without "Copy Last Dictation".
         if let Some(language) = &inputs.language {
-            menu.insert(&language_submenu(app, &strings, language)?, 5)?;
+            menu.insert(&language_submenu(app, &strings, language)?, 3)?;
         }
         menu
     };

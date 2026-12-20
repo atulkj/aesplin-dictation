@@ -835,20 +835,27 @@ fn paste_direct(
     }
 
     // Aesplin: type one key at a time with a short pause, so Citrix and Remote
-    // Desktop keep up (Handy sends the whole text in one burst).
+    // Desktop keep up (Handy sends the whole text in one burst), and stop if
+    // another window comes to the front.
     #[cfg(target_os = "windows")]
-    return crate::direct_typing::type_text(text, |key| {
-        use crate::direct_typing::Keystroke;
-        with_enigo(app_handle, move |enigo| match key {
-            Keystroke::Char(c) => input::paste_text_direct(enigo, c.encode_utf8(&mut [0; 4])),
-            Keystroke::Enter => enigo
-                .key(Key::Return, Direction::Click)
-                .map_err(|e| format!("Failed to press Return key: {}", e)),
-            Keystroke::Tab => enigo
-                .key(Key::Tab, Direction::Click)
-                .map_err(|e| format!("Failed to press Tab key: {}", e)),
-        })
-    });
+    let window = crate::direct_typing::foreground_window();
+    #[cfg(target_os = "windows")]
+    return crate::direct_typing::type_text(
+        text,
+        || crate::direct_typing::foreground_window() == window,
+        |key| {
+            use crate::direct_typing::Keystroke;
+            with_enigo(app_handle, move |enigo| match key {
+                Keystroke::Char(c) => input::paste_text_direct(enigo, c.encode_utf8(&mut [0; 4])),
+                Keystroke::Enter => enigo
+                    .key(Key::Return, Direction::Click)
+                    .map_err(|e| format!("Failed to press Return key: {}", e)),
+                Keystroke::Tab => enigo
+                    .key(Key::Tab, Direction::Click)
+                    .map_err(|e| format!("Failed to press Tab key: {}", e)),
+            })
+        },
+    );
 
     let text = text.to_string();
     with_enigo(app_handle, move |enigo| {
