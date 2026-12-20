@@ -4,9 +4,14 @@
 //! "{new paragraph}", and section headings in square brackets such as
 //! "[IMPRESSION]". Google publishes no closed list of these, so this module
 //! maps the common ones (from Google's training-data frequency table and
-//! real dictations) and drops any command it does not recognise.
+//! real dictations).
 //!
 //! Rules:
+//! - Words are never deleted. A command it does not recognise keeps its
+//!   words and loses only its braces ("{end of dictation}" -> "end of
+//!   dictation"), and a garbled command keeps the words after it
+//!   ("{period no} fever" and "{period no fever" -> ". No fever"). A stray
+//!   word can be seen and deleted when proofreading; a missing "no" cannot.
 //! - Only punctuation that came from a spoken command is re-spaced and
 //!   capitalised after. Text the model wrote itself ("b.i.d.", "e.g.",
 //!   "10:30") is left exactly as it was.
@@ -18,8 +23,10 @@
 //!   name itself was never transcribed, so the blank shows the doctor where
 //!   to type it. Headings come in capitals and are kept.
 //! - Spoken "dot" / "point" join their neighbours ("5 point 5" -> "5.5").
-//! - A command cut off by the end of a recording ("{questiona") is completed
-//!   when it is unambiguous, otherwise dropped.
+//! - A command cut off by the end of a recording ("{questiona", "{new
+//!   parag") is completed when it is unambiguous, otherwise its letters stay.
+//! - Capitalising never changes a word that already has a capital after its
+//!   first letter: "pH", "mL" and "eGFR" stay as written.
 //! - Line breaks are kept, including a trailing "new paragraph", so the next
 //!   dictation starts on a new paragraph.
 //! - "Number one, ... Number two, ..." becomes a numbered list, one item per
@@ -93,7 +100,10 @@ static UNCLOSED_NAME_TAG: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\[[A-Za-z]*[a-z][A-Za-z]*").unwrap());
 static UNCLOSED_TOKEN: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"([\{\[])\s*([A-Za-z _\-]*)$").unwrap());
-static TOKEN_RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"((?:\{[^{}\n]*\}\s*)+)([a-z])").unwrap());
+/// Any closed brace, read or not: "{period}", "{period no}", "{5 mg}".
+static BRACED_GROUP: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{([^{}\n]*)\}").unwrap());
+static TOKEN_RUN: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"((?:\{[^{}\n]*\}\s*)+)([a-z][A-Za-z0-9]*)").unwrap());
 static TOKEN_IN_RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{([^{}\n]*)\}").unwrap());
 static SPACES: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]+").unwrap());
 static SPACES_AROUND_NEWLINE: Lazy<Regex> = Lazy::new(|| Regex::new(r" *\n *").unwrap());
@@ -122,16 +132,65 @@ pub(crate) fn token_value(key: &str) -> Option<&'static str> {
         .map(|(_, value)| *value)
 }
 
-/// A braced command's replacement. Unknown commands become a space.
-fn braced_replacement(key: &str, unknown: &mut Vec<String>) -> String {
+/// A braced command's replacement. By now every brace holds a command (see
+/// `repair`), but anything else would keep its words.
+fn braced_replacement(key: &str) -> String {
     match token_value(key) {
         Some(value) if CLOSING_PUNCT.contains(&value) => format!("{value} "),
         Some(value) => value.to_string(),
-        None => {
-            unknown.push(key.trim().to_string());
-            " ".to_string()
+        None => key.to_string(),
+    }
+}
+
+/// Rewrites what MedASR wrote in braces so that only a command stays in
+/// them and every other word is kept: "period no" -> "{period} no",
+/// "end of dictation" -> "end of dictation". `cut_off` is set when the brace
+/// was never closed because the recording ended.
+fn repair(inner: &str, cut_off: bool, unknown: &mut Vec<String>) -> String {
+    if token_value(inner).is_some() {
+        return format!("{{{inner}}}");
+    }
+    let words: Vec<&str> = inner.split_whitespace().collect();
+    // A command and then dictated words: "new paragraph plan", "period no".
+    for n in [2, 1] {
+        if words.len() > n {
+            let command = words[..n].join(" ");
+            if token_value(&command).is_some() {
+                return format!("{{{command}}} {}", words[n..].join(" "));
+            }
         }
     }
+    if cut_off {
+        if let Some(key) = cut_off_command(&words) {
+            return format!("{{{key}}}");
+        }
+    }
+    if !words.is_empty() {
+        unknown.push(words.join(" "));
+    }
+    words.join(" ")
+}
+
+/// The command a recording ended inside, such as "{questiona" or "{new
+/// parag". Only the last word can be cut short, so with two words the first
+/// must start a command whole: "{new parag" can be one, "{perio no" cannot.
+fn cut_off_command(words: &[&str]) -> Option<&'static str> {
+    let starts_a_command = |word: &str| {
+        let word = word.to_lowercase();
+        TOKEN_MAP
+            .iter()
+            .any(|(key, _)| key.split(' ').next() == Some(word.as_str()))
+    };
+    match words {
+        [_] => {}
+        [first, _] if starts_a_command(first) => {}
+        _ => return None,
+    }
+    let value = complete_cut_off(&words.join(" "))?;
+    TOKEN_MAP
+        .iter()
+        .find(|(_, v)| *v == value)
+        .map(|(key, _)| *key)
 }
 
 /// A heading kept as text: "[IMPRESSION]" -> "IMPRESSION". A bracketed
@@ -151,14 +210,14 @@ fn heading(name: &str) -> String {
 }
 
 /// Completes a command cut off at the end of a recording, e.g.
-/// "{questiona" -> "?". Too short or ambiguous: dropped.
-fn complete_cut_off(partial: &str) -> String {
+/// "{questiona" -> "?". None when too short or ambiguous.
+fn complete_cut_off(partial: &str) -> Option<&'static str> {
     let typed = NON_LETTERS
         .replace_all(&partial.to_lowercase(), "")
         .to_string();
     let typed_len = typed.chars().count();
     if typed_len < 3 {
-        return String::new();
+        return None;
     }
     // Best score per replacement value, so synonyms don't count as a tie.
     let mut best: Vec<(&str, f64)> = Vec::new();
@@ -175,32 +234,40 @@ fn complete_cut_off(partial: &str) -> String {
     match best.as_slice() {
         [(value, top), rest @ ..] if *top >= 0.8 => {
             let tied = rest.first().is_some_and(|(_, second)| second == top);
-            if tied {
-                String::new()
-            } else {
-                value.to_string()
-            }
+            (!tied).then_some(*value)
         }
-        _ => String::new(),
+        _ => None,
     }
 }
 
-/// Upper-cases the first character after any leading line breaks.
+/// Upper-cases the first letter of `text`, unless the rest of its first
+/// word already has a capital: "pH 7.32", "mL" and "eGFR" stay as written,
+/// "the" becomes "The".
+pub(crate) fn capitalise(text: &str) -> String {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let rest = chars.as_str();
+    let rest_of_word = rest.split(|c: char| !c.is_alphanumeric()).next();
+    if rest_of_word.is_some_and(|word| word.chars().any(char::is_uppercase)) {
+        return text.to_string();
+    }
+    format!("{}{rest}", first.to_uppercase())
+}
+
+/// Capitalises the first word after any leading line breaks.
 fn capitalise_first_letter(text: &str) -> String {
     let body = text.trim_start_matches('\n');
     let breaks = &text[..text.len() - body.len()];
-    let mut chars = body.chars();
-    match chars.next() {
-        Some(first) => format!("{breaks}{}{}", first.to_uppercase(), chars.as_str()),
-        None => text.to_string(),
-    }
+    format!("{breaks}{}", capitalise(body))
 }
 
 /// The result of formatting one transcript.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Formatted {
     pub text: String,
-    /// Commands that were dropped because they are not in the map.
+    /// Commands not in the map, whose words were kept as text.
     pub unknown_commands: Vec<String>,
 }
 
@@ -225,8 +292,12 @@ pub fn format(raw: &str) -> Formatted {
                 format!("{} {rest}", heading(tag))
             }
         } else {
-            complete_cut_off(name)
+            repair(name, true, &mut unknown)
         }
+    });
+    // Only commands stay in braces; every other word is kept.
+    let text = BRACED_GROUP.replace_all(&text, |caps: &Captures| {
+        repair(&caps[1], false, &mut unknown)
     });
 
     // Capitalise the letter after a spoken sentence end or line break,
@@ -236,17 +307,15 @@ pub fn format(raw: &str) -> Formatted {
             .captures_iter(&caps[1])
             .filter_map(|t| token_value(&t[1]))
             .any(|value| SENTENCE_END.contains(&value));
-        let letter = &caps[2];
+        let word = &caps[2];
         if ends_sentence {
-            format!("{}{}", &caps[1], letter.to_uppercase())
+            format!("{}{}", &caps[1], capitalise(word))
         } else {
-            format!("{}{}", &caps[1], letter)
+            format!("{}{}", &caps[1], word)
         }
     });
 
-    let text = BRACED_TOKEN.replace_all(&text, |caps: &Captures| {
-        braced_replacement(&caps[1], &mut unknown)
-    });
+    let text = BRACED_TOKEN.replace_all(&text, |caps: &Captures| braced_replacement(&caps[1]));
     let text = HEADER_TOKEN.replace_all(&text, |caps: &Captures| heading(&caps[1]));
     let text = UNCLOSED_NAME_TAG.replace_all(&text, NAME_GAP);
 
@@ -348,22 +417,84 @@ mod tests {
     }
 
     #[test]
-    fn ambiguous_or_short_cut_off_commands_are_dropped() {
+    fn ambiguous_or_short_cut_off_commands_keep_their_letters() {
         // "new" could be a new line or a new paragraph.
-        assert_eq!(f("stable {new"), "Stable");
-        assert_eq!(f("stable {pe"), "Stable");
+        assert_eq!(f("stable {new"), "Stable new");
+        assert_eq!(f("stable {pe"), "Stable pe");
+        // The second word is the one cut short.
+        assert_eq!(f("stable {new parag"), "Stable\n\n");
+        assert_eq!(f("aspirin {open brack"), "Aspirin (");
     }
 
     #[test]
-    fn unknown_commands_are_dropped_and_reported() {
+    fn unknown_commands_keep_their_words_and_are_reported() {
         let out = format("stable {end of dictation}");
-        assert_eq!(out.text, "Stable");
+        assert_eq!(out.text, "Stable end of dictation");
         assert_eq!(out.unknown_commands, vec!["end of dictation".to_string()]);
     }
 
     #[test]
+    fn garbled_commands_never_delete_words() {
+        let cases = [
+            // The closing brace is missing: the words after the command stay.
+            (
+                "stable {period no new chest pain",
+                "Stable. No new chest pain",
+            ),
+            (
+                "denies chest pain {comma no shortness of breath",
+                "Denies chest pain, no shortness of breath",
+            ),
+            (
+                "findings {new paragraph plan {colon} aspirin",
+                "Findings new paragraph plan: aspirin",
+            ),
+            // A dictated word inside the braces.
+            (
+                "denies chest pain {period no} fever",
+                "Denies chest pain. No fever",
+            ),
+            ("{no} chest pain", "No chest pain"),
+            // Not a command at all: every word stays.
+            (
+                "stable {perio no new chest pain",
+                "Stable perio no new chest pain",
+            ),
+            ("aspirin {81 mg} daily", "Aspirin 81 mg daily"),
+            // Real commands are unchanged.
+            ("stable {period} no edema", "Stable. No edema"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
+    }
+
+    #[test]
     fn malformed_braces_do_not_leak() {
-        assert_eq!(f("normal {period} {next} para}graph}"), "Normal. Paragraph");
+        assert_eq!(
+            f("normal {period} {next} para}graph}"),
+            "Normal. Next paragraph"
+        );
+    }
+
+    #[test]
+    fn mixed_case_units_keep_their_case() {
+        let cases = [
+            ("pH 7.32 {period} pCO2 40", "pH 7.32. pCO2 40"),
+            ("stable {period} mL of saline", "Stable. mL of saline"),
+            ("eGFR 45", "eGFR 45"),
+            (
+                "[PLAN] {colon} number one {comma} mL of saline",
+                "PLAN:\n1. mL of saline",
+            ),
+            // Ordinary words still get their capital.
+            ("stable {period} the heart", "Stable. The heart"),
+            ("b12 is low", "B12 is low"),
+            ("x-ray clear", "X-ray clear"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
     }
 
     #[test]

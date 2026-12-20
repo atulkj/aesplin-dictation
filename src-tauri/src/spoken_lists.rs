@@ -19,7 +19,8 @@
 //!   number also starts an item mid-sentence, because people often forget
 //!   to say "period" ("number one aspirin number two statin").
 //! - A comma, colon, period or semicolon said right after the marker is
-//!   dropped, and the item's first letter is capitalised.
+//!   dropped, and the item's first word is capitalised unless it already
+//!   has a capital ("mL" stays).
 //! - Each item goes on its own line. A dictation that opens with item two or
 //!   later starts with a line break, since it continues a list from an
 //!   earlier dictation. A dictation that opens with item one does not, so a
@@ -141,16 +142,14 @@ pub fn format_numbered_lists(text: &str) -> String {
     out
 }
 
-/// Appends text, upper-casing its first letter if an item just started.
+/// Appends text, capitalising its first word if an item just started.
 fn push_text(out: &mut String, text: &str, capitalise_next: &mut bool) {
     if !*capitalise_next {
         out.push_str(text);
         return;
     }
-    let mut chars = text.chars();
-    if let Some(first) = chars.next() {
-        out.extend(first.to_uppercase());
-        out.push_str(chars.as_str());
+    if !text.is_empty() {
+        out.push_str(&crate::medical_format::capitalise(text));
         *capitalise_next = false;
     }
 }

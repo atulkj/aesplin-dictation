@@ -72,13 +72,17 @@ keep merging. Don't edit or delete them.
    line break) and uses CRLF on Windows.
 
 Inside `format()`, in order: remove model markers, complete a command cut off
-at the end, capitalise after spoken sentence ends, replace `{commands}` from
-`TOKEN_MAP`, turn `[HEADING]` into `HEADING`, tidy spacing, join "point" and
+at the end, take every word that is not a command out of its braces (an
+unknown or garbled command keeps its words), capitalise after spoken sentence
+ends, replace `{commands}` from `TOKEN_MAP`, turn `[HEADING]` into `HEADING`, tidy spacing, join "point" and
 "dot", then run the **text passes** (today only `spoken_lists`), then
 capitalise the first letter.
 
-The formatter's governing rule: **only change what came from a spoken
-command.** Text the model wrote itself (`b.i.d.`, `10:30`) is left alone.
+The formatter's governing rules: **only change what came from a spoken
+command**, and **never delete a dictated word.** Text the model wrote itself
+(`b.i.d.`, `10:30`, `pH`) is left alone, and a word the formatter can't read
+is typed rather than dropped, because a stray word can be seen when
+proofreading and a missing "no" cannot.
 
 ## Adding a spoken command
 
@@ -93,7 +97,7 @@ First decide which kind it is. Each kind has one home.
 **A token:**
 
 1. Confirm how MedASR writes it: dictate it, then check the pasted text and the
-   log line `Dropped unrecognised dictation commands` (Help, Open logs; debug
+   log line `Kept unrecognised dictation commands as words` (Help, Open logs; debug
    builds only, since releases redact dictated words).
 2. Add a row to `TOKEN_MAP`. Keys are lower case and single-spaced; each
    synonym is its own row.
