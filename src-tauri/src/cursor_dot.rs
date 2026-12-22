@@ -11,7 +11,8 @@
 //! - Windows is asked where the cursor is first. Only apps that draw their own
 //!   (browsers) are asked through UI Automation, and only while listening, so
 //!   the read `caret_context` makes just before the text goes in never waits
-//!   behind this one.
+//!   behind this one. While writing, the dot stays where such an app last said,
+//!   and goes at the next key or mouse move, since the cursor may have moved.
 //! - An app that takes longer than `TOO_SLOW` isn't asked again in that
 //!   dictation, and the dot goes.
 //!
@@ -35,6 +36,8 @@ const FOLLOW_EVERY: Duration = Duration::from_millis(75);
 /// How often an app is asked through UI Automation.
 const ASK_EVERY: Duration = Duration::from_millis(300);
 const TOO_SLOW: Duration = Duration::from_millis(150);
+/// How long letting go of the shortcut's keys may take.
+const LETTING_GO: Duration = Duration::from_millis(300);
 
 /// Sizes at 100% scaling: the dot with its white ring, the ring, the gap to
 /// the right of the cursor, and how far the dot reaches below the cursor's top.
@@ -242,6 +245,7 @@ mod win {
         GetDpiForMonitor, GetDpiForWindow, SetThreadDpiAwarenessContext,
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, MDT_EFFECTIVE_DPI,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, DispatchMessageW, GetClassNameW, GetForegroundWindow,
         GetGUIThreadInfo, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, PeekMessageW,
@@ -327,6 +331,8 @@ mod win {
         let mut asking = Asking::default();
         let mut answer: Option<(isize, Rect)> = None;
         let mut dot: Option<Dot> = None;
+        let mut stopped = Instant::now();
+        let mut input_at_stop = 0;
         loop {
             let message = if state == Light::Ready {
                 messages.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -339,6 +345,7 @@ mod win {
                         asking.new_dictation();
                         answer = None;
                     }
+                    stopped = Instant::now();
                     state = new;
                 }
                 Ok(Msg::Caret(window, caret)) => {
@@ -358,7 +365,13 @@ mod win {
                 let front = GetForegroundWindow();
                 let now = Instant::now();
                 let due = asking.due(now);
-                if asking.gave_up {
+                // While writing nothing is asked, so after a click or a key the
+                // last answer may be another field.
+                if now - stopped < LETTING_GO {
+                    input_at_stop = last_input();
+                }
+                let moved = state == Light::Writing && last_input() != input_at_stop;
+                if asking.gave_up || moved {
                     answer = None;
                 }
                 let caret = match system_caret() {
@@ -399,6 +412,17 @@ mod win {
                 }
             }
         }
+    }
+
+    /// When the keyboard or mouse was last used, on Windows' own clock.
+    fn last_input() -> u32 {
+        let mut info = LASTINPUTINFO {
+            cbSize: size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        // SAFETY: it only fills in `info`.
+        let _ = unsafe { GetLastInputInfo(&mut info) };
+        info.dwTime
     }
 
     pub(super) enum SystemCaret {
