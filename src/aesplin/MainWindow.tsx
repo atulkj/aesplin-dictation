@@ -10,7 +10,6 @@ import { ShortcutInput } from "@/components/settings/ShortcutInput";
 import { AudioFeedback } from "@/components/settings/AudioFeedback";
 import { MuteWhileRecording } from "@/components/settings/MuteWhileRecording";
 import { ShowOverlay } from "@/components/settings/ShowOverlay";
-import { CustomWords } from "@/components/settings/CustomWords";
 import { AutostartToggle } from "@/components/settings/AutostartToggle";
 import { StartHidden } from "@/components/settings/StartHidden";
 import { useSettings } from "@/hooks/useSettings";
@@ -366,9 +365,6 @@ const SettingsTab: React.FC = () => {
         />
         <MuteWhileRecording grouped />
         <ShowOverlay grouped />
-      </SettingsGroup>
-      <SettingsGroup title={S.settings.words}>
-        <CustomWords grouped />
       </SettingsGroup>
       <SettingsGroup title={S.settings.startup}>
         <AutostartToggle grouped />

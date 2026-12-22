@@ -46,7 +46,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, keeping pasted text out of Windows clipboard history, and keeping dictated text away from cloud services and other programs.                                |
-| `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation.                                                                                                                          |
+| `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation. The only word list: Handy's fuzzy Words are moved here, switched off, whenever settings are read.                        |
 | `src-tauri/src/media_pause.rs`                       | Pause media while dictating (Windows, off by default): pauses apps that tell Windows they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                           |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't. |
 
@@ -57,7 +57,8 @@ keep merging. Don't edit or delete them.
 
 1. MedASR returns raw text, such as `[PLAN] {colon} number one {comma} do this {period}</s>`.
 2. `post_process_transcription_text` in `managers/transcription.rs` runs
-   Handy's steps (custom words, fillers, normalising), then, last and only for
+   Handy's steps (fillers, normalising; its custom words are always empty, see
+   `replacements.rs`), then, last and only for
    MedASR, `auto_punctuation::strip` (unless Auto Punctuation is on) and
    `medical_format::format`. Everyday Dictation's text gets
    `spoken_punctuation::format` there instead. Both then get

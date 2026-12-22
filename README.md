@@ -116,7 +116,9 @@ while Dragon is running, close Dragon and try again.
 
 - Use a headset or dictation microphone; laptop microphones pick up the room.
 - Speak in full phrases at a steady pace.
-- Add drug names that keep coming out wrong under **Settings → Words**.
+- If a drug name keeps coming out wrong, add what it writes and the right
+  spelling in the **Auto Text** tab. Only exact matches are changed, never a
+  word that merely looks alike.
 - Medical Dictation does not write people's names reliably. MedASR was trained
   on recordings with names removed, so where you say a doctor's name it often
   leaves a blank, "\_\_\_". Type the name, or dictate it with Everyday

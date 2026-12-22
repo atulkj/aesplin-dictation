@@ -2218,6 +2218,39 @@ mod tests {
     }
 
     #[test]
+    fn words_on_the_old_list_never_change_a_dictation() {
+        // Aesplin: from the settings file to the text that is pasted. Handy's
+        // Words turned each of these into its look-alike on the list.
+        let settings = crate::settings::settings_from_stored(serde_json::json!({
+            "bindings": {},
+            "custom_words": ["dapagliflozin", "hypertension", "prednisolone", "apixaban"],
+            "word_correction_threshold": 1.0,
+            "replacements": [{ "from": "a pixa ban", "to": "apixaban" }],
+        }));
+        // Nor does any model get the list as a hint.
+        assert!(vocabulary_for_model(true, &settings.custom_words).is_empty());
+        for medical in [true, false] {
+            for (said, typed) in [
+                ("empagliflozin 10 mg", "empagliflozin 10 mg"),
+                ("no hypotension", "no hypotension"),
+                ("prednisone 40 mg", "prednisone 40 mg"),
+                ("start a pixa ban 5 mg", "start apixaban 5 mg"),
+            ] {
+                let text = post_process_transcription_text(
+                    said.to_string(),
+                    &settings,
+                    false,
+                    &OutputLanguageEvidence::UserSelected("en".to_string()),
+                    &languages(&["en"]),
+                    medical,
+                );
+                // Medical Dictation capitalises the first letter.
+                assert!(text.eq_ignore_ascii_case(typed), "{said} -> {text}");
+            }
+        }
+    }
+
+    #[test]
     fn everyday_spoken_punctuation_follows_its_setting() {
         // Aesplin: Everyday Dictation (not MedASR) writes "period" as a word.
         let everyday = |text: &str, settings: &AppSettings| {
