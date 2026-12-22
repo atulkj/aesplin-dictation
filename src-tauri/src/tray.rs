@@ -45,8 +45,8 @@ pub enum TrayIconState {
 }
 
 impl TrayIconState {
-    /// Recording and Transcribing share the same menu ("Cancel" instead of the
-    /// model submenu), so only the idle/busy distinction matters for the menu.
+    /// Recording and Transcribing share the same menu ("Cancel" instead of
+    /// "Unload Model"), so only the idle/busy distinction matters for the menu.
     fn is_busy(self) -> bool {
         self != TrayIconState::Idle
     }
@@ -65,9 +65,6 @@ struct MenuInputs {
     /// The notice to show as a menu line.
     notice: Option<NoticeCode>,
     model_loaded: bool,
-    selected_model: String,
-    /// `(id, name)` of downloaded models, sorted by name.
-    downloaded_models: Vec<(String, String)>,
     locale: String,
     update_checks_enabled: bool,
     /// The language submenu, when the selected model has languages to pick.
@@ -363,14 +360,6 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
     let model_loaded = tm.is_model_loaded();
     let models_locked = tm.job_active();
 
-    let mut downloaded_models: Vec<(String, String)> = app
-        .state::<Arc<ModelManager>>()
-        .get_available_models()
-        .into_iter()
-        .filter(|m| m.is_downloaded)
-        .map(|m| (m.id, m.name))
-        .collect();
-    downloaded_models.sort_by(|a, b| a.1.cmp(&b.1));
     // The busy menu has no language submenu, so skip the detector lookup (a
     // disk probe) on the dictation path. Going idle rebuilds it fresh.
     let model_manager = app.state::<Arc<ModelManager>>();
@@ -396,8 +385,6 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             secure_input,
             notice: notice.map(|notice| notice.code),
             model_loaded,
-            selected_model: settings.selected_model,
-            downloaded_models,
             locale: settings.app_language,
             update_checks_enabled: settings.update_checks_enabled,
             language,
@@ -725,23 +712,9 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
             ],
         )?
     } else {
-        // Build model submenu — label is the active model name
-        let submenu_label = inputs
-            .downloaded_models
-            .iter()
-            .find(|(id, _)| *id == inputs.selected_model)
-            .map(|(_, name)| name.clone())
-            .unwrap_or_else(|| strings.model.clone());
-
-        let model_submenu =
-            Submenu::with_id(app, "model_submenu", &submenu_label, !inputs.models_locked)?;
-        for (id, name) in &inputs.downloaded_models {
-            let is_active = *id == inputs.selected_model;
-            let item_id = format!("model_select:{}", id);
-            let item = CheckMenuItem::with_id(app, &item_id, name, true, is_active, None::<&str>)?;
-            model_submenu.append(&item)?;
-        }
-
+        // Aesplin: no list of models to pick from. The shortcut decides the
+        // model (see `dictation_modes`), and picking one here took Medical
+        // Dictation off MedASR.
         let unload_model_i = MenuItem::with_id(
             app,
             "unload_model",
@@ -755,7 +728,6 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
             &[
                 &version_i,
                 &separator()?,
-                &model_submenu,
                 &unload_model_i,
                 &separator()?,
                 &settings_i,
@@ -764,10 +736,10 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
-        // Right below the model submenu: version, separator, model.
-        // Aesplin: 3, not Handy's 5, without "Copy Last Dictation".
+        // Aesplin: right below the version and its separator, so 2, not
+        // Handy's 5, without "Copy Last Dictation" and the model list.
         if let Some(language) = &inputs.language {
-            menu.insert(&language_submenu(app, &strings, language)?, 3)?;
+            menu.insert(&language_submenu(app, &strings, language)?, 2)?;
         }
         menu
     };
@@ -1068,8 +1040,6 @@ mod tests {
             secure_input: false,
             notice: None,
             model_loaded: true,
-            selected_model: "small".to_string(),
-            downloaded_models: vec![("small".to_string(), "Small".to_string())],
             locale: "en".to_string(),
             update_checks_enabled: true,
             language: None,
