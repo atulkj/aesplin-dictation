@@ -15,12 +15,19 @@
 //!   already end in one, except after an opening bracket or quote, and except
 //!   when the dictation itself starts with punctuation or a line break.
 //!
+//! Classic Windows text boxes, in many desktop EMRs, don't offer their text to
+//! UI Automation, so they are asked themselves (`edit_box`). Everything else is
+//! read through UI Automation. A browser needs longer than `READ_TIMEOUT` for
+//! its first answer, so `wake` asks once when a dictation starts.
+//!
 //! When the text can't be read (Citrix, Remote Desktop, many Java programs,
 //! password boxes, apps run as administrator, or no answer within
 //! `READ_TIMEOUT`), the dictation is pasted exactly as before this existed.
 //!
-//! Privacy: at most `MAX_CHARS` characters are read. They are turned into the
-//! two decisions in `Context` straight away and are never logged or kept.
+//! Privacy: at most `MAX_CHARS` characters are used (a classic text box can only
+//! hand over everything before the cursor; the rest is dropped at once). They
+//! are turned into the two decisions in `Context` straight away and are never
+//! logged or kept.
 
 /// How many characters before the cursor are read: enough to skip a couple of
 /// spaces and still see an abbreviation such as "b.i.d.".
@@ -57,6 +64,18 @@ const NO_SPACE_BEFORE: &[char] = &['.', ',', ';', ':', '?', '!', ')', ']', ' ', 
 pub struct Context {
     pub starts_sentence: bool,
     pub space_before: bool,
+}
+
+/// Whether a window of this class answers a classic text box's messages: `Edit`
+/// itself and what Windows Forms, Visual Basic and Delphi make of it. Rich text
+/// boxes count characters differently, and UI Automation reads those.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn is_edit_box(class: &str) -> bool {
+    let class = class.to_lowercase();
+    ["edit", "textbox", "memo"]
+        .iter()
+        .any(|c| class.contains(c))
+        && !class.contains("rich")
 }
 
 /// Reads the text before the cursor. `None` means it couldn't be read, or
@@ -166,15 +185,26 @@ pub fn fit_to_caret(text: String) -> String {
     }
 }
 
+/// Asks the app in front for the text before the cursor and ignores the answer,
+/// so that a browser is ready to give it when the dictation is pasted.
+pub fn wake() {
+    #[cfg(target_os = "windows")]
+    let _ = start_reading();
+}
+
 /// The text just before the cursor, or `None` when it can't be read in time.
 #[cfg(target_os = "windows")]
 fn read_before_caret() -> Option<String> {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc;
-    use std::time::Duration;
-
     /// Long enough for a busy app, short enough not to delay the paste.
-    const READ_TIMEOUT: Duration = Duration::from_millis(150);
+    const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
+    start_reading()?.recv_timeout(READ_TIMEOUT).ok().flatten()
+}
+
+/// Reads on a thread of its own, which sends what it found.
+#[cfg(target_os = "windows")]
+fn start_reading() -> Option<std::sync::mpsc::Receiver<Option<String>>> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     /// Set while a read runs. A read stuck in a hung app is left to finish on
     /// its own, and no other read starts behind it.
     static READING: AtomicBool = AtomicBool::new(false);
@@ -182,13 +212,15 @@ fn read_before_caret() -> Option<String> {
     if READING.swap(true, Ordering::SeqCst) {
         return None;
     }
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
         .name("caret-context".into())
         .spawn(move || {
             // SAFETY: COM is set up and torn down on this thread only, and
             // every interface is released before it is torn down.
-            let before = unsafe { uia::text_before_caret() }.ok().flatten();
+            let before = unsafe {
+                edit_box::text_before_caret().or_else(|| uia::text_before_caret().ok().flatten())
+            };
             READING.store(false, Ordering::SeqCst);
             let _ = sender.send(before);
         });
@@ -196,12 +228,70 @@ fn read_before_caret() -> Option<String> {
         READING.store(false, Ordering::SeqCst);
         return None;
     }
-    receiver.recv_timeout(READ_TIMEOUT).ok().flatten()
+    Some(receiver)
 }
 
 #[cfg(not(target_os = "windows"))]
 fn read_before_caret() -> Option<String> {
     None
+}
+
+/// Reads the text before the cursor from a classic Windows text box, with the
+/// messages it has always answered.
+#[cfg(target_os = "windows")]
+mod edit_box {
+    use super::{is_edit_box, MAX_CHARS};
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetGUIThreadInfo, GetWindowLongW, SendMessageTimeoutW, GUITHREADINFO,
+        GWL_STYLE, SMTO_ABORTIFHUNG, WM_GETTEXT,
+    };
+
+    const EM_GETSEL: u32 = 0xb0;
+    const ES_PASSWORD: u32 = 0x20;
+    const ANSWER_MS: u32 = 100;
+
+    /// `None` when the focus isn't in such a box, or it doesn't answer.
+    pub(super) unsafe fn text_before_caret() -> Option<String> {
+        let mut info = GUITHREADINFO {
+            cbSize: size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        GetGUIThreadInfo(0, &mut info).ok()?;
+        let window = info.hwndFocus;
+        let mut class = [0u16; 128];
+        let length = GetClassNameW(window, &mut class).max(0) as usize;
+        if !is_edit_box(&String::from_utf16_lossy(&class[..length]))
+            || GetWindowLongW(window, GWL_STYLE) as u32 & ES_PASSWORD != 0
+        {
+            return None;
+        }
+        // Where the selection starts: dictating over a selection replaces it.
+        let mut cursor = u32::MAX;
+        let cursor_at = WPARAM(&mut cursor as *mut u32 as usize);
+        ask(window, EM_GETSEL, cursor_at, LPARAM(0))?;
+        if cursor == u32::MAX {
+            return None; // Not a text box after all.
+        }
+        let cursor = cursor as usize;
+        // One more for the zero at the end.
+        let mut text = vec![0u16; cursor + 1];
+        let into = LPARAM(text.as_mut_ptr() as isize);
+        let copied = ask(window, WM_GETTEXT, WPARAM(text.len()), into)?;
+        if copied != cursor {
+            return None;
+        }
+        let from = cursor.saturating_sub(MAX_CHARS as usize);
+        Some(String::from_utf16_lossy(&text[from..cursor]))
+    }
+
+    /// The box's answer, or `None` from one that hangs or can't be asked.
+    unsafe fn ask(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> Option<usize> {
+        let mut answer = 0;
+        let flags = SMTO_ABORTIFHUNG;
+        let sent = SendMessageTimeoutW(window, message, w, l, flags, ANSWER_MS, Some(&mut answer));
+        (sent.0 != 0).then_some(answer)
+    }
 }
 
 /// Reads the text before the cursor through Windows UI Automation, the
@@ -297,6 +387,24 @@ mod tests {
             starts_sentence: false,
             space_before,
         })
+    }
+
+    #[test]
+    fn asks_only_classic_text_boxes() {
+        let cases = [
+            ("Edit", true),
+            ("WindowsForms10.EDIT.app.0.28f8107_r8_ad1", true),
+            ("ThunderRT6TextBox", true),
+            ("TMemo", true),
+            ("RICHEDIT50W", false),
+            ("RichEditD2DPT", false),
+            ("Chrome_RenderWidgetHostHWND", false),
+            ("SunAwtFrame", false),
+            ("", false),
+        ];
+        for (class, expected) in cases {
+            assert_eq!(is_edit_box(class), expected, "{class}");
+        }
     }
 
     #[test]
