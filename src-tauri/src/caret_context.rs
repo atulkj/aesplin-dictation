@@ -194,7 +194,7 @@ pub fn wake() {
 
 /// The text just before the cursor, or `None` when it can't be read in time.
 #[cfg(target_os = "windows")]
-fn read_before_caret() -> Option<String> {
+pub(crate) fn read_before_caret() -> Option<String> {
     /// Long enough for a busy app, short enough not to delay the paste.
     const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
     start_reading()?.recv_timeout(READ_TIMEOUT).ok().flatten()

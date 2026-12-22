@@ -161,6 +161,7 @@ jobs:
 
   # Named as in windows.yml, so that its cache of compiled libraries is found.
   build:
+    if: ${{ !contains(github.event.head_commit.message, '[tests only]') }}
     runs-on: windows-latest
     timeout-minutes: 100
     env:
@@ -272,6 +273,18 @@ jobs:
             '===== the end of its log =====' +
             @(Get-Content -Encoding utf8 "$env:LOCALAPPDATA/com.aesplin.dictation/logs/aesplin.log" -ErrorAction SilentlyContinue |
               Select-Object -Last 150) | ForEach-Object { Write-Host $_ }
+          # The screenshots, small, for whoever can only read this log.
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in Get-ChildItem "$env:OUT/shots/*.png" -ErrorAction SilentlyContinue) {
+            $image = [System.Drawing.Image]::FromFile($shot.FullName)
+            $jpeg = New-Object System.IO.MemoryStream
+            $image.Save($jpeg, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $image.Dispose()
+            $text = [Convert]::ToBase64String($jpeg.ToArray())
+            for ($i = 0; $i -lt $text.Length; $i += 4000) {
+              Write-Host "SHOT $($shot.BaseName) $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))"
+            }
+          }
           @('```') + $lines + '```' | Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           New-Item -ItemType Directory -Force "$env:OUT/app-data/logs" | Out-Null
           Copy-Item "$env:LOCALAPPDATA/com.aesplin.dictation/logs/*" "$env:OUT/app-data/logs" -Force -ErrorAction SilentlyContinue

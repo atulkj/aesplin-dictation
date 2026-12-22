@@ -1415,6 +1415,76 @@ mod desktop_tests {
         }
     }
 
+    /// TEMPORARY: what `caret_context` reads in different kinds of text box.
+    #[test]
+    #[ignore = "needs a Windows desktop"]
+    fn reads_the_text_before_the_cursor_everywhere() {
+        use crate::caret_context::{read_before_caret, wake};
+        let _desktop = desktop();
+        fn report(name: &str, expected: Option<&str>) {
+            for _ in 0..4 {
+                let started = Instant::now();
+                let before = read_before_caret();
+                println!("{name}: {before:?} in {:?}", started.elapsed());
+                assert_eq!(before.as_deref(), expected, "{name}");
+                sleep(Duration::from_millis(200));
+            }
+        }
+        {
+            let _window = Window::text_box(ES_PASSWORD);
+            report("a password box", None);
+        }
+        {
+            let _window = Window::text_box(ES_MULTILINE);
+            report("Windows Edit", Some("\nSeen for "));
+        }
+        {
+            let library = w!("Msftedit.dll");
+            unsafe { windows::Win32::System::LibraryLoader::LoadLibraryW(library) }.unwrap();
+            let window = Window::open(w!("RICHEDIT50W"), ES_MULTILINE);
+            let end = 1000;
+            unsafe {
+                SendMessageW(
+                    window.hwnd(),
+                    EM_SETSEL,
+                    Some(WPARAM(end)),
+                    Some(LPARAM(end as isize)),
+                )
+            };
+            report("RichEdit", Some("\rSeen for "));
+        }
+        {
+            let folder = std::env::temp_dir().join("aesplin-forms");
+            std::fs::create_dir_all(&folder).unwrap();
+            let mut powershell = std::process::Command::new("powershell.exe")
+                .args(["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File"])
+                .arg("../scripts/ci/selftest/box.ps1")
+                .arg(&folder)
+                .spawn()
+                .unwrap();
+            let (form, _) = wait(30_000, || window_titled("Self-test text box")).expect("no form");
+            focus(form);
+            sleep(Duration::from_millis(500));
+            let text = HSTRING::from("Seen for");
+            unsafe {
+                let edit = FindWindowExW(Some(form), None, None, None).unwrap();
+                SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(text.as_ptr() as isize)));
+                SendMessageW(edit, EM_SETSEL, Some(WPARAM(99)), Some(LPARAM(99)));
+            }
+            report("Windows Forms", Some("Seen for"));
+            std::fs::write(folder.join("stop"), "stop").unwrap();
+            let _ = powershell.wait();
+            let _ = std::fs::remove_dir_all(&folder);
+        }
+        {
+            let _page = Page::open("aesplin-context", "Seen for");
+            // As when a dictation starts.
+            wake();
+            sleep(Duration::from_millis(1500));
+            report("Edge", Some("Seen for"));
+        }
+    }
+
     /// The visible window whose title contains `title`.
     fn window_titled(title: &str) -> Option<HWND> {
         unsafe extern "system" fn check(window: HWND, search: LPARAM) -> BOOL {
