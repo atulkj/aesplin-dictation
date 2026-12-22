@@ -8,6 +8,9 @@
 //! - While red, a ring follows the voice.
 //! - Still grey after 4 seconds: the card says "No sound from the microphone.
 //!   Is it muted?" Sound arriving later closes it and turns the light red.
+//! - If the microphone stops while dictating, such as by being unplugged, it
+//!   goes grey again and the card says so at once. Muting it later isn't
+//!   noticed: the ring only stays thin.
 //!
 //! It only watches: nothing here can delay, stop or change a recording. Only
 //! the colour and a loudness from 0 to 1 are sent, never sound, and only to
@@ -23,6 +26,7 @@ use tauri::{AppHandle, Emitter};
 use crate::audio_toolkit::audio::LevelCallback;
 use crate::card::{self, Card, CardButton, CardText, Message};
 use crate::floating_mic;
+use crate::notices::{self, Notice, NoticeCode, NoticeSource};
 use crate::tray::TrayIconState;
 
 const NO_SOUND_AFTER: Duration = Duration::from_secs(4);
@@ -102,7 +106,19 @@ impl Mic {
         true
     }
 
-    /// `NO_SOUND_AFTER` has passed since this turn began.
+    /// The microphone is gone. False if no dictation needed it.
+    fn failed(&mut self) -> bool {
+        let dictating = !matches!(self.shown.light, Light::Ready | Light::Writing);
+        if dictating {
+            // A new turn, so that sound still on its way doesn't turn it red.
+            self.shown.turn += 1;
+            self.shown.light = Light::NoSound;
+            self.shown.level = 0.0;
+        }
+        dictating
+    }
+
+    /// `NO_SOUND_AFTER` has passed since the microphone opened.
     fn waited(&mut self, turn: u64) -> bool {
         let silent = turn == self.shown.turn && self.shown.light == Light::GettingReady;
         if silent {
@@ -148,19 +164,25 @@ fn no_sound_changed(app: &AppHandle, no_sound: bool) {
 
 /// Called by `tray::set_tray_state`, for every start, finish and cancel.
 pub fn dictation_changed(app: &AppHandle, state: TrayIconState) {
-    let mut turn = 0;
-    update(app, |mic| {
-        let news = mic.dictation(state);
-        turn = mic.shown.turn;
-        news
-    });
-    if state == TrayIconState::Recording {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(NO_SOUND_AFTER).await;
-            update(&app, |mic| mic.waited(turn));
+    update(app, |mic| mic.dictation(state));
+}
+
+/// The open microphone failed, such as by being unplugged. Whatever is said
+/// from now on is lost, so a dictation in progress says so at once.
+pub fn microphone_failed(app: &AppHandle) {
+    let app = app.clone();
+    // Not on the recorder's thread, which is ending.
+    std::thread::spawn(move || {
+        let mut dictating = false;
+        update(&app, |mic| {
+            dictating = mic.failed();
+            dictating
         });
-    }
+        if dictating {
+            let notice = Notice::new(NoticeCode::MicrophoneStopped, NoticeSource::Dictation);
+            notices::raise_without_overlay(&app, notice);
+        }
+    });
 }
 
 /// The recording's level callback, which starts with its first real sound
@@ -168,6 +190,12 @@ pub fn dictation_changed(app: &AppHandle, state: TrayIconState) {
 pub fn watch(app: &AppHandle, on_levels: &LevelCallback) -> LevelCallback {
     let turn = MIC.lock().unwrap_or_else(|e| e.into_inner()).shown.turn;
     let (app, on_levels) = (app.clone(), Arc::clone(on_levels));
+    // From here, not the key press: a microphone can take a while to open.
+    let waiting = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(NO_SOUND_AFTER).await;
+        update(&waiting, |mic| mic.waited(turn));
+    });
     Arc::new(move |levels| {
         let loudest = levels.iter().copied().fold(0.0, f32::max);
         update(&app, |mic| mic.sound(turn, loudest, Instant::now()));
@@ -199,6 +227,19 @@ mod tests {
         assert_eq!(mic.shown.light, Light::Writing);
         mic.dictation(Idle);
         assert_eq!(mic.shown.light, Light::Ready);
+    }
+
+    #[test]
+    fn a_microphone_that_stops_goes_grey_and_stays_grey() {
+        let (mut mic, turn) = recording();
+        mic.sound(turn, 0.5, Instant::now());
+        assert!(mic.failed());
+        assert_eq!(mic.shown.light, Light::NoSound);
+        assert!(!mic.sound(turn, 0.5, Instant::now()), "sound on its way");
+        for state in [Transcribing, Idle] {
+            mic.dictation(state);
+            assert!(!mic.failed(), "{state:?}");
+        }
     }
 
     #[test]

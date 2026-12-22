@@ -509,14 +509,21 @@ fn microphone_config(
     }
 }
 
-fn open_microphone(config: RecorderConfig) -> Result<OpenMicrophone, handy_recorder::Error> {
+fn open_microphone(
+    app: &tauri::AppHandle,
+    config: RecorderConfig,
+) -> Result<OpenMicrophone, handy_recorder::Error> {
     let failed = Arc::new(AtomicBool::new(false));
     let device = config.device.clone();
     let recorder = Recorder::open_with_failure_handler(config, {
         let failed = Arc::clone(&failed);
+        let app = app.clone();
         // handy-recorder logs the failure. The stream is rebuilt on the next
         // start; a recording in progress keeps the audio captured before it.
-        move |_| failed.store(true, Ordering::Release)
+        move |_| {
+            failed.store(true, Ordering::Release);
+            crate::mic_light::microphone_failed(&app); // Aesplin
+        }
     })?;
     Ok(OpenMicrophone {
         recorder,
@@ -529,25 +536,22 @@ fn open_microphone(config: RecorderConfig) -> Result<OpenMicrophone, handy_recor
 /// Opens with the selected channel, or averages all channels if the device
 /// doesn't have it (a different microphone than the one it was chosen on).
 fn open_microphone_on_channel(
+    app: &tauri::AppHandle,
     device: Option<String>,
     channel: Option<u16>,
     take_headset: bool,
     frames_per_chunk: usize,
 ) -> Result<OpenMicrophone, handy_recorder::Error> {
-    match open_microphone(microphone_config(
-        device.clone(),
-        channel,
-        take_headset,
-        frames_per_chunk,
-    )) {
+    match open_microphone(
+        app,
+        microphone_config(device.clone(), channel, take_headset, frames_per_chunk),
+    ) {
         Err(error) if error.kind() == ErrorKind::InvalidChannel => {
             warn!("{error}; averaging all input channels instead");
-            open_microphone(microphone_config(
-                device,
-                None,
-                take_headset,
-                frames_per_chunk,
-            ))
+            open_microphone(
+                app,
+                microphone_config(device, None, take_headset, frames_per_chunk),
+            )
         }
         result => result,
     }
@@ -979,7 +983,13 @@ impl AudioRecordingManager {
         // Aesplin: down the list until one opens, the system default last.
         let open = |choices: &[Choice]| {
             microphone_order::open_first(choices, |device| {
-                open_microphone_on_channel(device, channel, take_headset, frames_per_chunk)
+                open_microphone_on_channel(
+                    &self.app_handle,
+                    device,
+                    channel,
+                    take_headset,
+                    frames_per_chunk,
+                )
             })
         };
         let (microphone, choice) = match open(&resolution.choices) {

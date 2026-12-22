@@ -33,8 +33,7 @@ export const HANDY_URL = "https://github.com/cjpais/Handy";
 const MIC_LABEL = {
   ready: `${APP_NAME} is ready. Hold to dictate, or click to start and click again to stop.`,
   getting_ready: "Getting ready. It turns red when sound arrives.",
-  no_sound:
-    "No sound. Is it muted? Still recording. Release, or click again, to stop.",
+  no_sound: "No sound from the microphone. Release, or click again, to stop.",
   listening: "Listening. Release, or click again, to stop.",
   writing: "Writing…",
 };
@@ -419,7 +418,7 @@ const CARDS: Record<
   },
   NoSound: {
     title: "No sound from the microphone",
-    sentence: "Is it muted? It is still recording.",
+    sentence: "Is it muted?",
   },
   WritingItNow: {
     title: "Writing it now",
@@ -461,7 +460,7 @@ const CARDS: Record<
   MicrophoneStopped: {
     title: "The microphone stopped",
     sentence:
-      "It stopped while you were dictating. Check that the end of your text went in.",
+      "Anything you say after that isn't heard. Check the end of your text.",
   },
   NoMicrophone: {
     title: "No microphone found",
