@@ -875,13 +875,15 @@ fn microphone_in_front(test: &Arc<Test>) -> Result<(), String> {
 /// As after a menu: the floating microphone is in front, not the EMR.
 fn menu_left_in_front(test: &Arc<Test>) -> Outcome {
     os::write_clipboard(OLD_CLIPBOARD)?;
-    let state = test.fill_box("Seen for")?;
+    test.fill_box("Seen for")?;
     let app = test.app.clone();
     paste_last::before_menu(&app);
     microphone_in_front(test)?;
     let start = Instant::now();
     ensure(paste_last::leave_menu(&app), "it says no app came back")?;
     let took = start.elapsed();
+    // It did lose the front, to the microphone: it must keep it from here.
+    let state = test.fresh_state()?;
     test.front_kept(&state)?;
     paste_last::hold(
         &app,
@@ -908,8 +910,8 @@ fn no_app_remembered(test: &Arc<Test>) -> Outcome {
         !paste_last::leave_menu(&test.app),
         "it says an app is in front",
     )?;
-    test.reset()?;
     test.box_holds("Seen for")?;
+    test.reset()?;
     Ok("it says so, and nothing was typed".into())
 }
 
@@ -1377,6 +1379,7 @@ fn discard_after(test: &Arc<Test>, samples: &[f32], delay: u64) -> Outcome {
     sleep(Duration::from_millis(300));
     let start = Instant::now();
     bring_back::request(app);
+    wait(5000, || tray::dictation_in_progress(app).then_some(()));
     sleep(Duration::from_millis(delay));
     let taken = bring_back::menu_entry().is_none();
     let writing = tray::dictation_in_progress(app);
