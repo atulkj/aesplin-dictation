@@ -281,6 +281,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             .show_menu_on_left_click(false)
             .on_tray_icon_event(|tray, event| {
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+                // Aesplin: see `paste_last`.
+                if matches!(event, TrayIconEvent::Enter { .. }) {
+                    paste_last::before_menu();
+                }
                 let opens_window = matches!(
                     event,
                     TrayIconEvent::Click {

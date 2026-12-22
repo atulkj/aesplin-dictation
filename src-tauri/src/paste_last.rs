@@ -14,10 +14,11 @@
 //!   makes it do nothing; it never waits its turn.
 //! - Nothing is pasted while Shift, Ctrl, Alt or Windows is down, since they
 //!   would change what the paste keys mean.
-//! - A menu takes the cursor away from the app being typed in. The floating
-//!   microphone's menu gives it back. Windows doesn't say which app was in use
-//!   before the tray icon's menu, so unless an app is in front afterwards, a
-//!   notice says to click where the text goes and use the shortcut.
+//! - A menu takes the cursor away from the app being typed in, so the app in
+//!   front just before it (before the pointer reaches the tray icon) gets it
+//!   back. When there was none, such as when the tray icon is among Windows'
+//!   hidden icons, a notice says to click where the text goes and use the
+//!   shortcut.
 //! - Ctrl+V, Ctrl+Shift+V, Shift+Insert and the start of them can't be the
 //!   shortcut: Aesplin presses those keys to paste, which would set it off
 //!   again.
@@ -176,7 +177,7 @@ fn paste_held(app: &AppHandle, from_menu: bool) {
     if menu_entry().is_none() || tray::dictation_in_progress(app) {
         return;
     }
-    if from_menu && !desktop::return_to_app(app) {
+    if from_menu && !desktop::return_to_app() {
         notices::raise(
             app,
             Notice::new(NoticeCode::PasteLastNeedsClick, NoticeSource::Dictation),
@@ -242,18 +243,17 @@ const NOT_APPS: &[&str] = &[
 ];
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn is_app(is_aesplin: bool, window_class: &str) -> bool {
-    !is_aesplin && !NOT_APPS.contains(&window_class)
+fn is_app(window_class: &str) -> bool {
+    !NOT_APPS.contains(&window_class)
 }
 
-pub use desktop::before_floating_mic_menu;
+pub use desktop::before_menu;
 
 #[cfg(target_os = "windows")]
 mod desktop {
     use std::sync::atomic::{AtomicIsize, Ordering};
     use std::time::Duration;
 
-    use tauri::{AppHandle, Manager, WebviewWindow};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
@@ -262,36 +262,31 @@ mod desktop {
         GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
     };
 
-    use crate::direct_typing::foreground_window;
-
     /// How long an app gets to come to the front after a menu closes.
     const FRONT_WAIT: Duration = Duration::from_millis(500);
     /// How long it then gets to put its cursor back.
     const CURSOR_WAIT: Duration = Duration::from_millis(100);
 
-    /// The window in front when the floating microphone's menu opened.
+    /// The app in front before the menu opened, or 0.
     static BEFORE_MENU: AtomicIsize = AtomicIsize::new(0);
 
-    /// Remembers the window in front, before the floating microphone's menu
-    /// takes its place. If the microphone is still in front from its last
-    /// menu, the window remembered then is still the right one.
-    pub fn before_floating_mic_menu(floating_mic: &WebviewWindow) {
-        let front = foreground_window();
-        if front != handle(floating_mic) {
-            BEFORE_MENU.store(front.unwrap_or_default(), Ordering::SeqCst);
+    /// Remembers the app in front, before a menu takes its place. If Aesplin
+    /// is still in front from its last menu, the app remembered then is kept.
+    pub fn before_menu() {
+        match front() {
+            Front::App(window) => BEFORE_MENU.store(window, Ordering::SeqCst),
+            Front::Aesplin => {}
+            Front::Neither => BEFORE_MENU.store(0, Ordering::SeqCst),
         }
     }
 
-    /// After a menu click: puts back the app the floating microphone's menu
-    /// covered, and says whether an app is in front to paste into.
-    pub(super) fn return_to_app(app: &AppHandle) -> bool {
-        let floating_mic = app
-            .get_webview_window(crate::floating_mic::LABEL)
-            .and_then(|window| handle(&window));
-        if floating_mic.is_some() && foreground_window() == floating_mic {
-            let before = HWND(BEFORE_MENU.load(Ordering::SeqCst) as *mut _);
+    /// After a menu click: puts back the app the menu covered, and says
+    /// whether an app is in front to paste into.
+    pub(super) fn return_to_app() -> bool {
+        let before = BEFORE_MENU.swap(0, Ordering::SeqCst);
+        if before != 0 && !app_in_front() {
             // SAFETY: a window that has closed since only makes this fail.
-            let _ = unsafe { SetForegroundWindow(before) };
+            let _ = unsafe { SetForegroundWindow(HWND(before as *mut _)) };
         }
         let in_front = super::wait_until(FRONT_WAIT, app_in_front);
         if in_front {
@@ -300,21 +295,34 @@ mod desktop {
         in_front
     }
 
-    fn handle(window: &WebviewWindow) -> Option<isize> {
-        window.hwnd().ok().map(|hwnd| hwnd.0 as isize)
+    fn app_in_front() -> bool {
+        matches!(front(), Front::App(_))
     }
 
-    fn app_in_front() -> bool {
+    enum Front {
+        App(isize),
+        Aesplin,
+        /// The taskbar, the desktop, or nothing.
+        Neither,
+    }
+
+    fn front() -> Front {
         let mut process = 0;
         let mut class = [0u16; 256];
         // SAFETY: a window that is missing or has closed gives zeros.
-        let length = unsafe {
+        let (window, length) = unsafe {
             let window = GetForegroundWindow();
             GetWindowThreadProcessId(window, Some(&mut process));
-            GetClassNameW(window, &mut class)
+            (window, GetClassNameW(window, &mut class))
         };
         let class = String::from_utf16_lossy(&class[..length.max(0) as usize]);
-        process != 0 && super::is_app(process == std::process::id(), &class)
+        if process == std::process::id() {
+            Front::Aesplin
+        } else if process != 0 && super::is_app(&class) {
+            Front::App(window.0 as isize)
+        } else {
+            Front::Neither
+        }
     }
 
     /// Whether Shift, Ctrl, Alt and Windows are all up.
@@ -329,11 +337,9 @@ mod desktop {
 
 #[cfg(not(target_os = "windows"))]
 mod desktop {
-    use tauri::{AppHandle, WebviewWindow};
+    pub fn before_menu() {}
 
-    pub fn before_floating_mic_menu(_floating_mic: &WebviewWindow) {}
-
-    pub(super) fn return_to_app(_app: &AppHandle) -> bool {
+    pub(super) fn return_to_app() -> bool {
         true
     }
 
@@ -433,11 +439,10 @@ mod tests {
     }
 
     #[test]
-    fn only_another_app_is_pasted_into_from_a_menu() {
-        assert!(is_app(false, "Notepad"));
-        assert!(!is_app(true, "Tauri Window"));
+    fn the_taskbar_and_desktop_are_not_apps() {
+        assert!(is_app("Notepad"));
         for class in NOT_APPS {
-            assert!(!is_app(false, class), "{class}");
+            assert!(!is_app(class), "{class}");
         }
     }
 
