@@ -1174,6 +1174,22 @@ async deleteAllHistory() : Promise<Result<null, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async getMicrophoneOrder() : Promise<Result<MicrophoneOrder, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_microphone_order") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMicrophoneOrder(microphones: string[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_microphone_order", { microphones }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1352,7 +1368,13 @@ pause_media_while_dictating?: boolean;
  * Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
  * applied after all formatting (see `replacements`). Empty by default.
  */
-replacements?: Replacement[] }
+replacements?: Replacement[]; 
+/**
+ * Aesplin: microphones in the order to use them (see
+ * `microphone_order`). `selected_microphone` is always the first. Empty
+ * means the Windows default.
+ */
+microphones?: string[] }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1492,6 +1514,11 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+export type ListedMicrophone = { name: string; 
+/**
+ * `None` when Windows couldn't say what is plugged in.
+ */
+state: MicrophoneState | null }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 /**
  * A learned microphone button: which device, and which bit of its input
@@ -1515,6 +1542,27 @@ device_name: string;
  * The bit is a slide switch's REC position, not a button.
  */
 slider: boolean }
+/**
+ * The list as the window shows it.
+ */
+export type MicrophoneOrder = { listed: ListedMicrophone[]; 
+/**
+ * The Windows default: "not plugged in" when there is no microphone.
+ */
+windows_default: MicrophoneState | null; 
+/**
+ * Plugged in and not on the list. `None` when Windows couldn't say.
+ */
+can_add: string[] | null }
+export type MicrophoneState = 
+/**
+ * The next dictation uses it.
+ */
+"in_use" | "plugged_in" | "not_plugged_in" | 
+/**
+ * Plugged in, but the last dictation couldn't open it.
+ */
+"would_not_open"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**

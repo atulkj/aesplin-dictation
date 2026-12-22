@@ -5,7 +5,6 @@ import { commands, events, type HistoryEntry } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Keycaps } from "@/components/shared/Keycaps";
-import { MicrophoneSelector } from "@/components/settings/MicrophoneSelector";
 import { ShortcutInput } from "@/components/settings/ShortcutInput";
 import { AudioFeedback } from "@/components/settings/AudioFeedback";
 import { MuteWhileRecording } from "@/components/settings/MuteWhileRecording";
@@ -17,6 +16,7 @@ import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
 import { Brand, MicMark } from "./Brand";
 import { MicButtonSetting } from "./MicButtonSetting";
+import { MicrophoneInUse, MicrophoneOrderSetting } from "./MicrophoneOrder";
 import { FloatingMicSetting } from "./FloatingMicSetting";
 import { PrivacySettings } from "./PrivacySettings";
 import { PasteMethodSetting } from "./PasteMethodSetting";
@@ -242,6 +242,7 @@ const DictateTab: React.FC<{
           {micButton && (
             <span className="text-small text-ink-2">{micButtonText}</span>
           )}
+          <MicrophoneInUse />
         </div>
       </Card>
 
@@ -355,7 +356,7 @@ const SettingsTab: React.FC = () => {
         <PasteMethodSetting />
       </SettingsGroup>
       <SettingsGroup title={S.settings.microphone}>
-        <MicrophoneSelector grouped />
+        <MicrophoneOrderSetting />
         <AudioFeedback grouped />
         <CommandToggle
           checked={getSetting("pause_media_while_dictating") ?? false}
