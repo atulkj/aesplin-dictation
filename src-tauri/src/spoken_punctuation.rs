@@ -17,6 +17,10 @@
 //!   comes just before ("comma new line thanks"). "A period of two weeks",
 //!   "after a waiting period.", "the sigmoid colon" and "Colon cancer
 //!   screening" are left alone.
+//! - "Colon" is also a word as the item before the last in a list: a comma
+//!   before it and ", and" or ", or" after it ("breast, colon, and ovarian
+//!   cancer"). Other lists look the same as a dictated colon ("Plan, colon,
+//!   start aspirin"), so there it stays a command.
 //! - Spoken punctuation replaces the model's punctuation on either side of
 //!   it, so nothing doubles. A spoken line break keeps the punctuation before
 //!   it ("Dear Sam, new paragraph" gives "Dear Sam," and a blank line).
@@ -70,6 +74,18 @@ fn needs_pause(spoken: &str) -> bool {
     COMMANDS
         .iter()
         .any(|(words, ordinary)| *ordinary && *words == key)
+}
+
+/// What follows the item before the last in a list: ", and" or ", or".
+static LAST_ITEM: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)^[ \t]*,[ \t]*(?:and|or)\b").unwrap());
+
+/// Whether a spoken "colon" is the organ in a list ("breast, colon, and
+/// ovarian cancer"), not the punctuation mark.
+fn is_listed_colon(spoken: &str, before: &str, after: &str) -> bool {
+    spoken.eq_ignore_ascii_case("colon")
+        && before.trim_end_matches(SPACES).ends_with(',')
+        && LAST_ITEM.is_match(after)
 }
 
 /// Whether `after` starts at a pause: nothing, a line break or punctuation.
@@ -140,6 +156,9 @@ pub fn format(text: &str) -> String {
         };
         let paused_after = after_command || starts_at_pause(&text[found.end()..]);
         if needs_pause(spoken) && !(paused && paused_after) {
+            continue;
+        }
+        if is_listed_colon(spoken, pending, &text[found.end()..]) {
             continue;
         }
         let Some(value) = token_value(spoken) else {
@@ -236,6 +255,38 @@ mod tests {
             "Stable. Full stop of anticoagulation advised.",
         ] {
             assert_eq!(format(text), text);
+        }
+    }
+
+    #[test]
+    fn colon_in_a_list_is_a_word() {
+        for text in [
+            "Family history of breast, colon, and ovarian cancer.",
+            "He had lung, colon, and prostate cancer.",
+            "Polyps in the cecum, colon, or rectum.",
+        ] {
+            assert_eq!(format(text), text);
+        }
+    }
+
+    #[test]
+    fn a_dictated_colon_is_still_a_symbol() {
+        let cases = [
+            ("Plan, colon, start aspirin.", "Plan: start aspirin."),
+            ("Plan. Colon. Start aspirin.", "Plan: Start aspirin."),
+            (
+                "Medications, colon, aspirin, statin and ramipril.",
+                "Medications: aspirin, statin and ramipril.",
+            ),
+            ("Plan, colon.", "Plan:"),
+            // Only "colon" is an organ: "period" keeps its rule.
+            (
+                "It works, period, and then it stops",
+                "It works. And then it stops",
+            ),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(format(text), expected, "{text}");
         }
     }
 
