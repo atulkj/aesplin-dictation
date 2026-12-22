@@ -1,5 +1,6 @@
 //! Aesplin: a small dot beside the text cursor while dictating (Windows only,
-//! off by default). Red while listening, amber while writing, gone otherwise.
+//! off by default). It has the floating microphone's colours: grey until sound
+//! arrives, red while listening, amber while writing. Gone otherwise.
 //!
 //! Rules:
 //! - It sits just above and to the right of the text cursor, never over the
@@ -24,8 +25,8 @@
 // Other systems only run the tests of the decisions below.
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use crate::mic_light::Light;
 use crate::settings::{get_settings, write_settings};
-use crate::tray::TrayIconState;
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
@@ -55,9 +56,9 @@ pub fn sync(app: &AppHandle) {
     let _ = on;
 }
 
-/// Called by `tray::set_tray_state` on every state change, before recording
-/// starts. Only passes the state on.
-pub fn show(state: TrayIconState) {
+/// Called by `mic_light` when the light changes, first before recording starts.
+/// Only passes it on.
+pub fn show(state: Light) {
     #[cfg(windows)]
     win::show(state);
     #[cfg(not(windows))]
@@ -92,12 +93,13 @@ struct Spot {
     size: i32,
 }
 
-/// Red while listening, amber while writing, as on the floating microphone.
-fn colour(state: TrayIconState) -> Option<[u8; 3]> {
+/// The same as in `floating-mic.css`.
+fn colour(state: Light) -> Option<[u8; 3]> {
     match state {
-        TrayIconState::Idle => None,
-        TrayIconState::Recording => Some([0xdc, 0x26, 0x26]),
-        TrayIconState::Transcribing => Some([0xd9, 0x77, 0x06]),
+        Light::Ready => None,
+        Light::GettingReady | Light::NoSound => Some([0x7b, 0x86, 0x94]),
+        Light::Listening => Some([0xdc, 0x26, 0x26]),
+        Light::Writing => Some([0xd9, 0x77, 0x06]),
     }
 }
 
@@ -252,7 +254,7 @@ mod win {
     pub(super) const TITLE: PCWSTR = w!("Aesplin Dictation cursor dot");
 
     pub(super) enum Msg {
-        State(TrayIconState),
+        State(Light),
         /// UI Automation's answer: the cursor, if there is one, in the window
         /// that was in front when it was asked.
         Caret(isize, Option<Rect>),
@@ -269,7 +271,7 @@ mod win {
         DOT.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub fn show(state: TrayIconState) {
+    pub fn show(state: Light) {
         if let Some(dot) = dot().as_ref() {
             let _ = dot.send(Msg::State(state));
         }
@@ -321,19 +323,19 @@ mod win {
         // Real screen pixels, whatever the rest of the process uses.
         // SAFETY: changes this thread only.
         unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-        let mut state = TrayIconState::Idle;
+        let mut state = Light::Ready;
         let mut asking = Asking::default();
         let mut answer: Option<(isize, Rect)> = None;
         let mut dot: Option<Dot> = None;
         loop {
-            let message = if state == TrayIconState::Idle {
+            let message = if state == Light::Ready {
                 messages.recv().map_err(|_| RecvTimeoutError::Disconnected)
             } else {
                 messages.recv_timeout(FOLLOW_EVERY)
             };
             match message {
                 Ok(Msg::State(new)) => {
-                    if new == TrayIconState::Recording {
+                    if new == Light::GettingReady {
                         asking.new_dictation();
                         answer = None;
                     }
@@ -366,7 +368,7 @@ mod win {
                     }
                     SystemCaret::Password => None,
                     SystemCaret::Unknown => {
-                        let listening = state == TrayIconState::Recording;
+                        let listening = state != Light::Writing;
                         if listening && due && asks.send(front.0 as isize).is_ok() {
                             asking.asked(now);
                         }
@@ -938,7 +940,7 @@ mod tests {
 
     #[test]
     fn draws_a_dot_with_a_white_ring() {
-        let red = colour(TrayIconState::Recording).unwrap();
+        let red = colour(Light::Listening).unwrap();
         for size in [17, 26, 34] {
             let pixels = draw(red, size);
             assert_eq!(pixels.len(), (size * size * 4) as usize);
@@ -953,7 +955,7 @@ mod tests {
             assert!(pixels.chunks(4).all(|p| p[..3].iter().all(|c| *c <= p[3])));
             assert!(pixels.chunks(4).any(|p| p[3] > 0 && p[3] < 255), "smooth");
         }
-        assert_eq!(colour(TrayIconState::Idle), None);
+        assert_eq!(colour(Light::Ready), None);
     }
 }
 
@@ -1137,7 +1139,7 @@ mod desktop_tests {
             Self(start().unwrap())
         }
 
-        fn state(&self, state: TrayIconState) {
+        fn state(&self, state: Light) {
             self.0.send(Msg::State(state)).unwrap();
         }
     }
@@ -1215,7 +1217,7 @@ mod desktop_tests {
         sleep(Duration::from_millis(300));
         assert_eq!(dot_window(), None, "nothing between dictations");
 
-        running.state(TrayIconState::Recording);
+        running.state(Light::GettingReady);
         let (dot, took) = wait(2000, dot_window).expect("no dot while listening");
         println!("dot shown after {took:?}");
         // The dot is placed just before it is made visible.
@@ -1238,24 +1240,25 @@ mod desktop_tests {
             assert_eq!(GetAncestor(beneath, GA_ROOT), window.hwnd());
         };
         undisturbed();
-        let red = colour(TrayIconState::Recording).unwrap();
+        running.state(Light::Listening);
+        let red = colour(Light::Listening).unwrap();
         let took = pixel_becomes(middle(place), red).expect("the dot isn't red");
         println!("red on screen after {took:?}");
 
-        running.state(TrayIconState::Transcribing);
-        let amber = colour(TrayIconState::Transcribing).unwrap();
+        running.state(Light::Writing);
+        let amber = colour(Light::Writing).unwrap();
         let took = pixel_becomes(middle(place), amber).expect("the dot isn't amber");
         println!("amber on screen after {took:?}");
         undisturbed();
 
-        running.state(TrayIconState::Idle);
+        running.state(Light::Ready);
         let (_, took) = wait(2000, no_dot).expect("the dot stayed");
         println!("dot gone {took:?} after the dictation");
         assert!(took < Duration::from_millis(250), "{took:?}");
         assert_eq!(unsafe { GetForegroundWindow() }, window.hwnd());
 
         // Into another window: the dot goes along.
-        running.state(TrayIconState::Recording);
+        running.state(Light::GettingReady);
         wait(2000, dot_window).expect("no dot in the second dictation");
         let other = Window::text_box(ES_MULTILINE);
         unsafe {
@@ -1276,7 +1279,7 @@ mod desktop_tests {
         let _window = Window::text_box(ES_PASSWORD);
         assert!(matches!(unsafe { system_caret() }, SystemCaret::Password));
         let running = Running::start();
-        running.state(TrayIconState::Recording);
+        running.state(Light::GettingReady);
         assert_eq!(wait(1000, dot_window), None);
     }
 
@@ -1294,7 +1297,7 @@ mod desktop_tests {
             bottom: y + 18,
         };
         let (running, asked) = run_with_fake_uia();
-        running.state(TrayIconState::Recording);
+        running.state(Light::GettingReady);
         let limit = Duration::from_secs(2);
         let front = asked.recv_timeout(limit).expect("never asked");
         assert_eq!(front, window.0);
@@ -1307,8 +1310,8 @@ mod desktop_tests {
         println!("dot gone {took:?} after the app hung");
         assert!(took < Duration::from_millis(400), "{took:?}");
         // Nor in the next dictation, and it still ends at once.
-        running.state(TrayIconState::Idle);
-        running.state(TrayIconState::Recording);
+        running.state(Light::Ready);
+        running.state(Light::GettingReady);
         assert!(asked.recv_timeout(Duration::from_secs(1)).is_err());
     }
 
@@ -1325,14 +1328,14 @@ mod desktop_tests {
             bottom: y + 18,
         };
         let (running, asked) = run_with_fake_uia();
-        running.state(TrayIconState::Recording);
+        running.state(Light::GettingReady);
         let front = asked.recv_timeout(Duration::from_secs(2)).unwrap();
         running.0.send(Msg::Caret(front, Some(caret))).unwrap();
         wait(2000, dot_window).expect("no dot at the answer");
-        running.state(TrayIconState::Transcribing);
+        running.state(Light::Writing);
         assert!(asked.recv_timeout(Duration::from_secs(1)).is_err());
         assert!(dot_window().is_some(), "it stays where it was");
-        running.state(TrayIconState::Idle);
+        running.state(Light::Ready);
         wait(250, no_dot).expect("the dot stayed");
     }
 
@@ -1374,12 +1377,12 @@ mod desktop_tests {
             focus(window);
             let running = Running::start();
             let shown = (1..=3).find(|_| {
-                running.state(TrayIconState::Recording);
+                running.state(Light::GettingReady);
                 let shown = wait(2000, dot_window);
                 if let Some((dot, took)) = shown {
                     println!("{title}: dot {:?} after {took:?}", rect_of(dot));
                 }
-                running.state(TrayIconState::Idle);
+                running.state(Light::Ready);
                 wait(250, no_dot).expect("the dot stayed");
                 shown.is_some()
             });

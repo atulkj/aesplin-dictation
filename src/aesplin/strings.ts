@@ -266,7 +266,7 @@ export const S = {
     label: { medical: MIC_LABEL, everyday: EVERYDAY_MIC_LABEL },
     dotTitle: "Dot beside the cursor",
     dotDescription:
-      "A small dot next to your text cursor while you dictate: red is listening, amber is writing. It can't show in Citrix or Remote Desktop, where the floating microphone still shows both.",
+      "A small dot next to your text cursor while you dictate: grey is getting ready, red is listening, amber is writing. It can't show in Citrix or Remote Desktop, where the floating microphone still shows them.",
   },
 
   card: {

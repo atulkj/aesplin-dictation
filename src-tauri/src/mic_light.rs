@@ -1,4 +1,5 @@
-//! What the floating microphone shows, so the doctor can see that it hears.
+//! What the floating microphone and the cursor dot show, so the doctor can see
+//! that it hears.
 //!
 //! - Blue is ready and amber is writing, as `tray::set_tray_state` says.
 //! - Grey from the key press until real sound arrives, then red. "Real" is any
@@ -14,7 +15,7 @@
 //!
 //! It only watches: nothing here can delay, stop or change a recording. Only
 //! the colour and a loudness from 0 to 1 are sent, never sound, and only to
-//! the floating microphone.
+//! the floating microphone. The dot gets the colour.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -25,9 +26,9 @@ use tauri::{AppHandle, Emitter};
 
 use crate::audio_toolkit::audio::LevelCallback;
 use crate::card::{self, Card, CardButton, CardText, Message};
-use crate::floating_mic;
 use crate::notices::{self, Notice, NoticeCode, NoticeSource};
 use crate::tray::TrayIconState;
+use crate::{cursor_dot, floating_mic};
 
 const NO_SOUND_AFTER: Duration = Duration::from_secs(4);
 /// The ring moves at most this often; CSS smooths the steps.
@@ -35,7 +36,7 @@ const RING_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Light {
+pub enum Light {
     Ready,
     GettingReady,
     NoSound,
@@ -132,11 +133,18 @@ impl Mic {
 /// gets changes in the order they were made. Sending only queues the event.
 fn update(app: &AppHandle, change: impl FnOnce(&mut Mic) -> bool) {
     let mut mic = MIC.lock().unwrap_or_else(|e| e.into_inner());
-    let before = mic.shown.light;
+    let Shown {
+        turn,
+        light: before,
+        ..
+    } = mic.shown;
     if !change(&mut mic) {
         return;
     }
     let shown = mic.shown;
+    if (shown.turn, shown.light) != (turn, before) {
+        cursor_dot::show(shown.light);
+    }
     // The ring is not worth sending to a microphone that is switched off.
     if shown.light != before || floating_mic::is_on() {
         let _ = app.emit_to(floating_mic::LABEL, "mic-light", shown);
