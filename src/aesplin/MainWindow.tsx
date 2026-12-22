@@ -354,6 +354,11 @@ const SettingsTab: React.FC = () => {
         description={S.settings.pasteMethodNote}
       >
         <PasteMethodSetting />
+        <ShortcutInput
+          shortcutId="paste_last_dictation"
+          descriptionMode="inline"
+          grouped
+        />
       </SettingsGroup>
       <SettingsGroup title={S.settings.microphone}>
         <MicrophoneOrderSetting />

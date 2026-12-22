@@ -1165,7 +1165,8 @@ async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> 
     return await TAURI_INVOKE("preview_replacements", { text, pairs });
 },
 /**
- * Deletes every History entry and every file in the recordings folder.
+ * Deletes every History entry and every file in the recordings folder, and
+ * forgets the last dictation.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
     try {
@@ -1598,7 +1599,7 @@ detail: string | null }
 /**
  * The frontend maps each code to its text in `src/lib/notices.ts`.
  */
-export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | "TranscriptionOutOfMemory" | "TypingStopped"
+export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | "TranscriptionOutOfMemory" | "TypingStopped" | "PasteLastNeedsClick"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.

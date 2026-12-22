@@ -50,6 +50,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation. The only word list: Handy's fuzzy Words are moved here, switched off, whenever settings are read.                        |
 | `src-tauri/src/media_pause.rs`                       | Pause media while dictating (Windows, off by default): pauses apps that tell Windows they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                           |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't. |
+| `src-tauri/src/paste_last.rs`                        | Paste Last Dictation: holds the last dictation in memory for 10 minutes and puts it in again at the cursor, from its shortcut or the tray icon's and floating microphone's menu.                                                                                                          |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -72,6 +73,9 @@ keep merging. Don't edit or delete them.
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
    the text is pasted unchanged. Pasting adds a trailing space (not after a
    line break) and uses CRLF on Windows.
+4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
+   minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
+   same way. The text goes nowhere else.
 
 Inside `format()`, in order: remove model markers, complete a command cut off
 at the end, take every word that is not a command out of its braces (an

@@ -9,7 +9,10 @@
 //!   default, on every copy, since its dictations are about patients. Everyday
 //!   Dictation keeps text only, or nothing on a portable copy, since that
 //!   carries its unencrypted data folder wherever the USB stick goes.
-//! - `delete_all_history` empties History and the recordings folder now.
+//! - The last dictation, of either mode, is held in memory for 10 minutes and
+//!   never saved, so that it can be pasted again (see `paste_last`).
+//! - `delete_all_history` forgets that one, and empties History and the
+//!   recordings folder now.
 //! - On Windows, text Aesplin puts on the clipboard is marked so that it stays
 //!   out of clipboard history (Win+V) and cloud clipboard sync. It is not
 //!   hidden from clipboard monitors, which remote-desktop and Citrix clients
@@ -167,12 +170,16 @@ pub fn change_keep_dictations_setting(app: AppHandle, mode: DictationMode, keep:
     write_settings(&app, settings);
 }
 
-/// Deletes every History entry and every file in the recordings folder.
+/// Deletes every History entry and every file in the recordings folder, and
+/// forgets the last dictation.
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_all_history(
+    app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
 ) -> Result<(), String> {
+    // First, so that it is gone even if deleting History fails.
+    crate::paste_last::forget(&app);
     history_manager.delete_all().map_err(|e| e.to_string())
 }
 

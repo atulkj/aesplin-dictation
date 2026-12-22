@@ -139,7 +139,7 @@ export const S = {
     pasteMethod: "Putting text into other apps",
     pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
     privacy: "Privacy",
-    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. It is never saved from there.`,
   },
 
   privacy: {
@@ -160,7 +160,7 @@ export const S = {
     },
     deleteTitle: "Delete all history now",
     deleteDescription:
-      "Removes every kept dictation, its text and audio, from this computer.",
+      "Removes every kept dictation, its text and audio, from this computer, and the last one from memory.",
     delete: "Delete all",
     confirm: "Click again to delete",
     deleted: "Deleted",
