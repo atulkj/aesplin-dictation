@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 /// One "when it writes" -> "change it to" pair.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Type)]
 pub struct Replacement {
     pub from: String,
     pub to: String,
@@ -31,6 +31,13 @@ pub struct Replacement {
     pub exact_case: bool,
     #[serde(default = "enabled_by_default")]
     pub enabled: bool,
+}
+
+/// The settings are logged at start; the doctor's words are not.
+impl std::fmt::Debug for Replacement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Replacement([REDACTED])")
+    }
 }
 
 fn enabled_by_default() -> bool {
