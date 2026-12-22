@@ -11,8 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.sha }}
 
 jobs:
   tests:
@@ -105,8 +104,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "mt.exe failed" }
           Write-Host "Tests: $exe"
           Add-Content $env:GITHUB_ENV "TEST_EXE=$exe"
-          # transcribe.cpp's libraries are beside the app's own program.
-          Add-Content $env:GITHUB_PATH (Split-Path (Split-Path $exe))
+          # transcribe.cpp's libraries must be beside the program, wherever
+          # this cargo puts it. Without them it ends at once and says nothing.
+          Copy-Item transcribe-libs/* (Split-Path $exe) -Force
+          & $exe --list | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { throw ("The test program can't start: 0x{0:X8}" -f $LASTEXITCODE) }
 
       - name: All unit tests
         timeout-minutes: 15
