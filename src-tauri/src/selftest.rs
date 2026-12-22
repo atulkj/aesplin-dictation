@@ -177,7 +177,11 @@ fn crlf(text: &str) -> String {
 }
 
 fn recording(samples: &[f32]) -> Recording {
-    Recording::new(samples.to_vec(), DictationMode::Medical)
+    Recording::new(
+        samples.to_vec(),
+        DictationMode::Medical,
+        Duration::from_secs(5),
+    )
 }
 
 /// The words a listener would need to get right.
@@ -435,7 +439,12 @@ impl Test {
     ) -> Outcome {
         os::write_clipboard(OLD_CLIPBOARD)?;
         let state = self.fill_box(before)?;
-        paste_last::hold(&self.app, text.into(), DictationMode::Medical);
+        paste_last::hold(
+            &self.app,
+            text.into(),
+            DictationMode::Medical,
+            Instant::now(),
+        );
         self.arrives(&state, expected, 8000, trigger)
     }
 
@@ -536,6 +545,30 @@ impl Test {
             })
         });
         self.check("paste last: while recording", 40, while_recording);
+        self.check("shortcut: V let go after Shift and Alt", 40, late_v);
+        self.check(
+            "menu window in front: the app comes back",
+            40,
+            menu_left_in_front,
+        );
+        self.check(
+            "menu window in front: no app remembered",
+            40,
+            no_app_remembered,
+        );
+        self.check("delete all: also one still being written", 20, |test| {
+            let dictated = Instant::now();
+            sleep(Duration::from_millis(20));
+            paste_last::forget(&test.app);
+            paste_last::hold(
+                &test.app,
+                CHEST_PAIN.into(),
+                DictationMode::Medical,
+                dictated,
+            );
+            ensure(paste_last::menu_entry().is_none(), "it was held again")?;
+            Ok("not held".into())
+        });
         self.lights();
         self.card_checks();
         self.real_model();
@@ -751,7 +784,12 @@ fn shortcut(test: &Arc<Test>) -> Outcome {
     test.paste_method("ctrl_v")?;
     os::write_clipboard(OLD_CLIPBOARD)?;
     let state = test.fill_box("Seen for")?;
-    paste_last::hold(&test.app, CHEST_PAIN.into(), DictationMode::Medical);
+    paste_last::hold(
+        &test.app,
+        CHEST_PAIN.into(),
+        DictationMode::Medical,
+        Instant::now(),
+    );
     let _keys = Keys;
     for (key, down) in [
         (os::ALT, true),
@@ -792,10 +830,98 @@ fn shortcut(test: &Arc<Test>) -> Outcome {
     ))
 }
 
+/// Real keyboards repeat a held key, which the injected ones don't, so this
+/// presses V again as a repeat would.
+fn late_v(test: &Arc<Test>) -> Outcome {
+    os::write_clipboard(OLD_CLIPBOARD)?;
+    let state = test.fill_box("Seen for")?;
+    paste_last::hold(
+        &test.app,
+        CHEST_PAIN.into(),
+        DictationMode::Medical,
+        Instant::now(),
+    );
+    let _keys = Keys;
+    for (key, down) in [(os::ALT, true), (os::SHIFT, true), (os::V, true)] {
+        os::key(key, down);
+        sleep(Duration::from_millis(30));
+    }
+    os::key(os::SHIFT, false);
+    os::key(os::ALT, false);
+    for _ in 0..10 {
+        os::key(os::V, true);
+        sleep(Duration::from_millis(33));
+    }
+    os::key(os::V, false);
+    sleep(Duration::from_millis(1500));
+    let holds = os::text(state.text_box).unwrap_or_default();
+    ensure(
+        holds.to_lowercase().matches("chest pain").count() == 1,
+        format!("pasted more or less than once: {holds:?}"),
+    )?;
+    Ok(format!("pasted once; the box holds {holds:?}"))
+}
+
+fn microphone_in_front(test: &Arc<Test>) -> Result<(), String> {
+    let mic = os::visible_window(MIC_TITLE).ok_or("no floating microphone")?;
+    os::focus(mic);
+    wait(2000, || (os::foreground() == mic).then_some(()))
+        .map(|_| ())
+        .ok_or_else(|| format!("in front instead: {}", os::describe(os::foreground())))?;
+    let _ = test;
+    Ok(())
+}
+
+/// As after a menu: the floating microphone is in front, not the EMR.
+fn menu_left_in_front(test: &Arc<Test>) -> Outcome {
+    os::write_clipboard(OLD_CLIPBOARD)?;
+    let state = test.fill_box("Seen for")?;
+    let app = test.app.clone();
+    paste_last::before_menu(&app);
+    microphone_in_front(test)?;
+    let start = Instant::now();
+    ensure(paste_last::leave_menu(&app), "it says no app came back")?;
+    let took = start.elapsed();
+    test.front_kept(&state)?;
+    paste_last::hold(
+        &app,
+        CHEST_PAIN.into(),
+        DictationMode::Medical,
+        Instant::now(),
+    );
+    let start = Instant::now();
+    ensure(paste_last::leave_menu(&app), "with the app in front")?;
+    let normal = start.elapsed();
+    let pasted = test.arrives(&state, "Seen for the chest pain. ", 5000, |app| {
+        paste_last::paste(app, false)
+    })?;
+    Ok(format!(
+        "back after {}; {pasted}; the same check on a normal dictation took {normal:?}",
+        ms(took)
+    ))
+}
+
+fn no_app_remembered(test: &Arc<Test>) -> Outcome {
+    let _ = test.fill_box("Seen for")?;
+    microphone_in_front(test)?;
+    ensure(
+        !paste_last::leave_menu(&test.app),
+        "it says an app is in front",
+    )?;
+    test.reset()?;
+    test.box_holds("Seen for")?;
+    Ok("it says so, and nothing was typed".into())
+}
+
 fn while_recording(test: &Arc<Test>) -> Outcome {
     os::write_clipboard(OLD_CLIPBOARD)?;
     let nothing = test.stays("Seen for", |app| {
-        paste_last::hold(app, CHEST_PAIN.into(), DictationMode::Medical);
+        paste_last::hold(
+            app,
+            CHEST_PAIN.into(),
+            DictationMode::Medical,
+            Instant::now(),
+        );
         tray::set_tray_state(app, TrayIconState::Recording);
         paste_last::paste(app, false);
     });
@@ -853,6 +979,8 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     let caret = os::caret();
     let recording = Instant::now();
     tray::set_tray_state(app, TrayIconState::Recording);
+    let nobody: crate::audio_toolkit::audio::LevelCallback = Arc::new(|_| {});
+    let hear = crate::mic_light::watch(app, &nobody);
     let dot = wait(3000, || os::visible_window(DOT_TITLE));
     let place = dot.map(|(window, _)| os::rect(window));
     test.report(
@@ -905,8 +1033,6 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     sleep(Duration::from_millis(300));
     test.shot("05-no-sound-card");
 
-    let nobody: crate::audio_toolkit::audio::LevelCallback = Arc::new(|_| {});
-    let hear = crate::mic_light::watch(app, &nobody);
     hear(vec![0.5; 16]);
     colour("lights, sound: microphone red", button, RED, 3000);
     dot_colour("lights, sound: dot red", RED);
@@ -919,6 +1045,21 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
         .ok_or_else(|| "it is still there after 3 s".into()),
     );
     test.shot("06-listening");
+
+    crate::mic_light::microphone_failed(app);
+    colour("lights, unplugged: microphone grey", button, GREY, 3000);
+    test.report(
+        "lights, unplugged: the card says so",
+        wait(5000, || {
+            shown(CardText::Notice(NoticeCode::MicrophoneStopped))
+        })
+        .map(|(_, took)| format!("after {}", ms(took)))
+        .ok_or_else(|| format!("the app thinks {:?}", card::current_card())),
+    );
+    front("lights, unplugged: the app in front", &before);
+    sleep(Duration::from_millis(300));
+    test.shot("06b-microphone-stopped");
+    notices::clear(app, NoticeSource::Dictation);
 
     tray::set_tray_state(app, TrayIconState::Transcribing);
     colour("lights, writing: microphone amber", button, AMBER, 3000);
@@ -957,7 +1098,12 @@ fn paste_again(
     test.paste_method("ctrl_v")?;
     os::write_clipboard(OLD_CLIPBOARD)?;
     let state = test.fill_box("Seen for")?;
-    paste_last::hold(&test.app, CHEST_PAIN.into(), DictationMode::Medical);
+    paste_last::hold(
+        &test.app,
+        CHEST_PAIN.into(),
+        DictationMode::Medical,
+        Instant::now(),
+    );
     notices::raise(
         &test.app,
         Notice::new(NoticeCode::PasteFailed, NoticeSource::Dictation),
@@ -1170,7 +1316,7 @@ fn dictate(test: &Arc<Test>, samples: &[f32], via_card: bool) -> Result<Written,
     if via_card {
         card::press_card_button(app.clone(), CardButton::BringBack);
     } else {
-        bring_back::request(app, false);
+        bring_back::request(app);
     }
     let text = wait(120_000, || {
         os::text(state.text_box).filter(|text| !text.is_empty())
@@ -1230,7 +1376,7 @@ fn discard_after(test: &Arc<Test>, samples: &[f32], delay: u64) -> Outcome {
     bring_back::discard(app, recording(samples));
     sleep(Duration::from_millis(300));
     let start = Instant::now();
-    bring_back::request(app, false);
+    bring_back::request(app);
     sleep(Duration::from_millis(delay));
     let taken = bring_back::menu_entry().is_none();
     let writing = tray::dictation_in_progress(app);
@@ -1277,7 +1423,7 @@ fn discard_after(test: &Arc<Test>, samples: &[f32], delay: u64) -> Outcome {
         format!("nothing went in, but the clipboard holds {clipboard:?}"),
     )?;
     let start_again = Instant::now();
-    bring_back::request(app, false);
+    bring_back::request(app);
     let (text, _) = wait(120_000, || {
         os::text(state.text_box).filter(|text| !text.is_empty())
     })
