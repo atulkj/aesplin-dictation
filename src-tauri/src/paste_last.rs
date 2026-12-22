@@ -13,13 +13,14 @@
 //!   floating microphone, or from Paste Again on the card (`card`), which says
 //!   so when it is no longer held. A dictation in progress, or another paste of it,
 //!   makes it do nothing; it never waits its turn.
-//! - Nothing is pasted while Shift, Ctrl, Alt or Windows is down, since they
-//!   would change what the paste keys mean.
+//! - Nothing is pasted while Shift, Ctrl, Alt, Windows, a letter or a digit is
+//!   down, since they would change what the paste keys mean.
 //! - A menu takes the cursor away from the app being typed in, so the app in
 //!   front just before it (before the pointer reaches the tray icon) gets it
 //!   back. When there was none, such as when the tray icon is among Windows'
 //!   hidden icons, a notice says to click where the text goes and use the
-//!   shortcut.
+//!   shortcut. The same goes for a dictation that ends while a menu's window is
+//!   still in front, which would otherwise swallow the text (`leave_menu`).
 //! - Ctrl+V, Ctrl+Shift+V, Shift+Insert and the start of them can't be the
 //!   shortcut: Aesplin presses those keys to paste, which would set it off
 //!   again.
@@ -46,6 +47,17 @@ pub const DEFAULT_SHORTCUT: &str = "alt+shift+v";
 const HOLD_FOR: Duration = Duration::from_secs(10 * 60);
 /// How long to wait for the shortcut's keys to be let go.
 const KEYS_UP_WAIT: Duration = Duration::from_secs(2);
+/// Longer than the time between two repeats of a key that is held.
+const KEYS_SETTLE: Duration = Duration::from_millis(50);
+
+/// The notices about text that didn't go in.
+const ABOUT_PASTING: [NoticeCode; 5] = [
+    NoticeCode::PasteFailed,
+    NoticeCode::PasteBlockedElevated,
+    NoticeCode::TypingStopped,
+    NoticeCode::PasteLastNeedsClick,
+    NoticeCode::NothingHeld,
+];
 
 /// The mode and time of the held dictation, for the menu.
 pub type MenuEntry = (DictationMode, String);
@@ -77,13 +89,19 @@ fn unexpired(held: &Option<Held>, now: Instant) -> Option<&Held> {
 
 /// Holds a dictation that is about to be pasted. The menu follows when the
 /// dictation ends (`set_tray_state`), so this doesn't delay the paste.
-pub fn hold(app: &AppHandle, text: String, mode: DictationMode) {
-    *held() = Some(Held {
-        text,
-        mode,
-        since: Instant::now(),
-        time: chrono::Local::now().format("%-I:%M %p").to_string(),
-    });
+pub fn hold(app: &AppHandle, text: String, mode: DictationMode, dictated: Instant) {
+    {
+        let mut held = held();
+        if was_forgotten(dictated) {
+            return;
+        }
+        *held = Some(Held {
+            text,
+            mode,
+            since: Instant::now(),
+            time: chrono::Local::now().format("%-I:%M %p").to_string(),
+        });
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(HOLD_FOR).await;
@@ -97,10 +115,22 @@ pub fn hold(app: &AppHandle, text: String, mode: DictationMode) {
     });
 }
 
-/// Drops the held dictation now.
+static FORGOTTEN: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Drops the held dictation now, and one still being written once it is done.
 pub fn forget(app: &AppHandle) {
-    *held() = None;
+    {
+        let mut held = held();
+        *FORGOTTEN.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        *held = None;
+    }
     tray::update_tray_menu(app);
+}
+
+/// Whether everything was deleted after this was `dictated`.
+pub fn was_forgotten(dictated: Instant) -> bool {
+    let forgotten = *FORGOTTEN.lock().unwrap_or_else(PoisonError::into_inner);
+    forgotten.is_some_and(|at| at >= dictated)
 }
 
 /// What the menu shows, or `None` when nothing is held.
@@ -159,7 +189,7 @@ impl Drop for Pasting {
 
 /// Pastes the held dictation, on a thread of its own: this is called on the
 /// shortcut or main thread, and it waits.
-pub fn paste(app: &AppHandle, from_menu: bool) {
+pub fn paste(app: &AppHandle, from_click: bool) {
     if PASTING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -168,7 +198,7 @@ pub fn paste(app: &AppHandle, from_menu: bool) {
     let thread = std::thread::Builder::new().name("paste-last".into());
     if let Err(e) = thread.spawn(move || {
         let _pasting = pasting;
-        paste_held(&app, from_menu);
+        paste_held(&app, from_click);
     }) {
         error!("Failed to start the paste-last thread: {e}");
     }
@@ -177,7 +207,7 @@ pub fn paste(app: &AppHandle, from_menu: bool) {
 /// Paste Again on the card beside the floating microphone.
 pub fn paste_again(app: &AppHandle) {
     if menu_entry().is_some() {
-        paste(app, false);
+        paste(app, true);
     } else {
         notices::raise(
             app,
@@ -186,18 +216,23 @@ pub fn paste_again(app: &AppHandle) {
     }
 }
 
-fn paste_held(app: &AppHandle, from_menu: bool) {
+fn paste_held(app: &AppHandle, from_click: bool) {
     if menu_entry().is_none() || tray::dictation_in_progress(app) {
         return;
     }
-    if from_menu && !desktop::return_to_app() {
+    if from_click && !desktop::return_to_app(app) {
         notices::raise(
             app,
             Notice::new(NoticeCode::PasteLastNeedsClick, NoticeSource::Dictation),
         );
         return;
     }
-    if !wait_until(KEYS_UP_WAIT, desktop::modifiers_up) {
+    // Twice, since a key that is let go a little later may repeat in between.
+    let let_go = || wait_until(KEYS_UP_WAIT, desktop::keys_up);
+    if !(let_go() && {
+        std::thread::sleep(KEYS_SETTLE);
+        let_go()
+    }) {
         debug!("Not pasting the last dictation: its shortcut is still held down");
         return;
     }
@@ -223,8 +258,13 @@ fn paste_held(app: &AppHandle, from_menu: bool) {
     match failure.map(|code| Notice::new(code, NoticeSource::Dictation)) {
         Some(notice) if dictating => notices::raise_without_overlay(app, notice),
         Some(notice) => notices::raise(app, notice),
-        None if dictating => {}
-        None => notices::clear(app, NoticeSource::Dictation),
+        // It went in, so what was said about it is over. Another dictation's
+        // failure stays.
+        None => {
+            for code in ABOUT_PASTING {
+                notices::clear_matching(app, NoticeSource::Dictation, Some(code));
+            }
+        }
     }
 }
 
@@ -260,16 +300,20 @@ fn is_app(window_class: &str) -> bool {
     !NOT_APPS.contains(&window_class)
 }
 
-pub use desktop::{before_menu, return_to_app};
+pub use desktop::{before_menu, leave_menu, return_to_app};
+
+/// The error for a dictation with no app in front to paste into.
+pub const NO_APP: &str = "Not pasted: no app was in front";
 
 #[cfg(target_os = "windows")]
 mod desktop {
     use std::sync::atomic::{AtomicIsize, Ordering};
     use std::time::Duration;
 
+    use tauri::{AppHandle, Manager};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        GetAsyncKeyState, VK_0, VK_9, VK_A, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_Z,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
@@ -283,19 +327,20 @@ mod desktop {
     /// The app in front before the menu opened, or 0.
     static BEFORE_MENU: AtomicIsize = AtomicIsize::new(0);
 
-    /// Remembers the app in front, before a menu takes its place. If Aesplin
-    /// is still in front from its last menu, the app remembered then is kept.
-    pub fn before_menu() {
-        match front() {
+    /// Remembers the app in front, before a menu takes its place. If the window
+    /// of the last menu is still in front, the app remembered then is kept.
+    pub fn before_menu(app: &AppHandle) {
+        match front(app) {
             Front::App(window) => BEFORE_MENU.store(window, Ordering::SeqCst),
-            Front::Aesplin => {}
+            Front::Menu => {}
             Front::Neither => BEFORE_MENU.store(0, Ordering::SeqCst),
         }
     }
 
     /// After a menu click: puts back the app the menu covered, and says
     /// whether an app is in front to paste into.
-    pub fn return_to_app() -> bool {
+    pub fn return_to_app(app: &AppHandle) -> bool {
+        let app_in_front = || matches!(front(app), Front::App(_));
         let before = BEFORE_MENU.swap(0, Ordering::SeqCst);
         if before != 0 && !app_in_front() {
             // SAFETY: a window that has closed since only makes this fail.
@@ -308,18 +353,22 @@ mod desktop {
         in_front
     }
 
-    fn app_in_front() -> bool {
-        matches!(front(), Front::App(_))
+    /// Before a dictation is pasted: if a menu's window is still in front, puts
+    /// the app back. False if it couldn't. Otherwise it does nothing.
+    pub fn leave_menu(app: &AppHandle) -> bool {
+        !matches!(front(app), Front::Menu) || return_to_app(app)
     }
 
     enum Front {
         App(isize),
-        Aesplin,
-        /// The taskbar, the desktop, or nothing.
+        /// The floating microphone, or the tray icon's hidden window: a menu
+        /// brings its window to the front and leaves it there.
+        Menu,
+        /// Aesplin's main window, the taskbar, the desktop, or nothing.
         Neither,
     }
 
-    fn front() -> Front {
+    fn front(app: &AppHandle) -> Front {
         let mut process = 0;
         let mut class = [0u16; 256];
         // SAFETY: a window that is missing or has closed gives zeros.
@@ -330,7 +379,12 @@ mod desktop {
         };
         let class = String::from_utf16_lossy(&class[..length.max(0) as usize]);
         if process == std::process::id() {
-            Front::Aesplin
+            let main = app.get_webview_window("main").and_then(|w| w.hwnd().ok());
+            if main == Some(window) {
+                Front::Neither
+            } else {
+                Front::Menu
+            }
         } else if process != 0 && super::is_app(&class) {
             Front::App(window.0 as isize)
         } else {
@@ -338,25 +392,34 @@ mod desktop {
         }
     }
 
-    /// Whether Shift, Ctrl, Alt and Windows are all up.
-    pub(super) fn modifiers_up() -> bool {
+    /// Whether Shift, Ctrl, Alt, Windows, the digits and the letters are up.
+    pub(super) fn keys_up() -> bool {
         // The top bit, the sign, is set while a key is down.
         [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
-            .iter()
+            .into_iter()
+            .map(|key| key.0)
+            .chain(VK_0.0..=VK_9.0)
+            .chain(VK_A.0..=VK_Z.0)
             // SAFETY: it only reads the state of a key.
-            .all(|key| unsafe { GetAsyncKeyState(key.0.into()) } >= 0)
+            .all(|key| unsafe { GetAsyncKeyState(key.into()) } >= 0)
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 mod desktop {
-    pub fn before_menu() {}
+    use tauri::AppHandle;
 
-    pub fn return_to_app() -> bool {
+    pub fn before_menu(_app: &AppHandle) {}
+
+    pub fn leave_menu(_app: &AppHandle) -> bool {
         true
     }
 
-    pub(super) fn modifiers_up() -> bool {
+    pub fn return_to_app(_app: &AppHandle) -> bool {
+        true
+    }
+
+    pub(super) fn keys_up() -> bool {
         true
     }
 }
@@ -473,7 +536,7 @@ mod tests {
     #[ignore = "needs a Windows desktop"]
     fn no_wait_when_no_key_is_down() {
         let start = Instant::now();
-        assert!(wait_until(KEYS_UP_WAIT, desktop::modifiers_up));
+        assert!(wait_until(KEYS_UP_WAIT, desktop::keys_up));
         assert!(start.elapsed() < Duration::from_millis(100));
     }
 }

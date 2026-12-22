@@ -10,8 +10,7 @@
 //! - It shows only while the floating microphone is on. Without it, the tray
 //!   icon and the main window still show the notice.
 //! - It holds a code, never the dictation: its words are `CARDS` in
-//!   `strings.ts`. What its button does is decided here, and its page can't
-//!   ask for anything else (`capabilities/floating-card.json`).
+//!   `strings.ts`. What its button does is decided here.
 //! - Paste Again is offered only when nothing went in. After typing that
 //!   stopped partway it would put the first part in twice.
 //! - It never takes the keyboard or the cursor from the app in use, so Paste
@@ -44,7 +43,7 @@ const CHANGED_EVENT: &str = "card-changed";
 const MICROPHONE_SETTINGS_EVENT: &str = "open-microphone-settings";
 
 /// A shorter recording with nothing in it was a slip, not a dictation.
-const SHORTEST_DICTATION: Duration = Duration::from_secs(1);
+pub const SHORTEST_DICTATION: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum CardButton {
@@ -422,7 +421,7 @@ pub fn press_card_button(app: AppHandle, button: CardButton) {
     }
     match button {
         CardButton::PasteAgain => crate::paste_last::paste_again(&app),
-        CardButton::BringBack | CardButton::TryAgain => crate::bring_back::request(&app, false),
+        CardButton::BringBack | CardButton::TryAgain => crate::bring_back::request(&app),
         CardButton::Microphone => {
             dismiss_card(app.clone());
             crate::show_main_window(&app);

@@ -199,7 +199,7 @@ fn show_menu(app: &AppHandle, window: &WebviewWindow) {
     let Some(menu) = crate::tray::current_menu(app) else {
         return;
     };
-    crate::paste_last::before_menu();
+    crate::paste_last::before_menu(app);
     if let Err(e) = window.popup_menu(&menu) {
         warn!("Could not show the floating microphone's menu: {e}");
     }

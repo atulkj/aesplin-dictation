@@ -78,6 +78,18 @@ fn delete_logs_named(dir: &Path, name: &str) {
     }
 }
 
+/// A dictation's audio file, deleted unless a History entry takes it: History
+/// would never show or delete one without an entry.
+pub struct UnsavedAudio(pub Option<std::path::PathBuf>);
+
+impl Drop for UnsavedAudio {
+    fn drop(&mut self) {
+        if let Some(path) = self.0.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 /// Switches off, in settings just read, the Handy features that would pass
 /// dictated text on. Not saved, so nothing in the settings file changes.
 pub fn keep_text_local(settings: &mut AppSettings) {

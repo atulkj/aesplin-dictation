@@ -125,6 +125,8 @@ impl NoticeCode {
     pub fn for_paste_error(message: &str) -> Self {
         if message.starts_with(crate::direct_typing::STOPPED) {
             Self::TypingStopped
+        } else if message == crate::paste_last::NO_APP {
+            Self::PasteLastNeedsClick
         } else {
             Self::PasteFailed
         }
@@ -339,6 +341,10 @@ mod tests {
         assert_eq!(
             NoticeCode::for_paste_error("Failed to press Return key: denied"),
             NoticeCode::PasteFailed
+        );
+        assert_eq!(
+            NoticeCode::for_paste_error(crate::paste_last::NO_APP),
+            NoticeCode::PasteLastNeedsClick
         );
     }
 

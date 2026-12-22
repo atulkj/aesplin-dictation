@@ -241,7 +241,10 @@ pub fn cancel_current_operation(app: &AppHandle) {
 
     // Aesplin: it can be brought back. One already being written holds itself.
     let mode = crate::dictation_modes::current();
-    crate::bring_back::discard(app, crate::bring_back::Recording::new(samples, mode));
+    crate::bring_back::discard(
+        app,
+        crate::bring_back::Recording::new(samples, mode, crate::actions::recorded()),
+    );
 
     // Unload model if immediate unload is enabled. Done before notifying the
     // coordinator, so a recording started next always loads afresh; it

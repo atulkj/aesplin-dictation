@@ -49,15 +49,18 @@ const LONGEST: usize = 30 * 60 * WHISPER_SAMPLE_RATE as usize;
 pub struct Recording {
     samples: Vec<f32>,
     mode: DictationMode,
+    /// Too short to be a dictation, whatever its samples were padded to.
+    slip: bool,
     since: Instant,
     /// When it was dictated, such as "2:14 PM".
     time: String,
 }
 
 impl Recording {
-    /// A recording that has just stopped.
-    pub fn new(samples: Vec<f32>, mode: DictationMode) -> Self {
+    /// A recording that has just stopped, after `recorded`.
+    pub fn new(samples: Vec<f32>, mode: DictationMode, recorded: Duration) -> Self {
         Self {
+            slip: samples.len() < SHORTEST || recorded < card::SHORTEST_DICTATION,
             samples,
             mode,
             since: Instant::now(),
@@ -79,7 +82,7 @@ fn held() -> MutexGuard<'static, Option<Recording>> {
 /// Puts `recording` in `held` if it is worth holding, and says whether it did.
 /// One that is too short leaves an earlier one alone.
 fn replace(held: &mut Option<Recording>, recording: Recording, now: Instant) -> bool {
-    if recording.samples.len() < SHORTEST {
+    if recording.slip {
         return false;
     }
     *held = Some(recording).filter(|r| r.samples.len() <= LONGEST && !r.expired(now));
@@ -88,7 +91,10 @@ fn replace(held: &mut Option<Recording>, recording: Recording, now: Instant) -> 
 
 fn hold(app: &AppHandle, recording: Recording) -> bool {
     let left = HOLD_FOR.saturating_sub(recording.since.elapsed());
-    let kept = replace(&mut held(), recording, Instant::now());
+    let kept = {
+        let mut held = held();
+        !paste_last::was_forgotten(recording.since) && replace(&mut held, recording, Instant::now())
+    };
     if kept {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -142,7 +148,7 @@ pub fn menu_label(strings: &TrayStrings, (mode, time): &MenuEntry) -> String {
 
 /// Asks for the held recording to be written, from the menu or the card.
 /// Returns at once.
-pub fn request(app: &AppHandle, from_menu: bool) {
+pub fn request(app: &AppHandle) {
     let Some((mode, _)) = menu_entry() else {
         raise(app, NoticeCode::NothingHeld);
         return;
@@ -156,7 +162,7 @@ pub fn request(app: &AppHandle, from_menu: bool) {
     let app = app.clone();
     // Not on this thread: giving the app its cursor back takes a moment.
     std::thread::spawn(move || {
-        if from_menu && !paste_last::return_to_app() {
+        if !paste_last::return_to_app(&app) {
             raise(&app, NoticeCode::BringBackNeedsClick);
         } else if let Some(coordinator) = app.try_state::<TranscriptionCoordinator>() {
             coordinator.bring_back(binding);
@@ -202,9 +208,20 @@ impl Writing {
         self.recording.as_ref().map_or(&[], |r| &r.samples)
     }
 
+    /// When it was dictated.
+    pub fn since(&self) -> Instant {
+        self.recording
+            .as_ref()
+            .map_or_else(Instant::now, |r| r.since)
+    }
+
     /// Its text is ready, or it had none.
     pub fn done(mut self) {
         self.recording = None;
+        self.close_card();
+    }
+
+    fn close_card(&self) {
         card::close_if(&self.app, |text| {
             text == CardText::Message(Message::WritingItNow)
         });
@@ -223,6 +240,7 @@ impl Writing {
 impl Drop for Writing {
     fn drop(&mut self) {
         if let Some(recording) = self.recording.take() {
+            self.close_card();
             discard(&self.app, recording);
         }
     }
@@ -248,6 +266,7 @@ mod tests {
         Recording {
             samples: vec![0.5; seconds * WHISPER_SAMPLE_RATE as usize],
             mode: DictationMode::Medical,
+            slip: seconds < 1,
             since,
             time: "2:14 PM".into(),
         }
