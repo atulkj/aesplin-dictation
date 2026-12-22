@@ -1,0 +1,283 @@
+name: Windows desktop test
+
+# TEMPORARY, never merged: runs the app's features on a real Windows desktop.
+# Results: the job summary, or results.txt in the desktop-self-test artifact.
+
+on:
+  push:
+    branches: [test/windows-desktop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    env:
+      OUT: ${{ github.workspace }}/test-output
+    steps:
+      - name: Enable long paths
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        timeout-minutes: 5
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        timeout-minutes: 5
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        timeout-minutes: 15
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows-x64
+          cache-on-failure: true
+
+      - name: Install Vulkan SDK
+        timeout-minutes: 15
+        uses: humbletim/install-vulkan-sdk@30ba978f977e81b72d091fc8888feb1fb26f9aff # v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      - name: Install SPIRV-Headers for the Vulkan build
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+
+      - name: Install frontend dependencies
+        timeout-minutes: 10
+        run: bun install --frozen-lockfile
+
+      # The app crate embeds the built frontend.
+      - name: Build frontend
+        timeout-minutes: 10
+        run: bun run build
+
+      # Run as a plain program afterwards, not through cargo: Tauri needs
+      # version 6 of Windows' common controls, which only a manifest asks for,
+      # and cargo gives the app one but not its tests. Without it they can't
+      # start ("entry point not found").
+      - name: Build the tests
+        timeout-minutes: 60
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $exe = $null
+          cargo test --lib --no-run --message-format=json-render-diagnostics | ForEach-Object {
+            if ($_ -like '*"executable":"*') {
+              $built = $_ | ConvertFrom-Json
+              if ($built.profile.test) { $exe = $built.executable }
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { throw "cargo test --no-run failed" }
+          if (-not $exe) { throw "cargo named no test program" }
+          $mt = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $mt) { throw "mt.exe not found" }
+          $manifest = "$env:RUNNER_TEMP/tests.manifest"
+          Set-Content -Encoding utf8NoBOM $manifest @(
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><dependency><dependentAssembly>'
+            '<assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>'
+            '</dependentAssembly></dependency></assembly>')
+          & $mt.FullName -nologo -manifest $manifest "-outputresource:$exe;#1"
+          if ($LASTEXITCODE -ne 0) { throw "mt.exe failed" }
+          Write-Host "Tests: $exe"
+          Add-Content $env:GITHUB_ENV "TEST_EXE=$exe"
+          # transcribe.cpp's libraries are beside the app's own program.
+          Add-Content $env:GITHUB_PATH (Split-Path (Split-Path $exe))
+
+      - name: All unit tests
+        timeout-minutes: 15
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          & $env:TEST_EXE 2>&1 | Tee-Object "$env:OUT/unit-tests.txt"
+          exit $LASTEXITCODE
+
+      - name: "Desktop tests: cursor_dot"
+        if: always() && env.TEST_EXE != ''
+        timeout-minutes: 10
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          & $env:TEST_EXE 'cursor_dot::' --ignored --test-threads=1 --nocapture 2>&1 | Tee-Object "$env:OUT/cursor_dot.txt"
+          $code = $LASTEXITCODE
+          if (Select-String -Quiet -Path "$env:OUT/cursor_dot.txt" -Pattern '^running 0 tests') { throw 'The filter matched no test' }
+          exit $code
+
+      - name: "Desktop tests: paste_last"
+        if: always() && env.TEST_EXE != ''
+        timeout-minutes: 5
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          & $env:TEST_EXE 'paste_last::' --ignored --test-threads=1 --nocapture 2>&1 | Tee-Object "$env:OUT/paste_last.txt"
+          $code = $LASTEXITCODE
+          if (Select-String -Quiet -Path "$env:OUT/paste_last.txt" -Pattern '^running 0 tests') { throw 'The filter matched no test' }
+          exit $code
+
+      - name: "Desktop tests: card"
+        if: always() && env.TEST_EXE != ''
+        timeout-minutes: 5
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          & $env:TEST_EXE 'card::' --ignored --test-threads=1 --nocapture 2>&1 | Tee-Object "$env:OUT/card.txt"
+          $code = $LASTEXITCODE
+          if (Select-String -Quiet -Path "$env:OUT/card.txt" -Pattern '^running 0 tests') { throw 'The filter matched no test' }
+          exit $code
+
+      - name: Upload the test output
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-unit-tests
+          path: ${{ env.OUT }}
+
+  # Named as in windows.yml, so that its cache of compiled libraries is found.
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    env:
+      OUT: ${{ github.workspace }}/self-test
+    steps:
+      - name: Enable long paths
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        timeout-minutes: 5
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        timeout-minutes: 5
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        timeout-minutes: 15
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows-x64
+          cache-on-failure: true
+
+      - name: Install Vulkan SDK
+        timeout-minutes: 15
+        uses: humbletim/install-vulkan-sdk@30ba978f977e81b72d091fc8888feb1fb26f9aff # v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      - name: Install SPIRV-Headers for the Vulkan build
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+
+      - name: Locate the VC++ runtime to bundle
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          $version = (Get-Content (Join-Path $vsRoot "VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt")).Trim()
+          $archDir = Join-Path $vsRoot "VC\Redist\MSVC\$version\x64"
+          $crt = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.CRT" | Sort-Object Name | Select-Object -Last 1
+          $omp = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.OpenMP" | Sort-Object Name | Select-Object -Last 1
+          if (-not $crt -or -not $omp) { throw "VC++ redist not found under $archDir" }
+          Add-Content -Path $env:GITHUB_ENV -Value "HANDY_VC_REDIST_DIRS=$($crt.FullName);$($omp.FullName)"
+
+      - name: Install frontend dependencies
+        timeout-minutes: 10
+        run: bun install --frozen-lockfile
+
+      # The release build that doctors get, not a debug one: a debug build
+      # writes dictated text to its log on purpose (`utils::redact_text`), and
+      # its speeds mean nothing.
+      - name: Build the app
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          bun run tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
+
+      # Laid out as the installer does it (see windows.yml's portable folder),
+      # without the `portable` marker, so it behaves as an installed copy.
+      - name: Lay out the app
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "$env:RUNNER_TEMP/app"
+          New-Item -ItemType Directory -Force $app | Out-Null
+          $exe = @("src-tauri/target/release/aesplin.exe", "src-tauri/target/release/handy.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "No app binary in target/release" }
+          Copy-Item $exe "$app/aesplin.exe"
+          Copy-Item src-tauri/transcribe-libs/* $app -Recurse
+          Copy-Item src-tauri/resources "$app/resources" -Recurse
+          Get-ChildItem $app | Format-Table Name, Length
+
+      - name: Run the self-test
+        timeout-minutes: 30
+        shell: pwsh
+        run: ./scripts/ci/selftest/run.ps1 -App "$env:RUNNER_TEMP/app" -Folder "$env:OUT"
+
+      # Also when the step above was cut off.
+      - name: Results
+        if: always()
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:OUT/results.txt")) { Write-Host 'No results'; exit 0 }
+          $lines = Get-Content -Encoding utf8 "$env:OUT/results.txt"
+          @($lines) + '' + '===== the app''s own errors =====' +
+            @(Get-Content "$env:OUT/app-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60) +
+            '===== the end of its log =====' +
+            @(Get-Content -Encoding utf8 "$env:LOCALAPPDATA/com.aesplin.dictation/logs/aesplin.log" -ErrorAction SilentlyContinue |
+              Select-Object -Last 150) | ForEach-Object { Write-Host $_ }
+          @('```') + $lines + '```' | Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Force "$env:OUT/app-data/logs" | Out-Null
+          Copy-Item "$env:LOCALAPPDATA/com.aesplin.dictation/logs/*" "$env:OUT/app-data/logs" -Force -ErrorAction SilentlyContinue
+
+      - name: Upload results, screenshots and logs
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-self-test
+          path: ${{ env.OUT }}
