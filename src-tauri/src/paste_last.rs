@@ -9,8 +9,9 @@
 //!   and time.
 //! - It is held as it was before `caret_context` fitted it, and fitted afresh
 //!   each time it is pasted.
-//! - It is used from its shortcut, or from the menu of the tray icon and the
-//!   floating microphone. A dictation in progress, or another paste of it,
+//! - It is used from its shortcut, from the menu of the tray icon and the
+//!   floating microphone, or from Paste Again on the card (`card`), which says
+//!   so when it is no longer held. A dictation in progress, or another paste of it,
 //!   makes it do nothing; it never waits its turn.
 //! - Nothing is pasted while Shift, Ctrl, Alt or Windows is down, since they
 //!   would change what the paste keys mean.
@@ -170,6 +171,18 @@ pub fn paste(app: &AppHandle, from_menu: bool) {
         paste_held(&app, from_menu);
     }) {
         error!("Failed to start the paste-last thread: {e}");
+    }
+}
+
+/// Paste Again on the card beside the floating microphone.
+pub fn paste_again(app: &AppHandle) {
+    if menu_entry().is_some() {
+        paste(app, false);
+    } else {
+        notices::raise(
+            app,
+            Notice::new(NoticeCode::NothingHeld, NoticeSource::Dictation),
+        );
     }
 }
 

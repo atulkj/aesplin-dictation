@@ -39,13 +39,16 @@ pub fn keystrokes(text: &str) -> impl Iterator<Item = Keystroke> + '_ {
     })
 }
 
+/// How `type_text`'s error starts when part of the text may have gone in.
+pub const STOPPED: &str = "Stopped typing";
+
 /// The error `type_text` returns when another window came to the front.
 pub const WINDOW_CHANGED: &str = "Stopped typing: another window came to the front";
 
 /// Types `text` by calling `send` for each key, pausing [`KEY_PAUSE`] between
 /// keys. Before each key it asks `same_window` whether the window it started
 /// typing into is still in front, and stops with [`WINDOW_CHANGED`] if not.
-/// Stops at the first key that fails.
+/// Stops at the first key that fails, with [`STOPPED`] if any went in before.
 pub fn type_text(
     text: &str,
     mut same_window: impl FnMut() -> bool,
@@ -58,7 +61,7 @@ pub fn type_text(
         if !same_window() {
             return Err(WINDOW_CHANGED.to_string());
         }
-        send(key)?;
+        send(key).map_err(|e| if i > 0 { format!("{STOPPED}: {e}") } else { e })?;
     }
     Ok(())
 }
@@ -137,7 +140,7 @@ mod tests {
                 }
             },
         );
-        assert_eq!(result, Err("blocked".to_string()));
+        assert_eq!(result, Err("Stopped typing: blocked".to_string()));
         assert_eq!(sent, vec![Char('a'), Char('b')]);
     }
 

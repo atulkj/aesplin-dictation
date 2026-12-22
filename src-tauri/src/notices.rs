@@ -53,11 +53,18 @@ pub enum NoticeCode {
     FilePostProcessFailed,
     /// Aesplin: a dictation failed because the PC ran out of memory.
     TranscriptionOutOfMemory,
-    /// Aesplin: Direct typing stopped because another window came to the front.
+    /// Aesplin: Direct typing stopped partway, so part of the text went in.
     TypingStopped,
     /// Aesplin: Paste Last Dictation was chosen in the tray icon's menu, which
     /// leaves no app in front to paste into.
     PasteLastNeedsClick,
+    /// Aesplin: a dictation had no words in it.
+    NoWordsHeard,
+    /// Aesplin: the microphone stopped during a dictation, such as by being
+    /// unplugged, so its end may be missing.
+    MicrophoneStopped,
+    /// Aesplin: the text to paste again is no longer held.
+    NothingHeld,
 }
 
 impl NoticeCode {
@@ -75,7 +82,10 @@ impl NoticeCode {
             | Self::FileTranscriptionFailed
             | Self::TranscriptionOutOfMemory
             | Self::TypingStopped
-            | Self::PasteLastNeedsClick => NoticeLevel::Error,
+            | Self::PasteLastNeedsClick
+            | Self::NoWordsHeard
+            | Self::MicrophoneStopped
+            | Self::NothingHeld => NoticeLevel::Error,
             Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
         }
     }
@@ -98,13 +108,16 @@ impl NoticeCode {
             Self::TranscriptionOutOfMemory => &strings.transcription_out_of_memory_title,
             Self::TypingStopped => &strings.typing_stopped_title,
             Self::PasteLastNeedsClick => &strings.paste_last_needs_click_title,
+            Self::NoWordsHeard => &strings.no_words_heard_title,
+            Self::MicrophoneStopped => &strings.microphone_stopped_title,
+            Self::NothingHeld => &strings.nothing_held_title,
         }
     }
 
     /// Aesplin: the notice for a failed paste. Direct typing that stopped
-    /// because another window came to the front gets its own, which says so.
+    /// partway gets its own, since part of the text went in.
     pub fn for_paste_error(message: &str) -> Self {
-        if message == crate::direct_typing::WINDOW_CHANGED {
+        if message.starts_with(crate::direct_typing::STOPPED) {
             Self::TypingStopped
         } else {
             Self::PasteFailed
@@ -192,6 +205,8 @@ fn publish(app: &AppHandle, active: &[Notice], raised: Option<Notice>) {
         notices: active.to_vec(),
         raised,
     };
+    // Aesplin: the card beside the floating microphone (see `card`).
+    crate::card::follow_notices(app, active, event.raised.as_ref());
     if let Err(e) = event.emit(app) {
         warn!("Failed to emit notices-changed: {e}");
     }
@@ -302,6 +317,19 @@ mod tests {
             NoticeCode::for_paste_error(crate::direct_typing::WINDOW_CHANGED),
             NoticeCode::TypingStopped
         );
+        let after_the_first_key = crate::direct_typing::type_text(
+            "a\n",
+            || true,
+            |key| match key {
+                crate::direct_typing::Keystroke::Enter => Err("denied".into()),
+                _ => Ok(()),
+            },
+        );
+        assert_eq!(
+            NoticeCode::for_paste_error(&after_the_first_key.unwrap_err()),
+            NoticeCode::TypingStopped
+        );
+        // Nothing went in, so it can be pasted again.
         assert_eq!(
             NoticeCode::for_paste_error("Failed to press Return key: denied"),
             NoticeCode::PasteFailed

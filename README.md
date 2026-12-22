@@ -62,6 +62,11 @@ The installer also offers a portable install on its second page.
   click once to start and again to stop. Drag it by its dots to move it; turn
   it off or put it back in **Settings → Floating microphone and record
   button**.
+- When Aesplin knows that your text didn't go in, or it heard no words, a card
+  beside the floating microphone says so, with one button that can help, such
+  as **Paste again**. A red "!" stays on the microphone until you choose
+  **Dismiss** or dictate again. Aesplin can't always know: some apps ignore a
+  paste without saying so. Always check that your words are there.
 - For letters and emails, turn on **Everyday Dictation** in Settings (Light
   or Better) and use **Alt + Windows key**. It uses a general speech
   model, [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),

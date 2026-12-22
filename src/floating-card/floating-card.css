@@ -1,0 +1,53 @@
+/* The card beside the floating microphone, in the microphone's colours. Its
+   width is WIDTH in card.rs, and the window takes its height. */
+
+.fc {
+  box-sizing: border-box;
+  width: 264px;
+  padding: 12px 14px 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  color: #15181c;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.fc h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fc p {
+  margin: 2px 0 8px;
+  color: #3d4651;
+  text-wrap: pretty;
+}
+
+.fc-buttons {
+  display: flex;
+  gap: 6px;
+}
+.fc button {
+  padding: 5px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #3d4651;
+  font: inherit;
+  cursor: pointer;
+}
+.fc button:hover {
+  background: #eef1f4;
+}
+.fc button.fc-main {
+  background: #1f6fd1;
+  color: #fff;
+}
+.fc button.fc-main:hover {
+  background: #1a62bb;
+}
+/* Dismiss on its own lines up with the words above it. */
+.fc button:first-child:not(.fc-main) {
+  margin-left: -12px;
+}
