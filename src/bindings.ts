@@ -1560,7 +1560,11 @@ export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 /**
  * What the card can say besides a notice.
  */
-export type Message = "DiscardedMedical" | "DiscardedEveryday" | "WritingItNow"
+export type Message = "DiscardedMedical" | "DiscardedEveryday" | "WritingItNow" | 
+/**
+ * While listening, 4 seconds in (`mic_light.rs`).
+ */
+"NoSound"
 /**
  * A learned microphone button: which device, and which bit of its input
  * report is the button.

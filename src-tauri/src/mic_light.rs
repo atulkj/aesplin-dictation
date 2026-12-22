@@ -6,8 +6,8 @@
 //!   starting, usually sends zeros. Loudness is never judged, so a quiet room
 //!   turns it red too.
 //! - While red, a ring follows the voice.
-//! - Still grey after 4 seconds: "No sound. Is it muted?" Sound arriving later
-//!   still turns it red.
+//! - Still grey after 4 seconds: the card says "No sound from the microphone.
+//!   Is it muted?" Sound arriving later closes it and turns the light red.
 //!
 //! It only watches: nothing here can delay, stop or change a recording. Only
 //! the colour and a loudness from 0 to 1 are sent, never sound, and only to
@@ -21,6 +21,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::audio_toolkit::audio::LevelCallback;
+use crate::card::{self, Card, CardButton, CardText, Message};
 use crate::floating_mic;
 use crate::tray::TrayIconState;
 
@@ -133,11 +134,15 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Mic) -> bool) {
 /// The one place "No sound. Is it muted?" is raised (`true`), and withdrawn
 /// (`false`) when sound arrives or the dictation ends. The recording goes on.
 /// Must return at once: it can run on the thread that receives the sound.
-fn no_sound_changed(_app: &AppHandle, no_sound: bool) {
+fn no_sound_changed(app: &AppHandle, no_sound: bool) {
+    let text = CardText::Message(Message::NoSound);
     if no_sound {
         warn!("No sound from the microphone since the dictation started; still recording");
+        let button = Some(CardButton::Microphone);
+        card::show(app, Card { text, button }, None);
     } else {
         info!("Sound arrived, or the dictation ended");
+        card::close_if(app, |shown| shown == text);
     }
 }
 

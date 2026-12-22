@@ -417,6 +417,10 @@ const CARDS: Record<
     title: "Discarded",
     sentence: "Everyday, dictated just now.",
   },
+  NoSound: {
+    title: "No sound from the microphone",
+    sentence: "Is it muted? It is still recording.",
+  },
   WritingItNow: {
     title: "Writing it now",
     sentence: "It goes in where your cursor is.",

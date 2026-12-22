@@ -5,8 +5,9 @@
 //! - Notices are the one source of failures. A dictation notice (`notices.rs`) shows its
 //!   card, and the card closes when that notice ends: Dismiss, the next
 //!   dictation, or a paste that worked. The microphone's red "!" follows the
-//!   same notice (`FloatingMic.tsx`). `bring_back.rs` shows the only other
-//!   cards: "Discarded" and "Writing it now".
+//!   same notice (`FloatingMic.tsx`). The only other cards are
+//!   "Discarded" and "Writing it now" (`bring_back.rs`), and "No sound"
+//!   (`mic_light.rs`).
 //! - It shows only while the floating microphone is on. Without it, the tray
 //!   icon and the main window still show the notice.
 //! - It holds a code, never the dictation: its words are `CARDS` in
@@ -61,6 +62,8 @@ pub enum Message {
     DiscardedMedical,
     DiscardedEveryday,
     WritingItNow,
+    /// While listening, 4 seconds in (`mic_light.rs`).
+    NoSound,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
