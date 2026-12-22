@@ -9,6 +9,9 @@
 //!
 //! One model is in memory at a time. Starting a dictation loads its mode's
 //! model in the background while the person speaks; stopping waits for it.
+//! If the other mode's model is still loading when a dictation starts, the
+//! recording is not decoded live: it is transcribed after stopping, by its
+//! own model and with its own formatting (`may_decode_live`).
 //! `selected_model` never changes, so startup and the setup screen still see
 //! MedASR.
 //!
@@ -191,6 +194,14 @@ pub fn ensure_model(tm: &Arc<TranscriptionManager>, model: &str) {
     }
 }
 
+/// Whether the `loaded` model may decode a dictation that uses `wanted` while
+/// it is being recorded. The live decode keeps the loaded model's formatting
+/// rules to the end, so another mode's model would format this text wrongly.
+/// `loaded` is empty when no model is.
+pub fn may_decode_live(loaded: &str, wanted: &str) -> bool {
+    !loaded.is_empty() && loaded == wanted
+}
+
 fn is_loaded(tm: &TranscriptionManager, model: &str) -> bool {
     tm.is_model_loaded() && tm.get_current_model().as_deref() == Some(model)
 }
@@ -315,6 +326,19 @@ mod tests {
             model_for(&settings, DictationMode::Everyday),
             EVERYDAY_MODELS[0]
         );
+    }
+
+    #[test]
+    fn only_the_dictations_own_model_decodes_live() {
+        let everyday = EVERYDAY_MODELS[0];
+        assert!(may_decode_live("medasr", "medasr"));
+        assert!(may_decode_live(everyday, everyday));
+        // Ctrl+Win while the everyday model loads, and the reverse at launch.
+        assert!(!may_decode_live(everyday, "medasr"));
+        assert!(!may_decode_live("medasr", everyday));
+        // The load failed, or hasn't begun.
+        assert!(!may_decode_live("", "medasr"));
+        assert!(!may_decode_live("", ""));
     }
 
     #[test]

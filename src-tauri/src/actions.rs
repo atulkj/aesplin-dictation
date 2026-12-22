@@ -598,7 +598,8 @@ impl ShortcutAction for TranscribeAction {
             long_form: false,
         };
         if live_decode(expected_model, settings.long_form_chunking) != LiveDecode::None {
-            tm.start_stream();
+            // Aesplin: only this mode's model may decode it live.
+            tm.start_stream(&selected_model);
         }
         let plan_elapsed = plan_started.elapsed();
 

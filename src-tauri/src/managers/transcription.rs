@@ -819,7 +819,10 @@ impl TranscriptionManager {
     /// worker idles until finalize/cancel and reports `None` so the caller
     /// falls back to batch transcription. Frames sent before the decode begins
     /// queue on the channel and are not lost.
-    pub fn start_stream(&self) {
+    ///
+    /// Aesplin: `model` is the one this dictation uses. If another is loaded
+    /// when the worker starts, the recording is transcribed in batch.
+    pub fn start_stream(&self, model: &str) {
         if self.router.is_open() || self.active_stream_worker.load(Ordering::Acquire) != 0 {
             warn!("start_stream called while a stream worker is already active");
             return;
@@ -837,7 +840,8 @@ impl TranscriptionManager {
         self.stream_active.store(false, Ordering::Release);
 
         let manager = self.clone();
-        thread::spawn(move || manager.run_stream_worker(rx, cancelled, worker_id));
+        let model = model.to_string();
+        thread::spawn(move || manager.run_stream_worker(rx, cancelled, worker_id, &model));
     }
 
     fn run_stream_worker(
@@ -845,6 +849,7 @@ impl TranscriptionManager {
         rx: mpsc::Receiver<StreamCmd>,
         cancelled: Arc<AtomicBool>,
         worker_id: u64,
+        wanted_model: &str,
     ) {
         let _worker = StreamWorkerGuard {
             worker_id,
@@ -862,6 +867,20 @@ impl TranscriptionManager {
         }
 
         let model_id = self.get_current_model().unwrap_or_default();
+
+        // Aesplin: the load that just finished may be the other mode's (see
+        // `dictation_modes`). Its rules must not format this dictation, so
+        // leave it to the batch run, which waits for the right model.
+        if !crate::dictation_modes::may_decode_live(&model_id, wanted_model) {
+            info!(
+                "Live decode: '{}' is loaded, not this dictation's '{}'; \
+                 using batch transcription",
+                model_id, wanted_model
+            );
+            self.router.clear();
+            drain_until_finalize(rx);
+            return;
+        }
 
         // The loaded model (not the ModelManager copy) is the source of truth
         // for run-path capabilities.
