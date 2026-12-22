@@ -363,6 +363,12 @@ const SettingsTab: React.FC = () => {
       </SettingsGroup>
       <SettingsGroup title={S.settings.controls}>
         <FloatingMicSetting />
+        <CommandToggle
+          checked={getSetting("cursor_dot") ?? false}
+          save={commands.changeCursorDotSetting}
+          label={S.floatingMic.dotTitle}
+          description={S.floatingMic.dotDescription}
+        />
         <MicButtonSetting />
       </SettingsGroup>
       <SettingsGroup

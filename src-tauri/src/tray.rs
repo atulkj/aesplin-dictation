@@ -242,6 +242,8 @@ pub fn get_icon_path(theme: AppTheme, state: TrayIconState, badge: bool) -> &'st
 pub fn set_tray_state(app: &AppHandle, state: TrayIconState) {
     // Aesplin: the floating microphone's colour.
     crate::mic_light::dictation_changed(app, state);
+    // Aesplin: the dot beside the text cursor. Only passes the state on.
+    crate::cursor_dot::show(state);
     sync_tray_with(app, |inner| inner.icon_state = state);
     // The main window's status line follows the same state as the tray icon.
     let name = match state {

@@ -589,6 +589,10 @@ pub struct AppSettings {
     pub floating_mic: bool,
     #[serde(default)]
     pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
+    /// Aesplin: a dot beside the text cursor while dictating (Windows only;
+    /// see `cursor_dot`). Off by default.
+    #[serde(default)]
+    pub cursor_dot: bool,
     /// Aesplin: what an Everyday dictation keeps in History (see `privacy`).
     /// Named from when it covered both modes, so an update keeps the choice.
     #[serde(default = "crate::privacy::default_keep_dictations")]
@@ -1181,6 +1185,7 @@ pub fn get_default_settings() -> AppSettings {
         mic_button_activation: default_mic_button_activation(),
         floating_mic: true,
         floating_mic_position: None,
+        cursor_dot: false,
         keep_dictations: crate::privacy::default_keep_dictations(),
         medical_keep_dictations: crate::privacy::default_medical_keep_dictations(),
         everyday_model: String::new(),

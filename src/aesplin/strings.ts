@@ -264,6 +264,9 @@ export const S = {
     reset: "Reset position",
     /** Its tooltip, by dictation and by `Light` in mic_light.rs. */
     label: { medical: MIC_LABEL, everyday: EVERYDAY_MIC_LABEL },
+    dotTitle: "Dot beside the cursor",
+    dotDescription:
+      "A small dot next to your text cursor while you dictate: red is listening, amber is writing. It can't show in Citrix or Remote Desktop, where the floating microphone still shows both.",
   },
 
   card: {

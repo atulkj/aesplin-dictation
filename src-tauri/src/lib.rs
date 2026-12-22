@@ -14,6 +14,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod cursor_dot;
 mod dictation_modes;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))] // Aesplin: Windows typing
 mod direct_typing;
@@ -845,6 +846,7 @@ pub fn run(cli_args: CliArgs) {
             card::place_card,
             card::press_card_button,
             card::dismiss_card,
+            cursor_dot::change_cursor_dot_setting,
             privacy::change_keep_dictations_setting,
             dictation_modes::change_everyday_model_setting,
             dictation_modes::change_mic_button_mode_setting,

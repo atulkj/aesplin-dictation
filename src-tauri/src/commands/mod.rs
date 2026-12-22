@@ -193,6 +193,7 @@ pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
     crate::mic_button::restart_listener(&app);
     // The floating microphone appears once Aesplin is set up.
     crate::floating_mic::sync(&app);
+    crate::cursor_dot::sync(&app);
     // Aesplin keeps MedASR loaded: load it now so the first dictation of the
     // day starts as quickly as the rest.
     if !crate::settings::get_settings(&app)

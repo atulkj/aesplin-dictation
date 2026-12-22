@@ -1127,6 +1127,12 @@ async dismissCard() : Promise<void> {
     await TAURI_INVOKE("dismiss_card");
 },
 /**
+ * Turns the dot beside the cursor on or off.
+ */
+async changeCursorDotSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_cursor_dot_setting", { enabled });
+},
+/**
  * Sets what each dictation in `mode` keeps in History.
  */
 async changeKeepDictationsSetting(mode: DictationMode, keep: KeepDictations) : Promise<void> {
@@ -1350,6 +1356,11 @@ mic_button_activation?: ShortcutActivation;
  * Aesplin: the small always-on-top microphone (see `floating_mic`).
  */
 floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null; 
+/**
+ * Aesplin: a dot beside the text cursor while dictating (Windows only;
+ * see `cursor_dot`). Off by default.
+ */
+cursor_dot?: boolean; 
 /**
  * Aesplin: what an Everyday dictation keeps in History (see `privacy`).
  * Named from when it covered both modes, so an update keeps the choice.
