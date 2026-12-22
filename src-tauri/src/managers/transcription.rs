@@ -26,6 +26,7 @@ use log::{debug, error, info, warn};
 use policy::{batch_decode, live_decode, BatchDecode, ModelTraits};
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::borrow::Cow;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
@@ -998,15 +999,17 @@ impl TranscriptionManager {
     /// Transcribe a whole clip in batch: a re-transcribed history entry, or
     /// a file from the CLI.
     pub fn transcribe(&self, audio: Vec<f32>) -> Result<String> {
-        Ok(self.complete(Instant::now(), audio, None)?.text)
+        Ok(self.complete(Instant::now(), audio.into(), None)?.text)
     }
 
     /// Transcribe a finished recording: what its live decode produced, or a
     /// batch run of the whole recording when there is no live result.
-    pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<Transcription> {
+    /// Aesplin: borrows it, so that it can be tried again. Only a batch run
+    /// copies it.
+    pub fn transcribe_recording(&self, samples: &[f32]) -> Result<Transcription> {
         let started = Instant::now();
         let live = self.finalize_live(samples.len())?;
-        self.complete(started, samples, live)
+        self.complete(started, samples.into(), live)
     }
 
     /// The final text of one transcription, from its live result or else a
@@ -1014,7 +1017,7 @@ impl TranscriptionManager {
     fn complete(
         &self,
         started: Instant,
-        audio: Vec<f32>,
+        audio: Cow<'_, [f32]>,
         live: Option<RunOutcome>,
     ) -> Result<Transcription> {
         #[cfg(debug_assertions)]
@@ -1037,7 +1040,7 @@ impl TranscriptionManager {
 
         let outcome = match live {
             Some(outcome) => outcome,
-            None => self.decode_batch(audio)?,
+            None => self.decode_batch(audio.into_owned())?,
         };
         let settings = get_settings(&self.app_handle);
         let language = outcome

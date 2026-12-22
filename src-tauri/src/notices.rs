@@ -63,8 +63,12 @@ pub enum NoticeCode {
     /// Aesplin: the microphone stopped during a dictation, such as by being
     /// unplugged, so its end may be missing.
     MicrophoneStopped,
-    /// Aesplin: the text to paste again is no longer held.
+    /// Aesplin: the text to paste again, or the recording to bring back, is no
+    /// longer held.
     NothingHeld,
+    /// Aesplin: Bring Back Last Recording was chosen in the tray icon's menu,
+    /// which leaves no app in front to paste into.
+    BringBackNeedsClick,
 }
 
 impl NoticeCode {
@@ -85,7 +89,8 @@ impl NoticeCode {
             | Self::PasteLastNeedsClick
             | Self::NoWordsHeard
             | Self::MicrophoneStopped
-            | Self::NothingHeld => NoticeLevel::Error,
+            | Self::NothingHeld
+            | Self::BringBackNeedsClick => NoticeLevel::Error,
             Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
         }
     }
@@ -111,6 +116,7 @@ impl NoticeCode {
             Self::NoWordsHeard => &strings.no_words_heard_title,
             Self::MicrophoneStopped => &strings.microphone_stopped_title,
             Self::NothingHeld => &strings.nothing_held_title,
+            Self::BringBackNeedsClick => &strings.bring_back_needs_click_title,
         }
     }
 

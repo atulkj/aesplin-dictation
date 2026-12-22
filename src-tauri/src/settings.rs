@@ -1099,16 +1099,7 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: crate::paste_last::DEFAULT_SHORTCUT.to_string(),
         },
     );
-    bindings.insert(
-        "cancel".to_string(),
-        ShortcutBinding {
-            id: "cancel".to_string(),
-            name: "Cancel".to_string(),
-            description: "Cancels the current recording.".to_string(),
-            default_binding: "escape".to_string(),
-            current_binding: "escape".to_string(),
-        },
-    );
+    // Aesplin: no "cancel", which was Esc (see `bring_back`).
 
     AppSettings {
         settings_schema_version: default_settings_schema_version(),
@@ -1388,6 +1379,9 @@ fn apply_settings_migrations(
 
     // Aesplin: Everyday's old shortcut contained Medical's (see `dictation_modes`).
     if crate::dictation_modes::move_off_old_everyday_shortcut(settings) {
+        updated = true;
+    }
+    if crate::bring_back::give_back_esc(settings) {
         updated = true;
     }
 

@@ -86,6 +86,10 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.nothingHeldTitle",
     explanation: (t) => t("errors.nothingHeld"),
   },
+  BringBackNeedsClick: {
+    title: "errors.bringBackNeedsClickTitle",
+    explanation: (t) => t("errors.bringBackNeedsClick"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];

@@ -260,7 +260,7 @@ fn is_app(window_class: &str) -> bool {
     !NOT_APPS.contains(&window_class)
 }
 
-pub use desktop::before_menu;
+pub use desktop::{before_menu, return_to_app};
 
 #[cfg(target_os = "windows")]
 mod desktop {
@@ -295,7 +295,7 @@ mod desktop {
 
     /// After a menu click: puts back the app the menu covered, and says
     /// whether an app is in front to paste into.
-    pub(super) fn return_to_app() -> bool {
+    pub fn return_to_app() -> bool {
         let before = BEFORE_MENU.swap(0, Ordering::SeqCst);
         if before != 0 && !app_in_front() {
             // SAFETY: a window that has closed since only makes this fail.
@@ -352,7 +352,7 @@ mod desktop {
 mod desktop {
     pub fn before_menu() {}
 
-    pub(super) fn return_to_app() -> bool {
+    pub fn return_to_app() -> bool {
         true
     }
 

@@ -3,7 +3,7 @@
 
 import type {
   CardButton,
-  NoticeCode,
+  CardText,
   PasteMethod,
   ShortcutActivation,
 } from "@/bindings";
@@ -144,7 +144,7 @@ export const S = {
     pasteMethod: "Putting text into other apps",
     pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
     privacy: "Privacy",
-    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. It is never saved from there.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there.`,
   },
 
   privacy: {
@@ -165,7 +165,7 @@ export const S = {
     },
     deleteTitle: "Delete all history now",
     deleteDescription:
-      "Removes every kept dictation, its text and audio, from this computer, and the last one from memory.",
+      "Removes every kept dictation, its text and audio, from this computer, and what is held in memory.",
     delete: "Delete all",
     confirm: "Click again to delete",
     deleted: "Deleted",
@@ -349,6 +349,7 @@ export const S = {
     tips: [
       `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. While you dictate, a stethoscope on it means Medical Dictation and an envelope means Everyday Dictation.`,
       `If ${APP_NAME} knows that your text didn't go in, or heard no words, a card beside the floating microphone says so, and a red “!” stays on the microphone until you choose Dismiss or dictate again. It can't always know, so check that your words are there.`,
+      "To throw a dictation away, right-click the floating microphone and choose Discard Dictation. You can bring it back for 10 minutes from the same menu. Esc doesn't discard it; it goes to the app you are in.",
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review. If one keeps coming out wrong, add what it writes and the right spelling under Auto Text.",
@@ -373,21 +374,37 @@ export const S = {
   },
 };
 
-interface CardText {
+interface CardWords {
   title: string;
   sentence: string;
 }
 
-/** The card beside the floating microphone, for each dictation notice. Which
- * button goes with it is decided in card.rs. */
+/** The card beside the floating microphone, for each dictation notice and
+ * message. Which button goes with it is decided in card.rs. */
 const CARDS: Record<
   Exclude<
-    NoticeCode,
+    CardText,
     // Not about a dictation, or never raised here.
     "FileTranscriptionFailed" | "FilePostProcessFailed" | "PostProcessFailed"
   >,
-  CardText
+  CardWords
 > = {
+  DiscardedMedical: {
+    title: "Discarded",
+    sentence: "Medical, dictated just now.",
+  },
+  DiscardedEveryday: {
+    title: "Discarded",
+    sentence: "Everyday, dictated just now.",
+  },
+  WritingItNow: {
+    title: "Writing it now",
+    sentence: "It goes in where your cursor is.",
+  },
+  BringBackNeedsClick: {
+    title: "Not written yet",
+    sentence: "Click where your text should go, then bring it back.",
+  },
   PasteFailed: {
     title: "Your text didn't go in",
     sentence: "Click where it should go, then paste it again.",
@@ -406,9 +423,8 @@ const CARDS: Record<
     sentence: "Click where your text should go, then paste it.",
   },
   NothingHeld: {
-    title: "Nothing left to paste",
-    sentence:
-      "A dictation can be pasted again for only 10 minutes. Please dictate it again.",
+    title: "That dictation is gone",
+    sentence: "It is held for only 10 minutes. Please dictate it again.",
   },
   NoWordsHeard: {
     title: "No words heard",
@@ -446,21 +462,22 @@ const CARDS: Record<
   },
   TranscriptionFailed: {
     title: "Your dictation wasn't written",
-    sentence: "Something went wrong. Please dictate it again.",
+    sentence: "Something went wrong. Please try again.",
   },
   TranscriptionOutOfMemory: {
     title: "Your dictation wasn't written",
-    sentence:
-      "This PC ran out of memory. Close some programs, then dictate it again.",
+    sentence: "This PC ran out of memory. Close some programs, then try again.",
   },
 };
 
-export const cardText = (code: NoticeCode): CardText | undefined =>
-  (CARDS as Partial<Record<NoticeCode, CardText>>)[code];
+export const cardText = (text: CardText): CardWords | undefined =>
+  (CARDS as Partial<Record<CardText, CardWords>>)[text];
 
 export const CARD_BUTTONS: Record<CardButton, string> = {
   PasteAgain: "Paste again",
   Microphone: "Microphone",
+  BringBack: "Bring it back",
+  TryAgain: "Try again",
 };
 
 /** How a keyboard shortcut can start and stop dictation. Medical and

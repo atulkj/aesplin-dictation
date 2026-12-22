@@ -5,6 +5,7 @@ mod audio_feedback;
 pub mod audio_toolkit;
 mod auto_punctuation;
 mod autostart;
+mod bring_back;
 mod card;
 // Aesplin: fits a dictation to the text before the cursor.
 mod caret_context;
@@ -331,6 +332,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             // Aesplin: also the floating microphone's menu.
             paste_last::BINDING => paste_last::paste(app, true),
+            bring_back::MENU_ID => bring_back::request(app, true),
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
                 if !transcription_manager.is_model_loaded() {

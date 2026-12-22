@@ -76,7 +76,7 @@ pub fn mode_for_binding(binding_id: &str) -> DictationMode {
     }
 }
 
-fn binding_for(mode: DictationMode) -> &'static str {
+pub fn binding_for(mode: DictationMode) -> &'static str {
     match mode {
         DictationMode::Medical => MEDICAL_BINDING,
         DictationMode::Everyday => EVERYDAY_BINDING,

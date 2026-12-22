@@ -2,10 +2,11 @@
 //! one button, and Dismiss. It says when a dictation didn't go in, which used
 //! to show only on the tray icon and in the main window.
 //!
-//! - Notices are the one source. A dictation notice (`notices.rs`) shows its
+//! - Notices are the one source of failures. A dictation notice (`notices.rs`) shows its
 //!   card, and the card closes when that notice ends: Dismiss, the next
 //!   dictation, or a paste that worked. The microphone's red "!" follows the
-//!   same notice (`FloatingMic.tsx`).
+//!   same notice (`FloatingMic.tsx`). `bring_back.rs` shows the only other
+//!   cards: "Discarded" and "Writing it now".
 //! - It shows only while the floating microphone is on. Without it, the tray
 //!   icon and the main window still show the notice.
 //! - It holds a code, never the dictation: its words are `CARDS` in
@@ -20,6 +21,7 @@
 //! - A recording too short to hold a word, such as a tap of the shortcut by
 //!   mistake, shows nothing (`nothing_heard`).
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -49,16 +51,35 @@ pub enum CardButton {
     PasteAgain,
     /// Opens Settings at the microphone.
     Microphone,
+    /// Both write the held recording (`bring_back.rs`).
+    BringBack,
+    TryAgain,
+}
+
+/// What the card can say besides a notice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum Message {
+    DiscardedMedical,
+    DiscardedEveryday,
+    WritingItNow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(untagged)]
+pub enum CardText {
+    Notice(NoticeCode),
+    Message(Message),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct Card {
-    pub text: NoticeCode,
+    pub text: CardText,
     pub button: Option<CardButton>,
 }
 
 impl Card {
-    fn for_notice(code: NoticeCode) -> Self {
+    /// `recording_held` is whether there is a recording to try again.
+    fn for_notice(code: NoticeCode, recording_held: bool) -> Self {
         let button = match code {
             NoticeCode::PasteFailed
             | NoticeCode::PasteBlockedElevated
@@ -68,9 +89,18 @@ impl Card {
             | NoticeCode::MicrophoneStopped
             | NoticeCode::NoMicrophone
             | NoticeCode::RecordingFailed => Some(CardButton::Microphone),
+            NoticeCode::BringBackNeedsClick if recording_held => Some(CardButton::BringBack),
+            NoticeCode::TranscriptionFailed | NoticeCode::TranscriptionOutOfMemory
+                if recording_held =>
+            {
+                Some(CardButton::TryAgain)
+            }
             _ => None,
         };
-        Self { text: code, button }
+        Self {
+            text: CardText::Notice(code),
+            button,
+        }
     }
 }
 
@@ -97,37 +127,65 @@ fn shown() -> MutexGuard<'static, Option<Card>> {
 /// since the notices are locked meanwhile.
 pub fn follow_notices(app: &AppHandle, active: &[Notice], raised: Option<&Notice>) {
     if let Some(notice) = raised.filter(|notice| notice.source == NoticeSource::Dictation) {
-        show(app, Card::for_notice(notice.code));
+        let recording_held = crate::bring_back::menu_entry().is_some();
+        show(app, Card::for_notice(notice.code, recording_held), None);
     } else if !active.iter().any(|n| n.source == NoticeSource::Dictation) {
-        close(app);
+        close_if(app, |text| matches!(text, CardText::Notice(_)));
     }
 }
 
-/// Shows `card` in place of any other. Returns at once.
-pub fn show(app: &AppHandle, card: Card) {
+/// A dictation is starting, so what the last one had to say is over.
+pub fn dictation_starting(app: &AppHandle) {
+    notices::clear(app, NoticeSource::Dictation);
+    close(app);
+}
+
+/// Counts the cards, so that a timer closes only its own.
+static CARDS_SHOWN: AtomicU64 = AtomicU64::new(0);
+
+/// Shows `card` in place of any other, until something closes it or for as
+/// long as `limit`. Returns at once.
+pub fn show(app: &AppHandle, card: Card, limit: Option<Duration>) {
     *shown() = Some(card);
+    let number = CARDS_SHOWN.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
     // Not on this thread: building a window waits for the main thread, which
     // may be this one (see `floating_mic::sync`).
     std::thread::spawn(move || {
-        static OPENING: Mutex<()> = Mutex::new(());
-        let _one_at_a_time = OPENING.lock();
-        if !floating_mic::is_on(&app) {
-            return;
-        }
-        // Its page asks for the card now, or once it has loaded, and
-        // `place_card` then shows the window.
-        if app.get_webview_window(LABEL).is_some() {
-            let _ = app.emit_to(LABEL, CHANGED_EVENT, ());
-        } else {
-            create(&app);
+        open(&app);
+        if let Some(limit) = limit {
+            std::thread::sleep(limit);
+            if CARDS_SHOWN.load(Ordering::SeqCst) == number {
+                close(&app);
+            }
         }
     });
 }
 
+/// Its page asks for the card now, or once it has loaded, and `place_card`
+/// then shows the window.
+fn open(app: &AppHandle) {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _opening = ONE_AT_A_TIME.lock();
+    if !floating_mic::is_on(app) {
+        return;
+    }
+    if app.get_webview_window(LABEL).is_some() {
+        let _ = app.emit_to(LABEL, CHANGED_EVENT, ());
+    } else {
+        create(app);
+    }
+}
+
 /// Closes the card. Returns at once.
 pub fn close(app: &AppHandle) {
-    *shown() = None;
+    close_if(app, |_| true);
+}
+
+pub fn close_if(app: &AppHandle, matches: impl Fn(CardText) -> bool) {
+    if shown().take_if(|card| matches(card.text)).is_none() {
+        return;
+    }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         // A card shown since then stays.
@@ -364,6 +422,7 @@ pub fn press_card_button(app: AppHandle, button: CardButton) {
     }
     match button {
         CardButton::PasteAgain => crate::paste_last::paste_again(&app),
+        CardButton::BringBack | CardButton::TryAgain => crate::bring_back::request(&app, false),
         CardButton::Microphone => {
             dismiss_card(app.clone());
             crate::show_main_window(&app);
@@ -372,11 +431,12 @@ pub fn press_card_button(app: AppHandle, button: CardButton) {
     }
 }
 
-/// Ends the notice behind the card, which closes it.
+/// Closes the card, and ends the notice behind it.
 #[tauri::command]
 #[specta::specta]
 pub fn dismiss_card(app: AppHandle) {
     notices::clear(&app, NoticeSource::Dictation);
+    close(&app);
 }
 
 #[cfg(test)]
@@ -400,8 +460,27 @@ mod tests {
             // Settings can't help: Windows is blocking it.
             (NoticeCode::MicPermissionDenied, None),
         ] {
-            assert_eq!(Card::for_notice(code).button, button, "{code:?}");
+            let card = Card::for_notice(code, false);
+            assert_eq!(card.button, button, "{code:?}");
         }
+    }
+
+    #[test]
+    fn try_again_is_offered_only_while_the_recording_is_held() {
+        use CardButton::{BringBack, TryAgain};
+        for (code, button) in [
+            (NoticeCode::TranscriptionFailed, TryAgain),
+            (NoticeCode::TranscriptionOutOfMemory, TryAgain),
+            (NoticeCode::BringBackNeedsClick, BringBack),
+        ] {
+            assert_eq!(Card::for_notice(code, true).button, Some(button));
+            assert_eq!(Card::for_notice(code, false).button, None, "{code:?}");
+        }
+        // Held from before, and nothing to do with this failure.
+        assert_eq!(
+            Card::for_notice(NoticeCode::PasteFailed, true).button,
+            Some(CardButton::PasteAgain)
+        );
     }
 
     #[test]

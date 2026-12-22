@@ -525,7 +525,7 @@ impl ShortcutAction for TranscribeAction {
         debug!("TranscribeAction::start called for binding: {}", binding_id);
         *RECORDING_SINCE.lock().unwrap() = Some(start_time);
         // Aesplin: the last dictation's failure has had its say (see `card`).
-        notices::clear(app, NoticeSource::Dictation);
+        crate::card::dictation_starting(app);
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -711,7 +711,7 @@ impl ShortcutAction for TranscribeAction {
         );
     }
 
-    fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+    fn stop(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
         // Prevent a slow microphone from emitting a ready event or start chime
         // after the user has already requested stop.
         app.state::<Arc<AudioRecordingManager>>()
@@ -726,6 +726,13 @@ impl ShortcutAction for TranscribeAction {
             .unwrap()
             .map_or(Duration::ZERO, |since| stop_time - since);
         debug!("TranscribeAction::stop called for binding: {}", binding_id);
+        // Aesplin: write a recording from before instead (see `bring_back`).
+        let bringing_back = shortcut_str == crate::bring_back::SOURCE;
+        let mut brought_back = None;
+        if bringing_back {
+            RECORDING_SESSION.fetch_add(1, Ordering::SeqCst);
+            brought_back = crate::bring_back::begin(app, binding_id);
+        }
 
         let ah = app.clone();
         let rm = Arc::clone(&app.state::<Arc<AudioRecordingManager>>());
@@ -771,13 +778,29 @@ impl ShortcutAction for TranscribeAction {
             );
 
             let stop_recording_time = Instant::now();
-            if let Some(samples) = rm.stop_recording(&binding_id, cancel_generation) {
+            // Aesplin: owned by `writing`, which holds it if this is cancelled
+            // or fails.
+            let recording = if bringing_back {
+                brought_back
+            } else {
+                rm.stop_recording(&binding_id, cancel_generation)
+                    .map(|samples| crate::bring_back::Recording::new(samples, mode))
+            };
+            if let Some(recording) = recording {
+                let writing = crate::bring_back::Writing::new(&ah, recording);
+                let samples = writing.samples();
                 // Read now: by the time transcribing ends, another take may
                 // have replaced it.
-                let input_silent = rm.last_input_silent();
-                // Aesplin: see `card`.
-                let cut_short = rm.last_cut_short();
-                let nothing_heard = crate::card::nothing_heard(recorded, input_silent, cut_short);
+                // Aesplin: these are about the microphone's last recording, not
+                // one brought back, which has speech in it.
+                let input_silent = !bringing_back && rm.last_input_silent();
+                let cut_short = !bringing_back && rm.last_cut_short();
+                // See `card`.
+                let nothing_heard = if bringing_back {
+                    Some(NoticeCode::NoWordsHeard)
+                } else {
+                    crate::card::nothing_heard(recorded, input_silent, cut_short)
+                };
                 debug!(
                     "Recording stopped and samples retrieved in {:?}, sample count: {}",
                     stop_recording_time.elapsed(),
@@ -806,7 +829,7 @@ impl ShortcutAction for TranscribeAction {
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
                     let samples_for_wav = if keep.audio() {
-                        samples.clone()
+                        samples.to_vec()
                     } else {
                         Vec::new()
                     };
@@ -925,6 +948,7 @@ impl ShortcutAction for TranscribeAction {
                             };
 
                             if final_text.is_empty() {
+                                writing.done();
                                 finish_without_text(
                                     &ah,
                                     input_silent,
@@ -954,8 +978,10 @@ impl ShortcutAction for TranscribeAction {
                                             return;
                                         }
 
-                                        // Aesplin: for Paste Last Dictation, even
-                                        // if this paste fails.
+                                        // Aesplin: the text is held from here, for
+                                        // Paste Last Dictation, even if this paste
+                                        // fails.
+                                        writing.done();
                                         crate::paste_last::hold(
                                             &ah_clone,
                                             final_text.clone(),
@@ -1072,6 +1098,8 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             error!("Transcription failed: {}", err);
+                            // Aesplin: hold the recording, so that it can be tried again.
+                            writing.failed();
                             // Aesplin: out of memory gets a notice that says what to do.
                             let message = err.to_string();
                             notices::raise(
