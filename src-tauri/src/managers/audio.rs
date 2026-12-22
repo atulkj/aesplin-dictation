@@ -1175,7 +1175,8 @@ impl AudioRecordingManager {
             let sink = CaptureSink::new(
                 self.lend_vad()?,
                 vad_policy,
-                Arc::clone(&self.on_levels),
+                // Aesplin: the floating microphone shows them too.
+                crate::mic_light::watch(&self.app_handle, &self.on_levels),
                 Arc::clone(&self.on_audio),
                 ready_tx,
             );

@@ -1,5 +1,6 @@
 //! The floating microphone: a small always-on-top button, like the DragonBar
-//! microphone, that shows Aesplin is ready and turns red while dictating.
+//! microphone, that shows Aesplin is ready and turns red once it hears you
+//! (`mic_light` decides the colour).
 //!
 //! Hold it to dictate, or click it once to start and again to stop: presses
 //! go through the same path as the keyboard shortcut. The window never takes
@@ -71,10 +72,12 @@ fn saved_position_on_screen(app: &AppHandle, saved: FloatingMicPosition) -> bool
     })
 }
 
-/// Whether it is on screen, or should be.
-pub fn is_on(app: &AppHandle) -> bool {
-    let settings = get_settings(app);
-    settings.floating_mic && settings.onboarding_completed
+/// The setting, as `sync` last saw it.
+static ON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the floating microphone is on screen. Never blocks.
+pub fn is_on() -> bool {
+    ON.load(Ordering::Relaxed)
 }
 
 /// Set while a thread is building the window.
@@ -85,10 +88,9 @@ static CREATING: AtomicBool = AtomicBool::new(false);
 pub fn sync(app: &AppHandle) {
     let settings = get_settings(app);
     let existing = app.get_webview_window(LABEL);
-    match (
-        settings.floating_mic && settings.onboarding_completed,
-        existing,
-    ) {
+    let on = settings.floating_mic && settings.onboarding_completed;
+    ON.store(on, Ordering::Relaxed);
+    match (on, existing) {
         (true, None) => {
             // Never build the window on the calling thread. Synchronous
             // commands run on Windows' main thread, and building a webview

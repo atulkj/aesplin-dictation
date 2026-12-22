@@ -166,7 +166,7 @@ pub fn show(app: &AppHandle, card: Card, limit: Option<Duration>) {
 fn open(app: &AppHandle) {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _opening = ONE_AT_A_TIME.lock();
-    if !floating_mic::is_on(app) {
+    if !floating_mic::is_on() {
         return;
     }
     if app.get_webview_window(LABEL).is_some() {

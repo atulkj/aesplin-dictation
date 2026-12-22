@@ -1,28 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { commands, events, type Notice } from "@/bindings";
+import { S } from "@/aesplin/strings";
 
-type State = "idle" | "recording" | "transcribing";
+type Light = keyof typeof S.floatingMic.label.medical;
 
-type Mode = "medical" | "everyday";
+type Mode = keyof typeof S.floatingMic.label;
 
-const LABEL: Record<State, string> = {
-  idle: "Aesplin Dictation is ready. Hold to dictate, or click to start and click again to stop.",
-  recording: "Listening. Release, or click again, to stop.",
-  transcribing: "Writing…",
-};
-
-/** Everyday Dictation (letters, emails) names itself while it runs. */
-const EVERYDAY_LABEL: Record<State, string> = {
-  ...LABEL,
-  recording:
-    "Everyday Dictation is listening. Release, or click again, to stop.",
-  transcribing: "Everyday Dictation is writing…",
-};
+/** `Shown` in mic_light.rs, which decides it all. */
+interface Shown {
+  turn: number;
+  light: Light;
+  level: number;
+}
 
 /** The always-on-top microphone: grip to drag, button to dictate. */
 export const FloatingMic: React.FC = () => {
-  const [state, setState] = useState<State>("idle");
+  const [{ light, level }, setShown] = useState<Shown>({
+    turn: 0,
+    light: "ready",
+    level: 0,
+  });
   const [mode, setMode] = useState<Mode>("medical");
   const [failed, setFailed] = useState(false);
   const pressed = useRef(false);
@@ -41,13 +39,9 @@ export const FloatingMic: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    commands.isRecording().then((recording) => {
-      if (recording) setState("recording");
-    });
-    const unlisten = listen<string>("dictation-state", (event) => {
-      const next = event.payload as State;
-      if (next === "idle" || next === "recording" || next === "transcribing")
-        setState(next);
+    const unlisten = listen<Shown>("mic-light", ({ payload }) => {
+      // Never go back to an earlier dictation's state.
+      setShown((shown) => (payload.turn < shown.turn ? shown : payload));
     });
     // Sent when a dictation starts, before it shows as recording.
     const unlistenMode = listen<string>("dictation-mode", (event) => {
@@ -59,8 +53,8 @@ export const FloatingMic: React.FC = () => {
     };
   }, []);
 
-  const everyday = mode === "everyday" && state !== "idle";
-  const label = (everyday ? EVERYDAY_LABEL : LABEL)[state];
+  const everyday = mode === "everyday" && light !== "ready";
+  const label = S.floatingMic.label[mode][light];
 
   // Press and release go to the backend like the keyboard shortcut does, so
   // a short click locks dictation on and a long hold is push-to-talk.
@@ -85,7 +79,7 @@ export const FloatingMic: React.FC = () => {
   return (
     <div
       className="fm"
-      data-state={state}
+      data-light={light}
       data-everyday={everyday || undefined}
       onContextMenu={openMenu}
     >
@@ -98,6 +92,12 @@ export const FloatingMic: React.FC = () => {
         <span data-tauri-drag-region />
         <span data-tauri-drag-region />
       </div>
+      {light === "listening" && (
+        <span
+          className="fm-ring"
+          style={{ "--level": level } as React.CSSProperties}
+        />
+      )}
       <button
         type="button"
         className="fm-button"
@@ -125,7 +125,7 @@ export const FloatingMic: React.FC = () => {
             strokeLinecap="round"
           />
         </svg>
-        {state !== "idle" &&
+        {light !== "ready" &&
           (everyday ? (
             <svg className="fm-badge" viewBox="0 0 16 16" aria-hidden="true">
               <circle cx="8" cy="8" r="7" />
@@ -139,6 +139,16 @@ export const FloatingMic: React.FC = () => {
               <circle cx="11" cy="7.5" r="1.25" />
             </svg>
           ))}
+        {light === "no_sound" && (
+          <svg
+            className="fm-badge fm-alert"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="7" />
+            <path d="M8 4.2v4.6M8 11.6v.1" />
+          </svg>
+        )}
         {failed && <span className="fm-failed" aria-hidden="true" />}
       </button>
     </div>

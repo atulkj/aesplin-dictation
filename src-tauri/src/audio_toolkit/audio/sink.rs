@@ -181,7 +181,11 @@ impl Sink for CaptureSink {
         // Mono by construction: the recorder mixes down or picks one channel.
         let real = &chunk.samples[..chunk.valid_frames];
         if let Some(levels) = self.visualizer.feed(real) {
-            (self.on_levels)(levels);
+            // Aesplin: from the first real sound on, so the first level means
+            // the microphone hears (see `mic_light`). Until then all are zero.
+            if self.heard_sound {
+                (self.on_levels)(levels);
+            }
         }
 
         if self.policy == VadPolicy::Disabled {

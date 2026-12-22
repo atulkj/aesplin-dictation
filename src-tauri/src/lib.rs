@@ -29,6 +29,7 @@ mod media_pause;
 mod medical_format;
 mod memory;
 mod mic_button;
+mod mic_light;
 mod microphone_order;
 mod notices;
 mod overlay;

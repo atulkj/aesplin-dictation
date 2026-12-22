@@ -1,8 +1,9 @@
 /* The floating microphone: a grip and a round button, nothing else.
-   Colours match the main window (theme.css): blue ready, red listening,
-   amber writing. */
+   Colours match the main window (theme.css): blue ready, grey until sound
+   arrives, red listening, amber writing. */
 
 .fm {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -65,9 +66,12 @@
   bottom: -3px;
   width: 16px;
   height: 16px;
+  color: #7b8694;
+}
+.fm[data-light="listening"] .fm-badge {
   color: #dc2626;
 }
-.fm[data-state="transcribing"] .fm-badge {
+.fm[data-light="writing"] .fm-badge {
   color: #d97706;
 }
 .fm-badge circle:first-child {
@@ -110,26 +114,42 @@
   transform: scale(0.94);
 }
 
-.fm[data-state="recording"] .fm-button {
-  background: #dc2626;
-  animation: fm-pulse 1.1s ease-in-out infinite;
+.fm:is([data-light="getting_ready"], [data-light="no_sound"]) .fm-button {
+  background: #7b8694;
 }
-.fm[data-state="transcribing"] .fm-button {
+.fm[data-light="listening"] .fm-button {
+  background: #dc2626;
+}
+.fm[data-light="writing"] .fm-button {
   background: #d97706;
 }
 
-@keyframes fm-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
-  }
-  50% {
-    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0);
-  }
+/* "No sound. Is it muted?", on the button's upper right. */
+.fm-button svg.fm-alert {
+  top: -3px;
+  bottom: auto;
+  color: #1f2937;
+}
+.fm-alert path {
+  stroke-width: 2;
+}
+
+/* Behind the button: thin in a pause, wider with the voice (--level, 0 to 1).
+   At its widest it just fits the window's height. */
+.fm-ring {
+  position: absolute;
+  right: 6px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #f08c8c;
+  transform: scale(calc(1.07 + 0.17 * var(--level)));
+  transition: transform 120ms linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fm[data-state="recording"] .fm-button {
-    animation: none;
+  .fm-ring {
+    transform: scale(1.07);
+    transition: none;
   }
 }
