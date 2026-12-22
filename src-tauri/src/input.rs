@@ -267,6 +267,15 @@ pub fn send_paste_shift_insert(enigo: &mut Enigo, hold_ms: u64) -> Result<(), St
     Ok(())
 }
 
+/// Aesplin: lets go of every key Aesplin is still holding down.
+pub fn release_held_keys(enigo: &mut Enigo) {
+    for key in enigo.held().0 {
+        if let Err(e) = enigo.key(key, enigo::Direction::Release) {
+            log::warn!("Could not release {key:?}: {e}");
+        }
+    }
+}
+
 /// Pastes text directly using the enigo text method.
 /// This tries to use system input methods if possible, otherwise simulates keystrokes one by one.
 pub fn paste_text_direct(enigo: &mut Enigo, text: &str) -> Result<(), String> {
