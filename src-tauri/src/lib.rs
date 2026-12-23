@@ -869,6 +869,8 @@ pub fn run(cli_args: CliArgs) {
         .plugin(
             LogBuilder::new()
                 .level(log::LevelFilter::Trace) // Set to most verbose level globally
+                // Aesplin: enigo logs every character it types (see `privacy`).
+                .level_for(privacy::TYPING_LIBRARY, log::LevelFilter::Warn)
                 .max_file_size(500_000)
                 .rotation_strategy(RotationStrategy::KeepOne)
                 .clear_targets()
@@ -890,11 +892,11 @@ pub fn run(cli_args: CliArgs) {
                     Target::new(if let Some(data_dir) = portable::data_dir() {
                         TargetKind::Folder {
                             path: data_dir.join("logs"),
-                            file_name: Some("handy".into()),
+                            file_name: Some(privacy::LOG_NAME.into()),
                         }
                     } else {
                         TargetKind::LogDir {
-                            file_name: Some("handy".into()),
+                            file_name: Some(privacy::LOG_NAME.into()),
                         }
                     })
                     .filter(|metadata| {
@@ -986,6 +988,8 @@ pub fn run(cli_args: CliArgs) {
                 utils::gamescope_wsi_disabled_by_handy(),
             );
             system_languages::log_system_languages();
+            // Aesplin: older logs may hold dictated text.
+            privacy::delete_old_logs(app.handle());
 
             specta_builder.mount_events(app);
 

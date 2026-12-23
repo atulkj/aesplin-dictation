@@ -19,6 +19,9 @@
 //!   folder, or an external paste script. Aesplin has no setting for any of
 //!   them, and `TEXT_STAYS_LOCAL` keeps all three off even if the settings
 //!   file is edited by hand.
+//! - Dictated text stays out of the log. The typing library logs every
+//!   character it types, so its lines below a warning are dropped. Logs from
+//!   before that (`OLD_LOG_NAME`) may hold dictations and are deleted at start.
 //! - A portable copy that can't create its `Data` folder (a read-only folder
 //!   or stick) stops with a message, instead of quietly using the PC's own
 //!   storage and settings, where dictations would be kept by that copy's
@@ -38,6 +41,37 @@ use crate::settings::{get_settings, write_settings, AppSettings, PasteMethod};
 /// Dictated text never goes to a cloud service or another program: Handy's
 /// AI post-processing, transcription hook and external paste script are off.
 pub const TEXT_STAYS_LOCAL: bool = true;
+
+/// The log target of the library behind the Direct paste method. At debug
+/// level, which Aesplin's log file keeps, it logs every character it types.
+pub const TYPING_LIBRARY: &str = "enigo";
+/// The log file, without its extension.
+pub const LOG_NAME: &str = "aesplin";
+/// The log file up to 0.5.0, which may hold text typed with Direct.
+const OLD_LOG_NAME: &str = "handy";
+
+/// Deletes the logs that may hold dictated text.
+pub fn delete_old_logs(app: &AppHandle) {
+    if let Ok(dir) = crate::portable::app_log_dir(app) {
+        delete_logs_named(&dir, OLD_LOG_NAME);
+    }
+}
+
+/// Deletes `name.log` and its rotated copies (`name_<date>.log`) in `dir`.
+fn delete_logs_named(dir: &Path, name: &str) {
+    let Ok(files) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for path in files.flatten().map(|file| file.path()) {
+        let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+        let rest = file_name.strip_prefix(name);
+        if rest.is_some_and(|rest| rest.starts_with(['.', '_']) && rest.contains(".log")) {
+            if let Err(e) = std::fs::remove_file(&path) {
+                log::warn!("Could not delete an old log: {e}");
+            }
+        }
+    }
+}
 
 /// Switches off, in settings just read, the Handy features that would pass
 /// dictated text on. Not saved, so nothing in the settings file changes.
@@ -161,6 +195,25 @@ pub fn write_clipboard_text(text: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_old_logs_are_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = [
+            ("handy.log", false),
+            ("handy_2026-12-14_10-00-00.log", false),
+            ("aesplin.log", true),
+            ("handy-notes.txt", true),
+            ("handyman.log", true),
+        ];
+        for (name, _) in cases {
+            std::fs::write(dir.path().join(name), "text").unwrap();
+        }
+        delete_logs_named(dir.path(), OLD_LOG_NAME);
+        for (name, kept) in cases {
+            assert_eq!(dir.path().join(name).exists(), kept, "{name}");
+        }
+    }
 
     #[test]
     fn dictated_text_is_never_passed_on() {
