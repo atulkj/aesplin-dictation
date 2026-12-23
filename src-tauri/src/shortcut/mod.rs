@@ -175,6 +175,10 @@ pub fn change_binding(
     if binding.trim().is_empty() {
         return Err("Binding cannot be empty".to_string());
     }
+    // Aesplin: not one that Aesplin's own paste would press.
+    if id == crate::paste_last::BINDING {
+        crate::paste_last::check_shortcut(&binding)?;
+    }
 
     let mut settings = settings::get_settings(&app);
 

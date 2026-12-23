@@ -134,6 +134,8 @@ windows = { version = "0.61.3", features = [
   "Win32_Graphics_Gdi",
   # Aesplin: UI Automation reads the text before the cursor (`caret_context`).
   "Win32_UI_Accessibility",
+  # Aesplin: which keys are held down (`paste_last`).
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
 winreg = "0.55"

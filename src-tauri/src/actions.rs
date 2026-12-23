@@ -934,6 +934,14 @@ impl ShortcutAction for TranscribeAction {
                                             return;
                                         }
 
+                                        // Aesplin: for Paste Last Dictation, even
+                                        // if this paste fails.
+                                        crate::paste_last::hold(
+                                            &ah_clone,
+                                            final_text.clone(),
+                                            mode,
+                                        );
+
                                         // A new session may have taken over the
                                         // UI while this paste ran.
                                         let owns_ui =
@@ -1137,6 +1145,11 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: false,
         }) as Arc<dyn ShortcutAction>,
+    );
+    // Aesplin: Paste Last Dictation.
+    map.insert(
+        crate::paste_last::BINDING.to_string(),
+        Arc::new(crate::paste_last::PasteLastAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),

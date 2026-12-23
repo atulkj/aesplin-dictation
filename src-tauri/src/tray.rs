@@ -69,6 +69,8 @@ struct MenuInputs {
     update_checks_enabled: bool,
     /// The language submenu, when the selected model has languages to pick.
     language: Option<LanguageMenu>,
+    /// Aesplin: the dictation Paste Last Dictation would paste.
+    paste_last: Option<crate::paste_last::MenuEntry>,
 }
 
 /// What the language submenu shows: `(code, name)` entries, with codes as
@@ -388,6 +390,10 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             locale: settings.app_language,
             update_checks_enabled: settings.update_checks_enabled,
             language,
+            // Only the idle menu offers it.
+            paste_last: (!icon_state.is_busy())
+                .then(crate::paste_last::menu_entry)
+                .flatten(),
         },
     }
 }
@@ -741,6 +747,12 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         if let Some(language) = &inputs.language {
             menu.insert(&language_submenu(app, &strings, language)?, 2)?;
         }
+        // Aesplin: first, when there is a dictation to paste again.
+        if let Some(entry) = &inputs.paste_last {
+            let label = crate::paste_last::menu_label(&strings, entry);
+            let id = crate::paste_last::BINDING;
+            menu.insert(&MenuItem::with_id(app, id, label, true, None::<&str>)?, 2)?;
+        }
         menu
     };
 
@@ -1043,6 +1055,7 @@ mod tests {
             locale: "en".to_string(),
             update_checks_enabled: true,
             language: None,
+            paste_last: None,
         }
     }
 

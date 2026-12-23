@@ -1088,6 +1088,17 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_everyday_shortcut.to_string(),
         },
     );
+    // Aesplin: Paste Last Dictation.
+    bindings.insert(
+        crate::paste_last::BINDING.to_string(),
+        ShortcutBinding {
+            id: crate::paste_last::BINDING.to_string(),
+            name: "Paste Last Dictation".to_string(),
+            description: "Puts your last dictation where your cursor is, again.".to_string(),
+            default_binding: crate::paste_last::DEFAULT_SHORTCUT.to_string(),
+            current_binding: crate::paste_last::DEFAULT_SHORTCUT.to_string(),
+        },
+    );
     bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {

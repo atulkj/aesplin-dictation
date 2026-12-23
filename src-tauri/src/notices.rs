@@ -55,6 +55,9 @@ pub enum NoticeCode {
     TranscriptionOutOfMemory,
     /// Aesplin: Direct typing stopped because another window came to the front.
     TypingStopped,
+    /// Aesplin: Paste Last Dictation was chosen in the tray icon's menu, which
+    /// leaves no app in front to paste into.
+    PasteLastNeedsClick,
 }
 
 impl NoticeCode {
@@ -71,7 +74,8 @@ impl NoticeCode {
             | Self::NoModelSelected
             | Self::FileTranscriptionFailed
             | Self::TranscriptionOutOfMemory
-            | Self::TypingStopped => NoticeLevel::Error,
+            | Self::TypingStopped
+            | Self::PasteLastNeedsClick => NoticeLevel::Error,
             Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
         }
     }
@@ -93,6 +97,7 @@ impl NoticeCode {
             Self::FilePostProcessFailed => &strings.file_post_process_failed_title,
             Self::TranscriptionOutOfMemory => &strings.transcription_out_of_memory_title,
             Self::TypingStopped => &strings.typing_stopped_title,
+            Self::PasteLastNeedsClick => &strings.paste_last_needs_click_title,
         }
     }
 

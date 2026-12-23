@@ -30,6 +30,7 @@ mod mic_button;
 mod microphone_order;
 mod notices;
 mod overlay;
+mod paste_last;
 mod paste_tx;
 pub mod portable;
 #[cfg(target_os = "linux")]
@@ -280,6 +281,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             .show_menu_on_left_click(false)
             .on_tray_icon_event(|tray, event| {
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+                // Aesplin: see `paste_last`.
+                if matches!(event, TrayIconEvent::Enter { .. }) {
+                    paste_last::before_menu();
+                }
                 let opens_window = matches!(
                     event,
                     TrayIconEvent::Click {
@@ -323,6 +328,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             "copy_last_transcript" => {
                 tray::copy_last_transcript(app);
             }
+            // Aesplin: also the floating microphone's menu.
+            paste_last::BINDING => paste_last::paste(app, true),
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
                 if !transcription_manager.is_model_loaded() {

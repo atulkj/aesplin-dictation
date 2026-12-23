@@ -68,6 +68,11 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.typingStoppedTitle",
     explanation: (t) => t("errors.typingStopped"),
   },
+  // Aesplin: Paste Last Dictation, from the tray icon's menu.
+  PasteLastNeedsClick: {
+    title: "errors.pasteLastNeedsClickTitle",
+    explanation: (t) => t("errors.pasteLastNeedsClick"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];
