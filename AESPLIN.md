@@ -52,6 +52,7 @@ must leave the code as simple as it found it.
 | `src-tauri/src/media_pause.rs`                       | Pause media while dictating (Windows, off by default): pauses apps that tell Windows they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                           |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Reads it with Windows UI Automation, never logs it, and changes nothing when it can't. |
 | `src-tauri/src/paste_last.rs`                        | Paste Last Dictation: holds the last dictation in memory for 10 minutes and puts it in again at the cursor, from its shortcut or the tray icon's and floating microphone's menu.                                                                                                          |
+| `src-tauri/src/bring_back.rs`                        | Bring back a dictation: holds the recording of one that was discarded or couldn't be written in memory for 10 minutes, and writes it through `TranscribeAction::stop` as if it had just been dictated. Asked for from the card or the menu. Also takes Esc away as the discard shortcut.  |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -77,6 +78,9 @@ keep merging. Don't edit or delete them.
 4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
    minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
    same way. The text goes nowhere else.
+5. Until that point `bring_back::Writing` owns the audio. If the dictation is
+   discarded or fails, the audio is held instead, and bringing it back starts
+   again at step 1.
 
 Inside `format()`, in order: remove model markers, complete a command cut off
 at the end, take every word that is not a command out of its braces (an

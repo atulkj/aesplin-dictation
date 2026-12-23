@@ -1419,10 +1419,8 @@ impl AudioRecordingManager {
                     }
                 }
 
-                if self.was_cancelled_since(cancel_generation) {
-                    debug!("Recording stop cancelled; discarding captured samples");
-                    return None;
-                }
+                // Aesplin: a recording cancelled meanwhile is returned too, so
+                // that it can be brought back. The caller checks for a cancel.
 
                 // Pad if very short
                 let s_len = samples.len();
@@ -1447,8 +1445,10 @@ impl AudioRecordingManager {
         self.recording_active.load(Ordering::SeqCst)
     }
 
-    /// Cancel any ongoing recording without returning audio samples
-    pub fn cancel_recording(&self) {
+    /// Cancel any ongoing recording
+    /// Aesplin: and return its audio, so it can be brought back.
+    pub fn cancel_recording(&self) -> Vec<f32> {
+        let mut samples = Vec::new();
         self.invalidate_recording_readiness();
         self.cancel_generation.fetch_add(1, Ordering::AcqRel);
         let mut state = self.state.lock().unwrap();
@@ -1459,7 +1459,7 @@ impl AudioRecordingManager {
                 drop(state);
 
                 if let Some(microphone) = self.recorder.lock().unwrap().as_ref() {
-                    let _ = self.collect_recording(microphone); // Discard the result
+                    samples = self.collect_recording(microphone);
                 }
 
                 *self.is_recording.lock().unwrap() = false;
@@ -1478,6 +1478,7 @@ impl AudioRecordingManager {
             }
             RecordingState::Idle => {}
         }
+        samples
     }
 }
 

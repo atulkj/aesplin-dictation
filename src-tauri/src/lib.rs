@@ -5,6 +5,7 @@ mod audio_feedback;
 pub mod audio_toolkit;
 mod auto_punctuation;
 mod autostart;
+mod bring_back;
 mod card;
 // Aesplin: fits a dictation to the text before the cursor.
 mod caret_context;
@@ -284,7 +285,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
                 // Aesplin: see `paste_last`.
                 if matches!(event, TrayIconEvent::Enter { .. }) {
-                    paste_last::before_menu();
+                    paste_last::before_menu(tray.app_handle());
                 }
                 let opens_window = matches!(
                     event,
@@ -331,6 +332,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             // Aesplin: also the floating microphone's menu.
             paste_last::BINDING => paste_last::paste(app, true),
+            bring_back::MENU_ID => bring_back::request(app),
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
                 if !transcription_manager.is_model_loaded() {
@@ -349,6 +351,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
                 // Use centralized cancellation that handles all operations
                 cancel_current_operation(app);
+                // Aesplin: the next text shouldn't go to the menu's window.
+                let app = app.clone();
+                std::thread::spawn(move || paste_last::leave_menu(&app));
             }
             "quit" => {
                 app.exit(0);

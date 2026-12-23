@@ -10,8 +10,10 @@
 //!   Dictation keeps text only, or nothing on a portable copy, since that
 //!   carries its unencrypted data folder wherever the USB stick goes.
 //! - The last dictation, of either mode, is held in memory for 10 minutes and
-//!   never saved, so that it can be pasted again (see `paste_last`).
-//! - `delete_all_history` forgets that one, and empties History and the
+//!   never saved, so that it can be pasted again (see `paste_last`). So is the
+//!   recording of a dictation that was discarded or couldn't be written, so
+//!   that it can be brought back (see `bring_back`).
+//! - `delete_all_history` forgets both, and empties History and the
 //!   recordings folder now.
 //! - On Windows, text Aesplin puts on the clipboard is marked so that it stays
 //!   out of clipboard history (Win+V) and cloud clipboard sync. It is not
@@ -72,6 +74,18 @@ fn delete_logs_named(dir: &Path, name: &str) {
             if let Err(e) = std::fs::remove_file(&path) {
                 log::warn!("Could not delete an old log: {e}");
             }
+        }
+    }
+}
+
+/// A dictation's audio file, deleted unless a History entry takes it: History
+/// would never show or delete one without an entry.
+pub struct UnsavedAudio(pub Option<std::path::PathBuf>);
+
+impl Drop for UnsavedAudio {
+    fn drop(&mut self) {
+        if let Some(path) = self.0.take() {
+            let _ = std::fs::remove_file(path);
         }
     }
 }
@@ -171,15 +185,16 @@ pub fn change_keep_dictations_setting(app: AppHandle, mode: DictationMode, keep:
 }
 
 /// Deletes every History entry and every file in the recordings folder, and
-/// forgets the last dictation.
+/// forgets the last dictation and the last discarded recording.
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_all_history(
     app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
 ) -> Result<(), String> {
-    // First, so that it is gone even if deleting History fails.
+    // First, so that they are gone even if deleting History fails.
     crate::paste_last::forget(&app);
+    crate::bring_back::forget(&app);
     history_manager.delete_all().map_err(|e| e.to_string())
 }
 

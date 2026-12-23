@@ -1121,7 +1121,7 @@ async pressCardButton(button: CardButton) : Promise<void> {
     await TAURI_INVOKE("press_card_button", { button });
 },
 /**
- * Ends the notice behind the card, which closes it.
+ * Closes the card, and ends the notice behind it.
  */
 async dismissCard() : Promise<void> {
     await TAURI_INVOKE("dismiss_card");
@@ -1191,7 +1191,7 @@ async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> 
 },
 /**
  * Deletes every History entry and every file in the recordings folder, and
- * forgets the last dictation.
+ * forgets the last dictation and the last discarded recording.
  */
 async deleteAllHistory() : Promise<Result<null, string>> {
     try {
@@ -1418,12 +1418,17 @@ export type AutoUnavailableReason =
 { kind: "no_match" }
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
-export type Card = { text: NoticeCode; button: CardButton | null }
+export type Card = { text: CardText; button: CardButton | null }
 export type CardButton = "PasteAgain" | 
 /**
  * Opens Settings at the microphone.
  */
-"Microphone"
+"Microphone" | 
+/**
+ * Both write the held recording (`bring_back.rs`).
+ */
+"BringBack" | "TryAgain"
+export type CardText = NoticeCode | Message
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -1553,6 +1558,10 @@ export type ListedMicrophone = { name: string;
 state: MicrophoneState | null }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 /**
+ * What the card can say besides a notice.
+ */
+export type Message = "DiscardedMedical" | "DiscardedEveryday" | "WritingItNow"
+/**
  * A learned microphone button: which device, and which bit of its input
  * report is the button.
  */
@@ -1636,7 +1645,7 @@ export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedEl
  */
 "TranscriptionOutOfMemory" | 
 /**
- * Aesplin: Direct typing stopped because another window came to the front.
+ * Aesplin: Direct typing stopped partway, so part of the text went in.
  */
 "TypingStopped" | 
 /**
@@ -1654,9 +1663,15 @@ export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedEl
  */
 "MicrophoneStopped" | 
 /**
- * Aesplin: the text to paste again is no longer held.
+ * Aesplin: the text to paste again, or the recording to bring back, is no
+ * longer held.
  */
-"NothingHeld"
+"NothingHeld" | 
+/**
+ * Aesplin: Bring Back Last Recording was chosen in the tray icon's menu,
+ * which leaves no app in front to paste into.
+ */
+"BringBackNeedsClick"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.

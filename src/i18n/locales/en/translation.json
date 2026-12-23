@@ -5,10 +5,12 @@
     "copyLastTranscript": "Copy Last Dictation",
     "pasteLastMedical": "Paste Last Dictation (Medical, {time})",
     "pasteLastEveryday": "Paste Last Dictation (Everyday, {time})",
+    "bringBackMedical": "Bring Back Last Recording (Medical, {time})",
+    "bringBackEveryday": "Bring Back Last Recording (Everyday, {time})",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",
-    "cancel": "Cancel",
+    "cancel": "Discard Dictation",
     "secureInputWarning": "⚠ Shortcuts blocked by Secure Input",
     "language": "Language",
     "autoLanguage": "Auto",
@@ -982,8 +984,10 @@
     "noWordsHeard": "Your dictation had no words in it. Check that the right microphone is chosen in Settings and that it is close to you.",
     "microphoneStoppedTitle": "Microphone Stopped",
     "microphoneStopped": "The microphone stopped while you were dictating, so the end may be missing. Check your text, and that the microphone is plugged in.",
-    "nothingHeldTitle": "Nothing Left to Paste",
-    "nothingHeld": "A dictation can be pasted again for only 10 minutes. Please dictate it again."
+    "nothingHeldTitle": "Dictation No Longer Held",
+    "nothingHeld": "It is held for only 10 minutes. Please dictate it again.",
+    "bringBackNeedsClickTitle": "Not Written Yet",
+    "bringBackNeedsClick": "Click where the text should go, then right-click the floating microphone and choose Bring Back Last Recording."
   },
   "notices": {
     "errorOne": "{{n}} error",

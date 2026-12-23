@@ -113,6 +113,12 @@ static RECORDING_SESSION: AtomicU64 = AtomicU64::new(0);
 /// Aesplin: when the current (or last) recording started.
 static RECORDING_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 
+/// Aesplin: how long ago that was.
+pub fn recorded() -> Duration {
+    let since = *RECORDING_SINCE.lock().unwrap();
+    since.map_or(Duration::ZERO, |since| since.elapsed())
+}
+
 /// Drop guard that finishes the transcription pipeline, including immediate
 /// model unloading on early exits.
 struct FinishGuard(AppHandle, Arc<TranscriptionManager>);
@@ -525,7 +531,7 @@ impl ShortcutAction for TranscribeAction {
         debug!("TranscribeAction::start called for binding: {}", binding_id);
         *RECORDING_SINCE.lock().unwrap() = Some(start_time);
         // Aesplin: the last dictation's failure has had its say (see `card`).
-        notices::clear(app, NoticeSource::Dictation);
+        crate::card::dictation_starting(app);
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -711,7 +717,7 @@ impl ShortcutAction for TranscribeAction {
         );
     }
 
-    fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+    fn stop(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
         // Prevent a slow microphone from emitting a ready event or start chime
         // after the user has already requested stop.
         app.state::<Arc<AudioRecordingManager>>()
@@ -721,11 +727,15 @@ impl ShortcutAction for TranscribeAction {
         shortcut::unregister_cancel_shortcut(app);
 
         let stop_time = Instant::now();
-        let recorded = RECORDING_SINCE
-            .lock()
-            .unwrap()
-            .map_or(Duration::ZERO, |since| stop_time - since);
+        let recorded = recorded(); // Aesplin
         debug!("TranscribeAction::stop called for binding: {}", binding_id);
+        // Aesplin: write a recording from before instead (see `bring_back`).
+        let bringing_back = shortcut_str == crate::bring_back::SOURCE;
+        let mut brought_back = None;
+        if bringing_back {
+            RECORDING_SESSION.fetch_add(1, Ordering::SeqCst);
+            brought_back = crate::bring_back::begin(app, binding_id);
+        }
 
         let ah = app.clone();
         let rm = Arc::clone(&app.state::<Arc<AudioRecordingManager>>());
@@ -771,13 +781,29 @@ impl ShortcutAction for TranscribeAction {
             );
 
             let stop_recording_time = Instant::now();
-            if let Some(samples) = rm.stop_recording(&binding_id, cancel_generation) {
+            // Aesplin: owned by `writing`, which holds it if this is cancelled
+            // or fails.
+            let recording = if bringing_back {
+                brought_back
+            } else {
+                rm.stop_recording(&binding_id, cancel_generation)
+                    .map(|samples| crate::bring_back::Recording::new(samples, mode, recorded))
+            };
+            if let Some(recording) = recording {
+                let writing = crate::bring_back::Writing::new(&ah, recording);
+                let samples = writing.samples();
                 // Read now: by the time transcribing ends, another take may
                 // have replaced it.
-                let input_silent = rm.last_input_silent();
-                // Aesplin: see `card`.
-                let cut_short = rm.last_cut_short();
-                let nothing_heard = crate::card::nothing_heard(recorded, input_silent, cut_short);
+                // Aesplin: these are about the microphone's last recording, not
+                // one brought back, which has speech in it.
+                let input_silent = !bringing_back && rm.last_input_silent();
+                let cut_short = !bringing_back && rm.last_cut_short();
+                // See `card`.
+                let nothing_heard = if bringing_back {
+                    Some(NoticeCode::NoWordsHeard)
+                } else {
+                    crate::card::nothing_heard(recorded, input_silent, cut_short)
+                };
                 debug!(
                     "Recording stopped and samples retrieved in {:?}, sample count: {}",
                     stop_recording_time.elapsed(),
@@ -806,7 +832,7 @@ impl ShortcutAction for TranscribeAction {
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
                     let samples_for_wav = if keep.audio() {
-                        samples.clone()
+                        samples.to_vec()
                     } else {
                         Vec::new()
                     };
@@ -849,6 +875,10 @@ impl ShortcutAction for TranscribeAction {
                             false
                         }
                     };
+
+                    // Aesplin: deletes the audio again if no History entry gets it.
+                    let mut unsaved_audio =
+                        crate::privacy::UnsavedAudio(keep.audio().then_some(wav_path_for_verify));
 
                     if rm.was_cancelled_since(cancel_generation) {
                         debug!("Transcription operation cancelled before output handling");
@@ -897,7 +927,11 @@ impl ShortcutAction for TranscribeAction {
                             // Save to history if WAV was saved
                             // Aesplin: or if only text is kept, in which case
                             // `file_name` names a file that was never written.
-                            if wav_saved || keep == crate::privacy::KeepDictations::TextOnly {
+                            // Nothing if all was deleted since it was dictated.
+                            let dictated = writing.since();
+                            if (wav_saved || keep == crate::privacy::KeepDictations::TextOnly)
+                                && !crate::paste_last::was_forgotten(dictated)
+                            {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
@@ -907,6 +941,8 @@ impl ShortcutAction for TranscribeAction {
                                     language,
                                 ) {
                                     error!("Failed to save history entry: {}", err);
+                                } else {
+                                    unsaved_audio.0 = None;
                                 }
                             }
 
@@ -925,6 +961,7 @@ impl ShortcutAction for TranscribeAction {
                             };
 
                             if final_text.is_empty() {
+                                writing.done();
                                 finish_without_text(
                                     &ah,
                                     input_silent,
@@ -954,12 +991,15 @@ impl ShortcutAction for TranscribeAction {
                                             return;
                                         }
 
-                                        // Aesplin: for Paste Last Dictation, even
-                                        // if this paste fails.
+                                        // Aesplin: the text is held from here, for
+                                        // Paste Last Dictation, even if this paste
+                                        // fails.
+                                        writing.done();
                                         crate::paste_last::hold(
                                             &ah_clone,
                                             final_text.clone(),
                                             mode,
+                                            dictated,
                                         );
 
                                         // A new session may have taken over the
@@ -968,56 +1008,61 @@ impl ShortcutAction for TranscribeAction {
                                             || RECORDING_SESSION.load(Ordering::SeqCst) == session;
                                         // Aesplin: capitalise and space the dictation to
                                         // fit the text before the cursor.
-                                        let final_text =
-                                            crate::caret_context::fit_to_caret(final_text);
-                                        let (outcome, notice) =
-                                            match utils::paste(final_text, ah_clone.clone()) {
-                                                Ok(utils::PasteOutcome::Pasted) => {
-                                                    debug!(
-                                                        "Text pasted successfully in {:?}",
-                                                        paste_time.elapsed()
+                                        // Not into the window of a menu just used.
+                                        let pasted = if crate::paste_last::leave_menu(&ah_clone) {
+                                            let final_text =
+                                                crate::caret_context::fit_to_caret(final_text);
+                                            utils::paste(final_text, ah_clone.clone())
+                                        } else {
+                                            Err(crate::paste_last::NO_APP.into())
+                                        };
+                                        let (outcome, notice) = match pasted {
+                                            Ok(utils::PasteOutcome::Pasted) => {
+                                                debug!(
+                                                    "Text pasted successfully in {:?}",
+                                                    paste_time.elapsed()
+                                                );
+                                                // Leave a newer session's notice alone.
+                                                if owns_ui() {
+                                                    notices::clear(
+                                                        &ah_clone,
+                                                        NoticeSource::Dictation,
                                                     );
-                                                    // Leave a newer session's notice alone.
-                                                    if owns_ui() {
-                                                        notices::clear(
-                                                            &ah_clone,
-                                                            NoticeSource::Dictation,
-                                                        );
-                                                    }
-                                                    let notice = post_process_failed.then(|| {
-                                                        Notice::new(
-                                                            NoticeCode::PostProcessFailed,
-                                                            NoticeSource::Dictation,
-                                                        )
-                                                    });
-                                                    // Aesplin: its end may be missing.
-                                                    let notice = notice.or(cut_short.then(|| {
-                                                        Notice::new(
-                                                            NoticeCode::MicrophoneStopped,
-                                                            NoticeSource::Dictation,
-                                                        )
-                                                    }));
-                                                    (TranscriptionOutcome::Typed, notice)
                                                 }
-                                                Ok(utils::PasteOutcome::Blocked) => (
+                                                let notice = post_process_failed.then(|| {
+                                                    Notice::new(
+                                                        NoticeCode::PostProcessFailed,
+                                                        NoticeSource::Dictation,
+                                                    )
+                                                });
+                                                // Aesplin: its end may be missing.
+                                                let notice = notice.or(cut_short.then(|| {
+                                                    Notice::new(
+                                                        NoticeCode::MicrophoneStopped,
+                                                        NoticeSource::Dictation,
+                                                    )
+                                                }));
+                                                (TranscriptionOutcome::Typed, notice)
+                                            }
+                                            Ok(utils::PasteOutcome::Blocked) => (
+                                                TranscriptionOutcome::Failed,
+                                                Some(Notice::new(
+                                                    NoticeCode::PasteBlockedElevated,
+                                                    NoticeSource::Dictation,
+                                                )),
+                                            ),
+                                            Err(e) => {
+                                                error!("Failed to paste transcription: {}", e);
+                                                (
                                                     TranscriptionOutcome::Failed,
                                                     Some(Notice::new(
-                                                        NoticeCode::PasteBlockedElevated,
+                                                        // Aesplin: or Typing Stopped.
+                                                        NoticeCode::for_paste_error(&e),
                                                         NoticeSource::Dictation,
                                                     )),
-                                                ),
-                                                Err(e) => {
-                                                    error!("Failed to paste transcription: {}", e);
-                                                    (
-                                                        TranscriptionOutcome::Failed,
-                                                        Some(Notice::new(
-                                                            // Aesplin: or Typing Stopped.
-                                                            NoticeCode::for_paste_error(&e),
-                                                            NoticeSource::Dictation,
-                                                        )),
-                                                    )
-                                                }
-                                            };
+                                                )
+                                            }
+                                        };
                                         match (owns_ui(), notice) {
                                             (true, Some(notice)) => {
                                                 notices::raise(&ah_clone, notice)
@@ -1072,6 +1117,9 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             error!("Transcription failed: {}", err);
+                            let dictated = writing.since();
+                            // Aesplin: hold the recording, so that it can be tried again.
+                            writing.failed();
                             // Aesplin: out of memory gets a notice that says what to do.
                             let message = err.to_string();
                             notices::raise(
@@ -1083,7 +1131,7 @@ impl ShortcutAction for TranscribeAction {
                                 .with_detail(message),
                             );
                             // Save entry with empty text so user can retry
-                            if wav_saved {
+                            if wav_saved && !crate::paste_last::was_forgotten(dictated) {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
@@ -1093,6 +1141,8 @@ impl ShortcutAction for TranscribeAction {
                                     None,
                                 ) {
                                     error!("Failed to save failed history entry: {}", save_err);
+                                } else {
+                                    unsaved_audio.0 = None;
                                 }
                             }
                             set_tray_state(&ah, TrayIconState::Idle);

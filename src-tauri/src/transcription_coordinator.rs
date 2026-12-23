@@ -224,8 +224,14 @@ enum Effect {
 /// Commands processed sequentially by the coordinator thread.
 enum Command {
     Input(InputEvent),
-    Cancel { recording_was_active: bool },
+    Cancel {
+        recording_was_active: bool,
+    },
     ProcessingFinished,
+    /// Aesplin: write a recording from before (see `bring_back`).
+    BringBack {
+        binding_id: &'static str,
+    },
 }
 
 /// Decide whether a key-up should be deferred (so auto-repeat can cancel it)
@@ -615,6 +621,17 @@ impl CoordinatorState {
         ))
     }
 
+    /// Aesplin: a held recording goes on as one that has just stopped, unless
+    /// a dictation is in progress.
+    fn on_bring_back(&mut self, binding_id: &str) -> Option<Effect> {
+        (self.stage == Stage::Idle).then(|| {
+            self.begin_processing(
+                binding_id.to_string(),
+                crate::bring_back::SOURCE.to_string(),
+            )
+        })
+    }
+
     /// Reconcile the optimistic `Stage::Recording` after the executor reports
     /// whether recording actually began (microphone access can be denied).
     fn on_start_result(&mut self, binding_id: &str, started: bool) {
@@ -732,6 +749,11 @@ impl TranscriptionCoordinator {
                                 emit_recording_phase(&app, RecordingPhase::Cancelled);
                             }
                         }
+                        Command::BringBack { binding_id } => {
+                            if let Some(effect) = state.on_bring_back(binding_id) {
+                                run_effect(&app, &mut state, effect);
+                            }
+                        }
                         Command::ProcessingFinished => {
                             if let Some(effect) = state.on_processing_finished() {
                                 run_effect(&app, &mut state, effect);
@@ -819,6 +841,13 @@ impl TranscriptionCoordinator {
             })
             .is_err()
         {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
+    /// Aesplin: writes the held recording, if no dictation is in progress.
+    pub fn bring_back(&self, binding_id: &'static str) {
+        if self.tx.send(Command::BringBack { binding_id }).is_err() {
             warn!("Transcription coordinator channel closed");
         }
     }
@@ -1199,6 +1228,32 @@ mod tests {
             matches!(effect, Some(Effect::Start { .. })),
             "remembered press should start once the pipeline drains"
         );
+    }
+
+    /// Aesplin: a held recording is written only when nothing else is going
+    /// on, and then counts as a dictation being written.
+    #[test]
+    fn a_recording_is_brought_back_only_when_idle() {
+        let now = Instant::now();
+        let mut state = CoordinatorState::new();
+        let effect = state.on_bring_back(BINDING);
+        assert!(matches!(
+            effect,
+            Some(Effect::Stop { hotkey_string, .. }) if hotkey_string == crate::bring_back::SOURCE
+        ));
+        assert_eq!(state.stage, Stage::Processing);
+
+        // Asking twice writes it once, and a dictation waits its turn.
+        assert!(state.on_bring_back(BINDING).is_none());
+        assert!(state.on_input(ptt_input(true), now).is_none());
+        assert!(matches!(
+            state.on_processing_finished(),
+            Some(Effect::Start { .. })
+        ));
+
+        // Recording now.
+        assert!(state.on_bring_back(BINDING).is_none());
+        assert!(matches!(state.stage, Stage::Recording(_)), "left alone");
     }
 
     /// Two toggle presses inside one busy window net to no-op: nothing starts
