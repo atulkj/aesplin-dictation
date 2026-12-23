@@ -37,7 +37,13 @@ fn with_enigo<T: Send + 'static>(
                     .0
                     .lock()
                     .map_err(|e| format!("Failed to lock Enigo: {}", e))?;
-                f(&mut enigo)
+                let result = f(&mut enigo);
+                // Aesplin: a paste that failed partway must not leave Ctrl or
+                // Shift held down.
+                if result.is_err() {
+                    input::release_held_keys(&mut enigo);
+                }
+                result
             })();
             let _ = tx.send(result);
         })
@@ -66,6 +72,34 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
         .clipboard()
         .write_text(text)
         .map_err(|e| format!("Failed to write to clipboard: {}", e))
+}
+
+/// Aesplin: puts the old clipboard back, trying again while another program has
+/// the clipboard open. Otherwise the dictation would stay on it, and could be
+/// pasted later into another chart. Stops if something else was copied
+/// meanwhile, so that isn't replaced.
+fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
+    const TRIES: u32 = 10;
+    let before = clipboard_changes();
+    for attempt in 1..=TRIES {
+        match write() {
+            Ok(()) => return,
+            Err(e) if attempt == TRIES => log::warn!("Could not restore the clipboard: {e}"),
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+        if clipboard_changes() != before {
+            return;
+        }
+    }
+}
+
+/// Windows counts every change to the clipboard.
+fn clipboard_changes() -> u32 {
+    #[cfg(target_os = "windows")]
+    // SAFETY: it only reads the count.
+    return unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() };
+    #[cfg(not(target_os = "windows"))]
+    0
 }
 
 fn finish_clipboard_paste(
@@ -157,13 +191,13 @@ fn paste_via_clipboard(
         // an image is only restored when the clipboard held no text at all, which is
         // the case that used to silently wipe screenshots.
         if let Some(clipboard_content) = saved_text {
-            let _ = write_text_to_clipboard(app_handle, &clipboard_content);
+            restore_with_retries(|| write_text_to_clipboard(app_handle, &clipboard_content));
         } else if let Some(image) = saved_image {
             info!("Restoring image to clipboard");
-            let _ = clipboard.write_image(&image);
+            restore_with_retries(|| clipboard.write_image(&image).map_err(|e| e.to_string()));
         } else {
             // Nothing was there to begin with — don't leave the transcription behind.
-            let _ = clipboard.clear();
+            restore_with_retries(|| clipboard.clear().map_err(|e| e.to_string()));
         }
         #[cfg(target_os = "linux")]
         if let Some(saved) = saved_primary {
@@ -1080,6 +1114,22 @@ mod tests {
             "IMPRESSION: normal.\r\n\r\nPLAN:"
         );
         assert_eq!(windows_line_endings("a\r\nb\nc"), "a\r\nb\r\nc");
+    }
+
+    #[test]
+    fn a_busy_clipboard_is_restored_once_it_is_free() {
+        for (busy_for, tries) in [(0, 1), (2, 3), (99, 10)] {
+            let tried = Cell::new(0);
+            restore_with_retries(|| {
+                tried.set(tried.get() + 1);
+                if tried.get() > busy_for {
+                    Ok(())
+                } else {
+                    Err("in use".into())
+                }
+            });
+            assert_eq!(tried.get(), tries);
+        }
     }
 
     #[cfg(target_os = "linux")]
