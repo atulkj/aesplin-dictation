@@ -235,11 +235,8 @@ pub async fn get_available_microphones() -> Result<Vec<AudioDevice>, String> {
 #[specta::specta]
 pub async fn set_selected_microphone(app: AppHandle, device_name: String) -> Result<(), String> {
     let mut settings = get_settings(&app);
-    settings.selected_microphone = if device_name == "default" {
-        None
-    } else {
-        Some(device_name)
-    };
+    // Aesplin: the choice goes first in the list of microphones.
+    crate::microphone_order::put_first(&mut settings, device_name);
     write_settings(&app, settings);
 
     // Update the audio manager to use the new device. update_selected_device

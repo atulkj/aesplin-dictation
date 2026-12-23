@@ -96,6 +96,14 @@ The installer also offers a portable install on its second page.
   ignore Ctrl+V), change **Settings → Putting text into other apps** to
   **Paste with Shift+Insert** or **Direct**, which types the text instead.
 
+### Choosing microphones
+
+In **Settings → Microphone and sound**, list your microphones in the order you
+prefer. Aesplin uses the first one that is plugged in, and the Windows default
+when none is. Unplugging one doesn't change the list: plug it back in, and the
+next dictation uses it again. While your first choice isn't in use, the
+**Dictate** tab says which microphone is.
+
 ### Dictation microphones
 
 In **Settings → Floating microphone and record button → Microphone button**,

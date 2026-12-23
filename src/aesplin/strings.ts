@@ -209,6 +209,29 @@ export const S = {
     recommended: "Recommended",
   },
 
+  microphones: {
+    title: "Microphones, in order",
+    note: "Aesplin uses the first one that is plugged in.",
+    windowsDefault: "Windows default",
+    alwaysLast: "Always last",
+    states: {
+      in_use: "In use",
+      plugged_in: "Plugged in",
+      not_plugged_in: "Not plugged in",
+      would_not_open: "Couldn't be opened",
+    },
+    moveUp: (name: string) => `Move ${name} up`,
+    moveDown: (name: string) => `Move ${name} down`,
+    remove: (name: string) => `Remove ${name}`,
+    add: "Add a microphone",
+    noneToAdd: "No other microphone is plugged in.",
+    cantList:
+      "Windows couldn't say which microphones are plugged in. Try again in a moment.",
+    noMicrophone: "No microphone is plugged in.",
+    usingInstead: (used: string | null, first: string, pluggedIn: boolean) =>
+      `Using ${used ?? "the Windows default microphone"}. ${first} ${pluggedIn ? "couldn't be opened" : "isn't plugged in"}.`,
+  },
+
   floatingMic: {
     title: "Floating microphone",
     description:

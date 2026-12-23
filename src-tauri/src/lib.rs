@@ -27,6 +27,7 @@ mod media_pause;
 mod medical_format;
 mod memory;
 mod mic_button;
+mod microphone_order;
 mod notices;
 mod overlay;
 mod paste_tx;
@@ -836,6 +837,8 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_replacements_setting,
             dictation_modes::preview_replacements,
             privacy::delete_all_history,
+            microphone_order::get_microphone_order,
+            microphone_order::change_microphone_order,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

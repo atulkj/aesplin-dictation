@@ -625,6 +625,11 @@ pub struct AppSettings {
     /// applied after all formatting (see `replacements`). Empty by default.
     #[serde(default)]
     pub replacements: Vec<crate::replacements::Replacement>,
+    /// Aesplin: microphones in the order to use them (see
+    /// `microphone_order`). `selected_microphone` is always the first. Empty
+    /// means the Windows default.
+    #[serde(default)]
+    pub microphones: Vec<String>,
 }
 
 fn default_mic_button_activation() -> ShortcutActivation {
@@ -1183,6 +1188,7 @@ pub fn get_default_settings() -> AppSettings {
         medical_auto_punctuation: false,
         pause_media_while_dictating: false,
         replacements: Vec::new(),
+        microphones: Vec::new(),
     }
 }
 
@@ -1377,6 +1383,11 @@ fn apply_settings_migrations(
     // Aesplin: one word list, exact matches only (see `replacements`).
     if crate::replacements::take_over_words(&mut settings.custom_words, &mut settings.replacements)
     {
+        updated = true;
+    }
+
+    // Aesplin: the one chosen microphone becomes a list (see `microphone_order`).
+    if crate::microphone_order::migrate(settings) {
         updated = true;
     }
 
@@ -1836,6 +1847,12 @@ mod tests {
         // matching legacy mode rather than the new hold-or-toggle default.
         assert_eq!(settings.shortcut_activation, ShortcutActivation::Toggle);
         assert_eq!(settings.transcribe_gpu_device, None);
+        // Aesplin: the one microphone becomes a list, and stays selected.
+        assert_eq!(settings.microphones, ["MacBook Pro Microphone"]);
+        assert_eq!(
+            settings.selected_microphone.as_deref(),
+            Some("MacBook Pro Microphone")
+        );
     }
 
     #[test]
