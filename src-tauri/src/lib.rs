@@ -5,6 +5,7 @@ mod audio_feedback;
 pub mod audio_toolkit;
 mod auto_punctuation;
 mod autostart;
+mod card;
 // Aesplin: fits a dictation to the text before the cursor.
 mod caret_context;
 mod catalog;
@@ -834,6 +835,10 @@ pub fn run(cli_args: CliArgs) {
             floating_mic::floating_mic_press,
             floating_mic::change_floating_mic_setting,
             floating_mic::reset_floating_mic_position,
+            card::current_card,
+            card::place_card,
+            card::press_card_button,
+            card::dismiss_card,
             privacy::change_keep_dictations_setting,
             dictation_modes::change_everyday_model_setting,
             dictation_modes::change_mic_button_mode_setting,

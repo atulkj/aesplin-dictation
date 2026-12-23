@@ -620,6 +620,9 @@ pub struct AudioRecordingManager {
     cached_device: Arc<Mutex<Option<(String, String)>>>,
     /// The last recording was all-zero samples, not just audio without speech.
     last_input_silent: Arc<AtomicBool>,
+    /// Aesplin: the last recording ended before it was stopped, such as when
+    /// the microphone was unplugged.
+    last_cut_short: Arc<AtomicBool>,
 }
 
 impl AudioRecordingManager {
@@ -662,6 +665,7 @@ impl AudioRecordingManager {
             capture_generation: Arc::new(AtomicU64::new(0)),
             cached_device: Arc::new(Mutex::new(None)),
             last_input_silent: Arc::new(AtomicBool::new(false)),
+            last_cut_short: Arc::new(AtomicBool::new(false)),
         };
 
         // Always-on?  Open immediately.
@@ -1054,7 +1058,12 @@ impl AudioRecordingManager {
     /// Stops the recording on `microphone`, returning its audio and taking
     /// back the detector it borrowed.
     fn collect_recording(&self, microphone: &OpenMicrophone) -> Vec<f32> {
-        match microphone.recorder.stop() {
+        let stopped = microphone.recorder.stop();
+        self.last_cut_short.store(
+            !matches!(&stopped, Ok(s) if matches!(s.end_reason, EndReason::StopCalled)),
+            Ordering::Release,
+        );
+        match stopped {
             Ok(stopped) => {
                 match &stopped.end_reason {
                     EndReason::StopCalled => {}
@@ -1345,6 +1354,11 @@ impl AudioRecordingManager {
     /// Whether the last stopped recording's device sent only digital silence.
     pub fn last_input_silent(&self) -> bool {
         self.last_input_silent.load(Ordering::Acquire)
+    }
+
+    /// Aesplin: whether the last recording ended before it was stopped.
+    pub fn last_cut_short(&self) -> bool {
+        self.last_cut_short.load(Ordering::Acquire)
     }
 
     pub fn was_cancelled_since(&self, generation: u64) -> bool {

@@ -83,6 +83,26 @@
   stroke-linejoin: round;
 }
 
+/* The last dictation didn't go in: a red "!" on the button's upper right,
+   until the card's Dismiss or the next dictation. */
+.fm-failed {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #dc2626;
+  font:
+    700 11px/14px system-ui,
+    "Segoe UI",
+    sans-serif;
+}
+.fm-failed::before {
+  content: "!";
+}
+
 .fm-button:hover {
   background: #1a62bb;
 }

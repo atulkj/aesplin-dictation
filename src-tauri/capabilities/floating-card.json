@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "floating-card",
+  "description": "The card beside the floating microphone: it only hears that the card changed",
+  "windows": ["floating_card"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

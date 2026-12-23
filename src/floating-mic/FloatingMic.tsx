@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { commands } from "@/bindings";
+import { commands, events, type Notice } from "@/bindings";
 
 type State = "idle" | "recording" | "transcribing";
 
@@ -24,7 +24,21 @@ const EVERYDAY_LABEL: Record<State, string> = {
 export const FloatingMic: React.FC = () => {
   const [state, setState] = useState<State>("idle");
   const [mode, setMode] = useState<Mode>("medical");
+  const [failed, setFailed] = useState(false);
   const pressed = useRef(false);
+
+  // The "!", until the last dictation's failure is dismissed (see card.rs).
+  useEffect(() => {
+    const show = (notices: Notice[]) =>
+      setFailed(notices.some((notice) => notice.source === "dictation"));
+    const unlisten = events.noticesChanged.listen((event) =>
+      show(event.payload.notices),
+    );
+    unlisten.then(commands.getActiveNotices).then(show);
+    return () => {
+      unlisten.then((u) => u());
+    };
+  }, []);
 
   useEffect(() => {
     commands.isRecording().then((recording) => {
@@ -125,6 +139,7 @@ export const FloatingMic: React.FC = () => {
               <circle cx="11" cy="7.5" r="1.25" />
             </svg>
           ))}
+        {failed && <span className="fm-failed" aria-hidden="true" />}
       </button>
     </div>
   );

@@ -1102,6 +1102,31 @@ async resetFloatingMicPosition() : Promise<void> {
     await TAURI_INVOKE("reset_floating_mic_position");
 },
 /**
+ * The card to show, if any.
+ */
+async currentCard() : Promise<Card | null> {
+    return await TAURI_INVOKE("current_card");
+},
+/**
+ * The page has drawn the card, `height` CSS pixels tall: puts the window
+ * beside the microphone, at that size.
+ */
+async placeCard(height: number) : Promise<void> {
+    await TAURI_INVOKE("place_card", { height });
+},
+/**
+ * The card's button was pressed. Ignored if the card has changed since.
+ */
+async pressCardButton(button: CardButton) : Promise<void> {
+    await TAURI_INVOKE("press_card_button", { button });
+},
+/**
+ * Ends the notice behind the card, which closes it.
+ */
+async dismissCard() : Promise<void> {
+    await TAURI_INVOKE("dismiss_card");
+},
+/**
  * Sets what each dictation in `mode` keeps in History.
  */
 async changeKeepDictationsSetting(mode: DictationMode, keep: KeepDictations) : Promise<void> {
@@ -1393,6 +1418,12 @@ export type AutoUnavailableReason =
 { kind: "no_match" }
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type Card = { text: NoticeCode; button: CardButton | null }
+export type CardButton = "PasteAgain" | 
+/**
+ * Opens Settings at the microphone.
+ */
+"Microphone"
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -1599,7 +1630,33 @@ detail: string | null }
 /**
  * The frontend maps each code to its text in `src/lib/notices.ts`.
  */
-export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | "TranscriptionOutOfMemory" | "TypingStopped" | "PasteLastNeedsClick"
+export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | 
+/**
+ * Aesplin: a dictation failed because the PC ran out of memory.
+ */
+"TranscriptionOutOfMemory" | 
+/**
+ * Aesplin: Direct typing stopped because another window came to the front.
+ */
+"TypingStopped" | 
+/**
+ * Aesplin: Paste Last Dictation was chosen in the tray icon's menu, which
+ * leaves no app in front to paste into.
+ */
+"PasteLastNeedsClick" | 
+/**
+ * Aesplin: a dictation had no words in it.
+ */
+"NoWordsHeard" | 
+/**
+ * Aesplin: the microphone stopped during a dictation, such as by being
+ * unplugged, so its end may be missing.
+ */
+"MicrophoneStopped" | 
+/**
+ * Aesplin: the text to paste again is no longer held.
+ */
+"NothingHeld"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.

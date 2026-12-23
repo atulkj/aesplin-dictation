@@ -24,6 +24,7 @@ export default defineConfig(async () => ({
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "src/overlay/index.html"),
         floatingMic: resolve(__dirname, "src/floating-mic/index.html"),
+        floatingCard: resolve(__dirname, "src/floating-card/index.html"),
       },
     },
   },

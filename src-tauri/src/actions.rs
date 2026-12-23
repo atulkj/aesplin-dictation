@@ -23,7 +23,7 @@ use specta::Type;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
@@ -79,18 +79,19 @@ fn empty_outcome(input_silent: bool) -> TranscriptionOutcome {
 /// Ends a dictation that has nothing to type. A microphone that sent only
 /// digital silence (muted, or the wrong default device) gets a notice, so it
 /// doesn't look like the model missed the speech (#1899).
+/// Aesplin: so does one with no words in it (`card::nothing_heard`).
 fn finish_without_text(
     app: &AppHandle,
     input_silent: bool,
+    nothing_heard: Option<NoticeCode>,
     sample_count: usize,
     stop_time: Instant,
 ) {
     if input_silent {
         warn!("The microphone sent only digital silence; nothing was transcribed");
-        notices::raise(
-            app,
-            Notice::new(NoticeCode::MicrophoneSilent, NoticeSource::Dictation),
-        );
+    }
+    if let Some(code) = nothing_heard {
+        notices::raise(app, Notice::new(code, NoticeSource::Dictation));
     } else {
         utils::hide_recording_overlay(app);
     }
@@ -108,6 +109,9 @@ const POST_PROCESS_TIMEOUT: Duration = Duration::from_secs(60);
 /// Bumped per recording session, so a late paste from an earlier session
 /// doesn't reset the tray or hide the overlay of a newer one.
 static RECORDING_SESSION: AtomicU64 = AtomicU64::new(0);
+
+/// Aesplin: when the current (or last) recording started.
+static RECORDING_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Drop guard that finishes the transcription pipeline, including immediate
 /// model unloading on early exits.
@@ -519,6 +523,9 @@ impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
         let start_time = Instant::now();
         debug!("TranscribeAction::start called for binding: {}", binding_id);
+        *RECORDING_SINCE.lock().unwrap() = Some(start_time);
+        // Aesplin: the last dictation's failure has had its say (see `card`).
+        notices::clear(app, NoticeSource::Dictation);
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -714,6 +721,10 @@ impl ShortcutAction for TranscribeAction {
         shortcut::unregister_cancel_shortcut(app);
 
         let stop_time = Instant::now();
+        let recorded = RECORDING_SINCE
+            .lock()
+            .unwrap()
+            .map_or(Duration::ZERO, |since| stop_time - since);
         debug!("TranscribeAction::stop called for binding: {}", binding_id);
 
         let ah = app.clone();
@@ -764,6 +775,9 @@ impl ShortcutAction for TranscribeAction {
                 // Read now: by the time transcribing ends, another take may
                 // have replaced it.
                 let input_silent = rm.last_input_silent();
+                // Aesplin: see `card`.
+                let cut_short = rm.last_cut_short();
+                let nothing_heard = crate::card::nothing_heard(recorded, input_silent, cut_short);
                 debug!(
                     "Recording stopped and samples retrieved in {:?}, sample count: {}",
                     stop_recording_time.elapsed(),
@@ -783,7 +797,7 @@ impl ShortcutAction for TranscribeAction {
                     // Tear down any streaming worker so its channel doesn't leak
                     // and block the next start_stream.
                     tm.cancel_stream();
-                    finish_without_text(&ah, input_silent, 0, stop_time);
+                    finish_without_text(&ah, input_silent, nothing_heard, 0, stop_time);
                 } else {
                     // Save WAV concurrently with transcription
                     // Aesplin: only when audio is kept (see `privacy`).
@@ -911,7 +925,13 @@ impl ShortcutAction for TranscribeAction {
                             };
 
                             if final_text.is_empty() {
-                                finish_without_text(&ah, input_silent, sample_count, stop_time);
+                                finish_without_text(
+                                    &ah,
+                                    input_silent,
+                                    nothing_heard,
+                                    sample_count,
+                                    stop_time,
+                                );
                             } else {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
@@ -970,6 +990,13 @@ impl ShortcutAction for TranscribeAction {
                                                             NoticeSource::Dictation,
                                                         )
                                                     });
+                                                    // Aesplin: its end may be missing.
+                                                    let notice = notice.or(cut_short.then(|| {
+                                                        Notice::new(
+                                                            NoticeCode::MicrophoneStopped,
+                                                            NoticeSource::Dictation,
+                                                        )
+                                                    }));
                                                     (TranscriptionOutcome::Typed, notice)
                                                 }
                                                 Ok(utils::PasteOutcome::Blocked) => (
@@ -1016,7 +1043,14 @@ impl ShortcutAction for TranscribeAction {
                                     .map(|_| ())
                                     .unwrap_or_else(|e| {
                                         error!("Failed to start the paste thread: {:?}", e);
-                                        utils::hide_recording_overlay(&ah);
+                                        // Aesplin: say so.
+                                        notices::raise(
+                                            &ah,
+                                            Notice::new(
+                                                NoticeCode::TranscriptionFailed,
+                                                NoticeSource::Dictation,
+                                            ),
+                                        );
                                         set_tray_state(&ah, TrayIconState::Idle);
                                         emit_transcription_complete(
                                             &ah,

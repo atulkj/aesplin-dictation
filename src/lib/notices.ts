@@ -73,6 +73,19 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.pasteLastNeedsClickTitle",
     explanation: (t) => t("errors.pasteLastNeedsClick"),
   },
+  // Aesplin: see `card.rs`, whose card has shorter words for all of these.
+  NoWordsHeard: {
+    title: "errors.noWordsHeardTitle",
+    explanation: (t) => t("errors.noWordsHeard"),
+  },
+  MicrophoneStopped: {
+    title: "errors.microphoneStoppedTitle",
+    explanation: (t) => t("errors.microphoneStopped"),
+  },
+  NothingHeld: {
+    title: "errors.nothingHeldTitle",
+    explanation: (t) => t("errors.nothingHeld"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];

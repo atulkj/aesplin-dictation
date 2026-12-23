@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import { commands, events, type HistoryEntry } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
@@ -49,6 +50,21 @@ export const MainWindow: React.FC = () => {
   const { status, modelDownloaded } = useDictationStatus();
   const currentModel = useModelStore((s) => s.currentModel);
   const selectModel = useModelStore((s) => s.selectModel);
+
+  // "Microphone" on the card beside the floating microphone (card.rs).
+  useEffect(() => {
+    const unlisten = listen("open-microphone-settings", () => {
+      setTab("settings");
+      setTimeout(() =>
+        document
+          .getElementById("microphone-settings")
+          ?.scrollIntoView({ block: "start" }),
+      );
+    });
+    return () => {
+      unlisten.then((u) => u());
+    };
+  }, []);
 
   // Self-heal: MedASR on disk but not selected (e.g. settings were reset).
   useEffect(() => {
@@ -360,18 +376,20 @@ const SettingsTab: React.FC = () => {
           grouped
         />
       </SettingsGroup>
-      <SettingsGroup title={S.settings.microphone}>
-        <MicrophoneOrderSetting />
-        <AudioFeedback grouped />
-        <CommandToggle
-          checked={getSetting("pause_media_while_dictating") ?? false}
-          save={commands.changePauseMediaSetting}
-          label={S.settings.pauseMediaTitle}
-          description={S.settings.pauseMediaDescription}
-        />
-        <MuteWhileRecording grouped />
-        <ShowOverlay grouped />
-      </SettingsGroup>
+      <div id="microphone-settings">
+        <SettingsGroup title={S.settings.microphone}>
+          <MicrophoneOrderSetting />
+          <AudioFeedback grouped />
+          <CommandToggle
+            checked={getSetting("pause_media_while_dictating") ?? false}
+            save={commands.changePauseMediaSetting}
+            label={S.settings.pauseMediaTitle}
+            description={S.settings.pauseMediaDescription}
+          />
+          <MuteWhileRecording grouped />
+          <ShowOverlay grouped />
+        </SettingsGroup>
+      </div>
       <SettingsGroup title={S.settings.startup}>
         <AutostartToggle grouped />
         <StartHidden grouped />

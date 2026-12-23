@@ -71,6 +71,12 @@ fn saved_position_on_screen(app: &AppHandle, saved: FloatingMicPosition) -> bool
     })
 }
 
+/// Whether it is on screen, or should be.
+pub fn is_on(app: &AppHandle) -> bool {
+    let settings = get_settings(app);
+    settings.floating_mic && settings.onboarding_completed
+}
+
 /// Set while a thread is building the window.
 static CREATING: AtomicBool = AtomicBool::new(false);
 
@@ -108,6 +114,7 @@ pub fn sync(app: &AppHandle) {
         }
         (false, Some(window)) => {
             let _ = window.hide();
+            crate::card::close(app);
         }
         (false, None) => {}
     }
@@ -177,6 +184,7 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
             window.on_window_event(move |event| {
                 if let WindowEvent::Moved(physical) = event {
                     remember_position(&app, physical.x, physical.y);
+                    crate::card::follow_mic(&app);
                 }
             });
             debug!("Floating microphone shown at {:?}", position);

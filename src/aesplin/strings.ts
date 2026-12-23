@@ -1,7 +1,12 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
-import type { PasteMethod, ShortcutActivation } from "@/bindings";
+import type {
+  CardButton,
+  NoticeCode,
+  PasteMethod,
+  ShortcutActivation,
+} from "@/bindings";
 
 export const APP_NAME = "Aesplin Dictation";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
@@ -242,6 +247,10 @@ export const S = {
     reset: "Reset position",
   },
 
+  card: {
+    dismiss: "Dismiss",
+  },
+
   shortcutBehaviour: {
     medicalTitle: "Medical shortcut behaviour",
     medicalDescription:
@@ -339,6 +348,7 @@ export const S = {
     tipsTitle: "Tips for accuracy",
     tips: [
       `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. While you dictate, a stethoscope on it means Medical Dictation and an envelope means Everyday Dictation.`,
+      `If ${APP_NAME} knows that your text didn't go in, or heard no words, a card beside the floating microphone says so, and a red “!” stays on the microphone until you choose Dismiss or dictate again. It can't always know, so check that your words are there.`,
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review. If one keeps coming out wrong, add what it writes and the right spelling under Auto Text.",
@@ -361,6 +371,96 @@ export const S = {
       handy: "Handy",
     },
   },
+};
+
+interface CardText {
+  title: string;
+  sentence: string;
+}
+
+/** The card beside the floating microphone, for each dictation notice. Which
+ * button goes with it is decided in card.rs. */
+const CARDS: Record<
+  Exclude<
+    NoticeCode,
+    // Not about a dictation, or never raised here.
+    "FileTranscriptionFailed" | "FilePostProcessFailed" | "PostProcessFailed"
+  >,
+  CardText
+> = {
+  PasteFailed: {
+    title: "Your text didn't go in",
+    sentence: "Click where it should go, then paste it again.",
+  },
+  PasteBlockedElevated: {
+    title: "Your text didn't go in",
+    sentence: `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
+  },
+  TypingStopped: {
+    title: "Only part went in",
+    sentence:
+      "Typing stopped partway. Delete the part that was typed, then use Paste Last Dictation.",
+  },
+  PasteLastNeedsClick: {
+    title: "Nothing pasted yet",
+    sentence: "Click where your text should go, then paste it.",
+  },
+  NothingHeld: {
+    title: "Nothing left to paste",
+    sentence:
+      "A dictation can be pasted again for only 10 minutes. Please dictate it again.",
+  },
+  NoWordsHeard: {
+    title: "No words heard",
+    sentence: "Is the right microphone close to you?",
+  },
+  MicrophoneSilent: {
+    title: "No sound from the microphone",
+    sentence: "Is it muted, or is another one chosen?",
+  },
+  MicrophoneStopped: {
+    title: "The microphone stopped",
+    sentence:
+      "It stopped while you were dictating. Check that the end of your text went in.",
+  },
+  NoMicrophone: {
+    title: "No microphone found",
+    sentence: "Plug one in, then dictate again.",
+  },
+  MicPermissionDenied: {
+    title: "The microphone is blocked",
+    sentence:
+      "Allow it in Windows Settings, under Privacy & security, Microphone.",
+  },
+  RecordingFailed: {
+    title: "Recording didn't start",
+    sentence: "Nothing was recorded. Try again, or try another microphone.",
+  },
+  ModelLoadFailed: {
+    title: "The speech model didn't load",
+    sentence: `Dictation can't be written without it. Try again, or restart ${APP_NAME}.`,
+  },
+  NoModelSelected: {
+    title: "No speech model yet",
+    sentence: `Open ${APP_NAME} to download it.`,
+  },
+  TranscriptionFailed: {
+    title: "Your dictation wasn't written",
+    sentence: "Something went wrong. Please dictate it again.",
+  },
+  TranscriptionOutOfMemory: {
+    title: "Your dictation wasn't written",
+    sentence:
+      "This PC ran out of memory. Close some programs, then dictate it again.",
+  },
+};
+
+export const cardText = (code: NoticeCode): CardText | undefined =>
+  (CARDS as Partial<Record<NoticeCode, CardText>>)[code];
+
+export const CARD_BUTTONS: Record<CardButton, string> = {
+  PasteAgain: "Paste again",
+  Microphone: "Microphone",
 };
 
 /** How a keyboard shortcut can start and stop dictation. Medical and
