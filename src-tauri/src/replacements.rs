@@ -5,8 +5,8 @@
 //! they see the text as it would be pasted.
 //!
 //! Rules:
-//! - Pairs run top to bottom. A pair that is switched off, or has nothing in
-//!   "when it writes", does nothing.
+//! - Pairs run top to bottom. A pair that is switched off, or has nothing on
+//!   either side, does nothing, so a pair can never delete a dictated word.
 //! - Only whole words match. "U" never changes "US", "5U" or "U.S.", because
 //!   a letter or digit, or a dot joining letters, may not touch the match.
 //! - Capitals don't matter unless the pair says "exact capitals": then "QD"
@@ -17,6 +17,13 @@
 //!   the start of a sentence when the matched word had one there and the
 //!   replacement starts with a lower-case word ("Afib was" gives "Atrial
 //!   fibrillation was", but "cc" to "mL" stays "mL").
+//! - This is the only word list. Handy's own (`custom_words`, "Words" in older
+//!   versions) also changed words that merely looked alike: with
+//!   "dapagliflozin" on it, "empagliflozin 10 mg" was typed as "dapagliflozin
+//!   10 mg". `take_over_words` empties it every time settings are read, so no
+//!   dictation is matched against it and no model is given it, even if the
+//!   settings file is edited by hand. Its words wait here, switched off, until
+//!   the doctor says what each one is written as.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -53,11 +60,32 @@ pub fn apply(text: &str, pairs: &[Replacement]) -> String {
             .split_whitespace()
             .map(|w| w.chars().collect())
             .collect();
-        if !words.is_empty() {
-            text = replace_pair(&text, &words, pair.to.trim(), pair.exact_case);
+        let to = pair.to.trim();
+        if !words.is_empty() && !to.is_empty() {
+            text = replace_pair(&text, &words, to, pair.exact_case);
         }
     }
     text
+}
+
+/// Moves Handy's Words into `pairs`, each switched off with nothing in "when
+/// it writes", skipping a word that already waits there. Returns whether there
+/// were any, so that settings are saved once.
+pub fn take_over_words(words: &mut Vec<String>, pairs: &mut Vec<Replacement>) -> bool {
+    let moved = !words.is_empty();
+    for word in words.drain(..) {
+        let to = word.trim();
+        let waiting = |p: &Replacement| p.from.trim().is_empty() && p.to.trim() == to;
+        if !to.is_empty() && !pairs.iter().any(waiting) {
+            pairs.push(Replacement {
+                from: String::new(),
+                to: to.to_string(),
+                exact_case: false,
+                enabled: false,
+            });
+        }
+    }
+    moved
 }
 
 fn replace_pair(text: &str, words: &[Vec<char>], to: &str, exact_case: bool) -> String {
@@ -247,6 +275,51 @@ mod tests {
         let empty = pair("  ", "x", false);
         assert_eq!(run("afib", &[off, empty]), "afib");
         assert_eq!(run("afib", &[]), "afib");
+    }
+
+    #[test]
+    fn half_filled_pairs_do_nothing_even_switched_on() {
+        // A word moved from Words, switched on by hand before it is filled in.
+        let text = "No hypotension. Start Entresto\n24/26 mg, then stop";
+        assert_eq!(run(text, &[pair("", "hypertension", false)]), text);
+        assert_eq!(run(text, &[pair(" \t\n", "hypertension", true)]), text);
+        assert_eq!(run(text, &[pair("", "", false)]), text);
+        // Nothing to change it to: the dictated word stays.
+        assert_eq!(run(text, &[pair("no", "", false)]), text);
+        assert_eq!(run(text, &[pair("no", "  ", false)]), text);
+    }
+
+    #[test]
+    fn a_pair_that_repeats_itself_only_fixes_capitals() {
+        let same = [pair("Entresto", "Entresto", false)];
+        assert_eq!(
+            run("start entresto, not sacubitril", &same),
+            "start Entresto, not sacubitril"
+        );
+        // The replacement holds the words it replaces: changed once, no more.
+        let longer = [pair("afib", "afib with RVR", false)];
+        assert_eq!(run("known afib", &longer), "known afib with RVR");
+    }
+
+    #[test]
+    fn words_move_over_once_and_none_is_lost() {
+        let filled = pair("a pixa ban", "apixaban", false);
+        let mut pairs = vec![filled.clone()];
+        let words = || [" Entresto ", "apixaban", "Entresto", "entresto", " "].map(String::from);
+
+        let mut list = words().to_vec();
+        assert!(take_over_words(&mut list, &mut pairs));
+        assert!(list.is_empty());
+        let waiting: Vec<_> = pairs[1..].iter().map(|p| p.to.as_str()).collect();
+        assert_eq!(waiting, ["Entresto", "apixaban", "entresto"]);
+        assert!(pairs[1..].iter().all(|p| p.from.is_empty() && !p.enabled));
+        assert_eq!(pairs[0], filled);
+
+        // Nothing left to move, and the same words again add nothing.
+        let after = pairs.clone();
+        assert!(!take_over_words(&mut list, &mut pairs));
+        assert!(take_over_words(&mut words().to_vec(), &mut pairs));
+        assert_eq!(pairs, after);
     }
 
     #[test]

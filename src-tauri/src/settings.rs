@@ -1374,6 +1374,12 @@ fn apply_settings_migrations(
         updated = true;
     }
 
+    // Aesplin: one word list, exact matches only (see `replacements`).
+    if crate::replacements::take_over_words(&mut settings.custom_words, &mut settings.replacements)
+    {
+        updated = true;
+    }
+
     // One-time spoken languages backfill for users onboarded before it was asked.
     // The guess always includes English, so it never decides a transcription
     // (`effective_language` only uses a lone language). Must run before the
@@ -1641,6 +1647,14 @@ pub fn get_history_limit(app: &AppHandle) -> usize {
 pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeriod {
     let settings = get_settings(app);
     settings.recording_retention_period
+}
+
+/// Aesplin: settings as `get_settings` reads them from a stored value.
+#[cfg(test)]
+pub(crate) fn settings_from_stored(stored: serde_json::Value) -> AppSettings {
+    let mut settings = serde_json::from_value(stored.clone()).unwrap();
+    apply_settings_migrations(&mut settings, &stored);
+    settings
 }
 
 #[cfg(test)]

@@ -11,6 +11,9 @@ import { S } from "./strings";
 /** "a  Pixa ban" and "a pixa ban" are the same "when it writes". */
 const key = (from: string) => from.trim().toLowerCase().split(/\s+/).join(" ");
 
+/** A word from the old Words list, waiting for its "when it writes". */
+const isWaiting = (p: Replacement) => p.from.trim() === "";
+
 /** The Auto Text tab: the doctor's replacement pairs (see replacements.rs).
  * `prefill` is a word chosen in Recent, put in "When it writes". */
 export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
@@ -37,22 +40,28 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
     save(pairs.map((p, i) => (i === index ? { ...p, ...patch } : p)));
 
   // Adding a pair whose "when it writes" is already listed updates that one.
-  const existing = pairs.findIndex((p) => key(p.from) === key(from));
+  const isListed = (from: string) =>
+    from.trim() !== "" && pairs.some((p) => key(p.from) === key(from));
+
+  // A word waiting for its "when it writes" has it now, so it stops waiting.
+  const addPair = (pair: Replacement) => {
+    const next = pairs.filter((p) => !isWaiting(p) || p.to !== pair.to);
+    const at = next.findIndex((p) => key(p.from) === key(pair.from));
+    if (at >= 0) next[at] = pair;
+    else next.push(pair);
+    return save(next);
+  };
+
   const canAdd = !busy && from.trim() !== "" && to.trim() !== "";
 
   const add = async () => {
     if (!canAdd) return;
-    const pair: Replacement = {
+    await addPair({
       from: from.trim(),
       to: to.trim(),
       exact_case: exactCase,
       enabled: true,
-    };
-    await save(
-      existing >= 0
-        ? pairs.map((p, i) => (i === existing ? pair : p))
-        : [...pairs, pair],
-    );
+    });
     setFrom("");
     setTo("");
     setExactCase(false);
@@ -77,8 +86,32 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
 
   return (
     <>
+      {pairs.some(isWaiting) && (
+        <>
+          <div className="px-4 py-3 rounded-lg border border-logo-primary bg-logo-primary/15">
+            <h2 className="text-sm font-semibold">{S.autoText.movedTitle}</h2>
+            <p className="text-small text-ink-2">{S.autoText.movedNote}</p>
+          </div>
+          <SettingsGroup title={S.autoText.moved}>
+            {pairs.map(
+              (pair, index) =>
+                isWaiting(pair) && (
+                  <MovedWord
+                    key={pair.to}
+                    word={pair.to}
+                    busy={busy}
+                    isListed={isListed}
+                    add={(from) => addPair({ ...pair, from, enabled: true })}
+                    remove={() => save(pairs.filter((_, i) => i !== index))}
+                  />
+                ),
+            )}
+          </SettingsGroup>
+        </>
+      )}
+
       <SettingsGroup title={S.autoText.title} description={S.autoText.note}>
-        {pairs.length === 0 ? (
+        {pairs.every(isWaiting) ? (
           <p className="px-4 py-3 text-small text-ink-3">{S.autoText.empty}</p>
         ) : (
           <div className="px-4 pt-3 pb-1 grid grid-cols-[auto_1fr_auto_1fr_auto_auto] gap-x-3 gap-y-2 items-center text-sm">
@@ -89,6 +122,7 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
             <span />
             <span />
             {pairs.map((pair, index) => {
+              if (isWaiting(pair)) return null;
               const off = pair.enabled === false;
               const words = off ? "text-ink-3 line-through" : "";
               return (
@@ -165,7 +199,7 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
               autoFocus={prefill !== ""}
             />
             <Button type="submit" size="md" disabled={!canAdd}>
-              {existing >= 0 ? S.autoText.update : S.autoText.add}
+              {isListed(from) ? S.autoText.update : S.autoText.add}
             </Button>
           </div>
           <label className="flex items-center gap-2 text-small cursor-pointer">
@@ -200,5 +234,53 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
         </div>
       </SettingsGroup>
     </>
+  );
+};
+
+/** One word from the old Words list. Saying what is written for it turns it
+ * into an ordinary pair, switched on. */
+const MovedWord: React.FC<{
+  word: string;
+  busy: boolean;
+  isListed: (from: string) => boolean;
+  add: (from: string) => void;
+  remove: () => void;
+}> = ({ word, busy, isListed, add, remove }) => {
+  const [from, setFrom] = useState("");
+  const canAdd = !busy && from.trim() !== "";
+  return (
+    <form
+      className="px-4 py-2 flex items-center gap-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canAdd) add(from.trim());
+      }}
+    >
+      <Input
+        className="flex-1 min-w-0"
+        value={from}
+        onChange={(e) => setFrom(e.target.value)}
+        placeholder={S.autoText.movedPlaceholder}
+        aria-label={S.autoText.movedLabel(word)}
+      />
+      <ArrowRight className="w-4 h-4 text-ink-3 shrink-0" aria-hidden />
+      <span className="flex-1 min-w-0 break-words font-medium select-text">
+        {word}
+      </span>
+      <Button type="submit" size="sm" disabled={!canAdd}>
+        {isListed(from) ? S.autoText.update : S.autoText.add}
+      </Button>
+      <Button
+        type="button"
+        variant="danger-ghost"
+        size="sm"
+        disabled={busy}
+        onClick={remove}
+        aria-label={S.autoText.delete(word)}
+        title={S.autoText.delete(word)}
+      >
+        <Trash2 className="w-4 h-4" aria-hidden />
+      </Button>
+    </form>
   );
 };
