@@ -63,7 +63,9 @@ The installer also offers a portable install on its second page.
   with an exclamation mark, no sound is arriving: is the microphone muted?
   Hold it to dictate, or click once to start and again to stop. Drag it by its
   dots to move it; turn it off or put it back in **Settings → Floating
-  microphone and record button**.
+  microphone and record button**. **Dot beside the cursor**, in the same
+  place and off by default, shows the same colours right next to your text
+  cursor. It can't show in Citrix or Remote Desktop.
 - When Aesplin knows that your text didn't go in, or it heard no words, a card
   beside the floating microphone says so, with one button that can help, such
   as **Paste again**. A red "!" stays on the microphone until you choose
@@ -165,6 +167,7 @@ while Dragon is running, close Dragon and try again.
 | Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Media playback       | Off by default. With **Pause media while dictating** on, it asks Windows to pause apps that are playing (the same controls as the volume pop-up) and to resume them afterwards. It checks only whether an app is playing, never what, and logs no app names.                                                                                                                                                                                                                        |
 | Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                                                                                                                                             |
+| Cursor position      | Off by default. With **Dot beside the cursor** on, it asks Windows, or the app through UI Automation, where the text cursor is while you dictate. It reads the position only, never the text, and nothing in password boxes.                                                                                                                                                                                                                                                        |
 | Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present.                                                                                                                                                                                                                                                                                                                                                  |
 
 ---
