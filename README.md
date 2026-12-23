@@ -58,10 +58,12 @@ The installer also offers a portable install on its second page.
   single tap, hold only, or toggle.)
 - Or use the **floating microphone**, a small button that stays in the
   bottom-right corner of your screen like the DragonBar. It is blue when
-  ready, red while listening and amber while writing. Hold it to dictate, or
-  click once to start and again to stop. Drag it by its dots to move it; turn
-  it off or put it back in **Settings → Floating microphone and record
-  button**.
+  ready, grey until the microphone sends sound, red while listening (with a
+  ring that grows with your voice) and amber while writing. If it stays grey
+  with an exclamation mark, no sound is arriving: is the microphone muted?
+  Hold it to dictate, or click once to start and again to stop. Drag it by its
+  dots to move it; turn it off or put it back in **Settings → Floating
+  microphone and record button**.
 - When Aesplin knows that your text didn't go in, or it heard no words, a card
   beside the floating microphone says so, with one button that can help, such
   as **Paste again**. A red "!" stays on the microphone until you choose

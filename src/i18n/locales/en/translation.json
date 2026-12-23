@@ -983,7 +983,7 @@
     "noWordsHeardTitle": "No Words Heard",
     "noWordsHeard": "Your dictation had no words in it. Check that the right microphone is chosen in Settings and that it is close to you.",
     "microphoneStoppedTitle": "Microphone Stopped",
-    "microphoneStopped": "The microphone stopped while you were dictating, so the end may be missing. Check your text, and that the microphone is plugged in.",
+    "microphoneStopped": "The microphone stopped while you were dictating, so anything said after that wasn't heard. Check the end of your text, and that the microphone is plugged in.",
     "nothingHeldTitle": "Dictation No Longer Held",
     "nothingHeld": "It is held for only 10 minutes. Please dictate it again.",
     "bringBackNeedsClickTitle": "Not Written Yet",

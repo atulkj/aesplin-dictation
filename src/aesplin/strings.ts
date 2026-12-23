@@ -30,6 +30,23 @@ export const TERMS_URL =
 export const MEDASR_URL = "https://huggingface.co/google/medasr";
 export const HANDY_URL = "https://github.com/cjpais/Handy";
 
+const MIC_LABEL = {
+  ready: `${APP_NAME} is ready. Hold to dictate, or click to start and click again to stop.`,
+  getting_ready: "Getting ready. It turns red when sound arrives.",
+  no_sound: "No sound from the microphone. Release, or click again, to stop.",
+  listening: "Listening. Release, or click again, to stop.",
+  writing: "Writing…",
+};
+/** Everyday Dictation (letters, emails) names itself while it runs. */
+const EVERYDAY_MIC_LABEL: typeof MIC_LABEL = {
+  ...MIC_LABEL,
+  getting_ready:
+    "Everyday Dictation is getting ready. It turns red when sound arrives.",
+  listening:
+    "Everyday Dictation is listening. Release, or click again, to stop.",
+  writing: "Everyday Dictation is writing…",
+};
+
 export const S = {
   tagline: "Medical dictation that runs on this computer",
 
@@ -240,11 +257,13 @@ export const S = {
   floatingMic: {
     title: "Floating microphone",
     description:
-      "A small microphone that stays on screen, like the DragonBar. Blue means ready, red means listening. Hold it to dictate, or click once to start and again to stop. Drag it by the dots.",
+      "A small microphone that stays on screen, like the DragonBar. Blue means ready, red means it hears you, and the ring around it grows with your voice. Hold it to dictate, or click once to start and again to stop. Drag it by the dots.",
     positionTitle: "Floating microphone position",
     positionDescription:
       "Move it back to the bottom-right corner of the main screen.",
     reset: "Reset position",
+    /** Its tooltip, by dictation and by `Light` in mic_light.rs. */
+    label: { medical: MIC_LABEL, everyday: EVERYDAY_MIC_LABEL },
   },
 
   card: {
@@ -347,7 +366,7 @@ export const S = {
       "MedASR recognises common section names, such as “impression” or “plan”, and writes them in capitals. Follow them with “colon”: “impression colon no acute findings period” gives “IMPRESSION: No acute findings.”",
     tipsTitle: "Tips for accuracy",
     tips: [
-      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, red is listening, amber is writing. While you dictate, a stethoscope on it means Medical Dictation and an envelope means Everyday Dictation.`,
+      `The floating microphone shows what ${APP_NAME} is doing: blue is ready, grey is getting ready, red is listening, amber is writing. The red ring grows with your voice. If it stays grey with an exclamation mark, no sound is arriving: check that the microphone isn’t muted. While you dictate, a stethoscope on it means Medical Dictation and an envelope means Everyday Dictation.`,
       `If ${APP_NAME} knows that your text didn't go in, or heard no words, a card beside the floating microphone says so, and a red “!” stays on the microphone until you choose Dismiss or dictate again. It can't always know, so check that your words are there.`,
       "To throw a dictation away, right-click the floating microphone and choose Discard Dictation. You can bring it back for 10 minutes from the same menu. Esc doesn't discard it; it goes to the app you are in.",
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
@@ -397,6 +416,10 @@ const CARDS: Record<
     title: "Discarded",
     sentence: "Everyday, dictated just now.",
   },
+  NoSound: {
+    title: "No sound from the microphone",
+    sentence: "Is it muted?",
+  },
   WritingItNow: {
     title: "Writing it now",
     sentence: "It goes in where your cursor is.",
@@ -437,7 +460,7 @@ const CARDS: Record<
   MicrophoneStopped: {
     title: "The microphone stopped",
     sentence:
-      "It stopped while you were dictating. Check that the end of your text went in.",
+      "Anything you say after that isn't heard. Check the end of your text.",
   },
   NoMicrophone: {
     title: "No microphone found",

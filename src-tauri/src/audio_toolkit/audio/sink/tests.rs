@@ -40,6 +40,7 @@ struct Harness {
     sink: CaptureSink,
     ready: mpsc::Receiver<()>,
     fed: Arc<Mutex<Vec<f32>>>,
+    levels: Arc<Mutex<usize>>,
     hangover: Arc<Mutex<Option<usize>>>,
     resets: Arc<Mutex<usize>>,
 }
@@ -56,7 +57,11 @@ fn harness(policy: VadPolicy) -> Harness {
         let fed = Arc::clone(&fed);
         Arc::new(move |frame: &[f32]| fed.lock().unwrap().extend_from_slice(frame))
     };
-    let on_levels: LevelCallback = Arc::new(|_| {});
+    let levels = Arc::new(Mutex::new(0));
+    let on_levels: LevelCallback = {
+        let levels = Arc::clone(&levels);
+        Arc::new(move |_| *levels.lock().unwrap() += 1)
+    };
     let (ready_tx, ready) = mpsc::channel();
     let sink = CaptureSink::new(
         CaptureVad::new(Box::new(vad), 10, 20),
@@ -69,6 +74,7 @@ fn harness(policy: VadPolicy) -> Harness {
         sink,
         ready,
         fed,
+        levels,
         hangover,
         resets,
     }
@@ -126,6 +132,20 @@ fn a_recording_of_only_zeros_is_silent_input() {
     h.sink.process_chunk(chunk(&[0.0; FRAME], FRAME));
     h.sink.process_chunk(chunk(&[0.0; FRAME], FRAME));
     assert!(h.sink.finish().input_silent);
+}
+
+/// Aesplin: the floating microphone turns red on the first level.
+#[test]
+fn levels_start_with_the_first_real_sound() {
+    let mut h = harness(VadPolicy::Disabled);
+    let zeros = [0.0; 512]; // one level window
+    let mut faint = zeros;
+    faint[100] = 1e-5;
+    let seen = [zeros, zeros, faint, zeros].map(|window| {
+        h.sink.process_chunk(chunk(&window, window.len()));
+        *h.levels.lock().unwrap()
+    });
+    assert_eq!(seen, [0, 0, 1, 2]);
 }
 
 #[test]
