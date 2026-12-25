@@ -1,5 +1,6 @@
 // Finds out what macOS lets an ordinary app do. Scratch code, never shipped.
 import AppKit
+import Carbon
 import ApplicationServices
 import AVFoundation
 import CoreAudio

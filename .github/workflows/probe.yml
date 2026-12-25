@@ -82,12 +82,12 @@ jobs:
           w=wave.open('pages/tone.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
           w.writeframes(b''.join(struct.pack('<h',int(3000*math.sin(i*0.06))) for i in range(44100*20))); w.close()
           X
-          pkill -x "Google Chrome"; sleep 2
+          pkill -x "Google Chrome" || true; sleep 2
           open -a "Google Chrome" --args --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required "file://$PWD/pages/audio.html"; sleep 8
           probe "pause Chrome" media pause
           probe "play Chrome" media play
           shot media
-          pkill -x "Google Chrome"
+          pkill -x "Google Chrome" || true
           open -a "QuickTime Player" pages/tone.wav; sleep 6
           osascript -e 'tell application "QuickTime Player" to play document 1' || true
           sleep 2

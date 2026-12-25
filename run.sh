@@ -14,7 +14,7 @@ probe() {
   local pid=$!
   for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
   kill -0 $pid 2>/dev/null && { echo "(still running after 30 s)"; shot "stuck-$1"; pkill -f Probe.app; }
-  cat /tmp/out.txt
+  cat /tmp/out.txt || true
 }
 grant() { # database service
   local db="/Library/Application Support/com.apple.TCC/TCC.db"; [ "$1" = user ] && db="$HOME$db"
