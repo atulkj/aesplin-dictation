@@ -833,6 +833,17 @@ let all: [(String, () -> Void)] = [
         press(medical); pause(0.05); letGo(medical); pause(3)
         report(text() == before && dot() == nil, "one short tap: nothing", "text \(text().debugDescription)")
     }),
+    // Nothing may be typed for a pause, and nothing dictated may go with it.
+    ("pause", {
+        for (clip, echoes, slashes) in [("slash", 0, 1), ("pause1", 0, 0), ("pause2", 1, 0), ("pause3", 0, 1), ("pause4", 0, 0), ("pause5", 0, 1), ("pause6", 1, 0), ("pause7", 0, 0), ("pause8", 1, 0)] {
+            openText("")
+            check("pause: \(clip)", dictate(clip, medical, picture: clip == "pause3" ? "pause" : nil)) { text in
+                let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+                let stray = text.contains { "[]_".contains($0) } || words.contains { ["e", "o", "ch", "cho", "ech", "eo"].contains($0) }
+                return !stray && !text.contains(" /") && !text.contains("/ ") && words.filter { $0 == "echo" }.count == echoes && text.filter { $0 == "/" }.count == slashes
+            }
+        }
+    }),
     ("everyday", {
         openText("")
         check("Everyday Dictation", dictate("letter", everyday, picture: "everyday")) {

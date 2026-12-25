@@ -14,9 +14,34 @@ permissions:
   actions: read
 
 env:
-  APP_RUN: "51772913411"
+  APP_RUN: "51832541971"
 
 jobs:
+  # The same pauses and slashes with the app as it was before, and as it is now.
+  pause:
+    name: pause (${{ matrix.os }}, ${{ matrix.app }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, xcode-27]
+        app: [before, now]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app
+          run-id: ${{ matrix.app == 'before' && '51772913411' || env.APP_RUN }}
+          github-token: ${{ github.token }}
+      - run: tar xzf app.tgz -C /Applications
+      - name: Pauses and slashes
+        env:
+          PICTURES: "no"
+        run: scripts/ci/realuse/run.sh "/Applications/Aesplin Dictation.app" /tmp/realuse-pause ctrl_v pause
+
   realuse:
     strategy:
       fail-fast: false

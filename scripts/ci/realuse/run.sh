@@ -58,6 +58,18 @@ speak() { # name words
 speak pain 'the chest pain is typical period'
 speak note 'Impression colon no acute ischemic changes period next line the patient was started on apixaban five milligrams twice daily period'
 speak letter 'Dear colleague [[slnc 400]] comma [[slnc 300]] thank you for seeing this patient [[slnc 600]] period'
+# Pauses in which the microphone sends nothing at all, and a slash.
+case " $* " in *' pause '*)
+  speak slash 'I am going to prescribe Entresto twenty four slash twenty six milligrams twice daily period'
+  speak pause1 'the heart rate is regular period [[slnc 3000]] continue apixaban five milligrams twice daily period'
+  speak pause2 'she has no chest pain period [[slnc 3000]] echo in six months period'
+  speak pause3 'the lungs are clear period [[slnc 3000]] I am going to prescribe Entresto twenty four slash twenty six milligrams twice daily period'
+  speak pause4 'the patient feels well today [[slnc 3000]] metoprolol twenty five milligrams twice daily'
+  speak pause5 'no edema comma [[slnc 3000]] no chest pain and slash or shortness of breath period'
+  speak pause6 'echo shows a normal ejection fraction period [[slnc 3000]] new paragraph impression colon stable period'
+  speak pause7 'the rhythm is regular period [[slnc 3000]] follow up in three months period'
+  speak pause8 'blood pressure is well controlled period [[slnc 3000]] repeat the echo next year period';;
+esac
 
 # --- The models ------------------------------------------------------------------------
 model() { [ -s "$settings/models/$2" ] || curl -sSfL -o "$settings/models/$2" "https://huggingface.co/handy-computer/$1/resolve/main/$2"; ls -l "$settings/models/$2"; }
