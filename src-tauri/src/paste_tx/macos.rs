@@ -183,11 +183,17 @@ pub(crate) fn wait_for_last() -> Result<(), String> {
             thread::sleep(Duration::from_millis(10));
         }
     }
-    let Some(app) = MAY_BE_BUSY.lock().ok().and_then(|mut app| app.take()) else {
+    let Some(app) = MAY_BE_BUSY.lock().ok().and_then(|app| *app) else {
         return Ok(());
     };
     let started = Instant::now();
-    while mac_ax::front_process() == Some(app) && !is_free(app) {
+    while mac_ax::front_process() == Some(app) {
+        if is_free(app) {
+            if let Ok(mut app) = MAY_BE_BUSY.lock() {
+                *app = None;
+            }
+            break;
+        }
         if started.elapsed() >= super::RESTORE_TIMEOUT {
             return Err("the app in front is too busy to take text".into());
         }
