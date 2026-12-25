@@ -5,7 +5,7 @@ app, clips = sys.argv[1:3]
 data = os.path.join(os.environ["APPDATA"], "com.aesplin.dictation") if os.name == "nt" else os.path.expanduser("~/Library/Application Support/com.aesplin.dictation")
 os.makedirs(data + "/models", exist_ok=True)
 urllib.request.urlretrieve("https://huggingface.co/handy-computer/medasr-gguf/resolve/main/medasr-Q8_0.gguf", data + "/models/medasr-Q8_0.gguf")
-RATE, folder, end = 16000, tempfile.mkdtemp(), time.time() + 18 * 60
+RATE, folder, end = 16000, tempfile.mkdtemp(), time.time() + 26 * 60
 silence = lambda ms: bytes(2 * RATE * ms // 1000)
 total, odd, texts = 0, [], collections.defaultdict(collections.Counter)
 for clip in sorted(glob.glob(clips + "/*.wav")):

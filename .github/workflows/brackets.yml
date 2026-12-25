@@ -1,6 +1,7 @@
 name: Stray brackets from MedASR
 
-# TEMPORARY, never merged: the same clips that Windows wrote, written on a Mac.
+# TEMPORARY, never merged: the same clips that Windows and an Apple Mac wrote,
+# written on Intel Macs with the installer that macos.yml made.
 
 on:
   push:
@@ -11,13 +12,17 @@ permissions:
   actions: read
 
 env:
-  APP_RUN: "51772913411"
+  INSTALLER_RUN: "51794751929"
   CLIPS_RUN: "51775085442"
 
 jobs:
   mac:
-    runs-on: macos-26
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [0, 1, 2, 3]
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -30,10 +35,14 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: app
-          run-id: ${{ env.APP_RUN }}
+          name: Aesplin-mac-installer
+          path: dmg
+          run-id: ${{ env.INSTALLER_RUN }}
           github-token: ${{ github.token }}
       - run: |
-          tar xzf app.tgz -C /Applications
-          ls "/Applications/Aesplin Dictation.app/Contents/MacOS"
+          sysctl -n machdep.cpu.brand_string
+          hdiutil attach -quiet dmg/*.dmg
+          cp -R /Volumes/*esplin*/*.app /Applications/
+          n=0; for clip in clips/*.wav; do [ $((n % 4)) = ${{ matrix.share }} ] || rm "$clip"; n=$((n + 1)); done
+          ls clips | wc -l
           python3 write.py "$(ls -d "/Applications/Aesplin Dictation.app/Contents/MacOS/"* | head -1)" clips
