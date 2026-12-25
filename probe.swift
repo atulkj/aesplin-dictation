@@ -232,12 +232,46 @@ func places(_ label: String) {
         if let v = copy(e, "AXSelectedTextRange").0 { AXValueGetValue(v as! AXValue, .cfRange, &now) }
         var w = CFRange(location: max(0, at - 4), length: min(4, at))
         let before = param(e, "AXStringForRange", AXValueCreate(.cfRange, &w)!)
-        say("cursor \(at) (set \(set.rawValue), is \(now.location)): empty \(rect(at, 0)) | after \(rect(at, 1)) | before \(at > 0 ? rect(at - 1, 1) : "-") | text before \((before.0 as? String)?.debugDescription ?? "nil \(before.1.rawValue)")")
+        var marker = "-"
+        if let m = copy(e, "AXSelectedTextMarkerRange").0 {
+            let (b, error) = param(e, "AXBoundsForTextMarkerRange", m)
+            var rect = CGRect.null
+            if let b = b { AXValueGetValue(b as! AXValue, .cgRect, &rect) }
+            marker = b == nil ? "error \(error.rawValue)" : String(format: "%.0f,%.0f %.0fx%.0f", rect.minX, rect.minY, rect.width, rect.height)
+        }
+        say("cursor \(at) marker \(marker) (set \(set.rawValue), is \(now.location)): empty \(rect(at, 0)) | after \(rect(at, 1)) | before \(at > 0 ? rect(at - 1, 1) : "-") | text before \((before.0 as? String)?.debugDescription ?? "nil \(before.1.rawValue)")")
     }
 }
 func ask() {
     say("request post event: \(CGRequestPostEventAccess())")
     Thread.sleep(forTimeInterval: 6)
+}
+func prompt() {
+    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    say("AX with prompt: \(AXIsProcessTrustedWithOptions(options))")
+    Thread.sleep(forTimeInterval: 6)
+}
+/// Switches a browser's fuller answers on, and times how long until the cursor's place is known.
+func enhance(_ name: String, _ on: Bool) {
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+    let front = NSWorkspace.shared.frontmostApplication
+    let app = AXUIElementCreateApplication(front?.processIdentifier ?? 0)
+    say("\(name) of \(front?.localizedName ?? "?") was \(copy(app, name).0.map { "\($0)" } ?? "nil"), \(copy(app, name).1.rawValue)")
+    let took = ms { say("set \(name) \(on): \(AXUIElementSetAttributeValue(app, name as CFString, on as CFBoolean).rawValue)") }
+    say("  took \(took)")
+    let start = Date()
+    for _ in 0..<60 {
+        if let f = copy(app, "AXFocusedUIElement").0 {
+            let e = f as! AXUIElement
+            var r = CFRange(location: 0, length: 1)
+            let (b, _) = param(e, "AXBoundsForRange", AXValueCreate(.cfRange, &r)!)
+            var rect = CGRect.null
+            if let b = b { AXValueGetValue(b as! AXValue, .cgRect, &rect) }
+            if !rect.isNull && rect.width > 0 { say("place known after \(Int(Date().timeIntervalSince(start) * 1000)) ms: \(rect)"); return }
+        }
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    say("place still not known after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
 }
 
 // --- A made-up SpeechMike ----------------------------------------------------
@@ -288,6 +322,8 @@ case "audio": say("playing: \(audioProcesses())")
 case "ax": ax(args.count > 1 ? args[1] : "")
 case "places": places(args.count > 1 ? args[1] : "")
 case "ask": ask()
+case "prompt": prompt()
+case "enhance": enhance(args[1], args[2] == "on")
 case "hid": hid()
 case "hidlist": hidlist()
 default: say("nothing to do")
