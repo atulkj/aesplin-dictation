@@ -324,6 +324,10 @@ case "places": places(args.count > 1 ? args[1] : "")
 case "ask": ask()
 case "prompt": prompt()
 case "enhance": enhance(args[1], args[2] == "on")
+case "click":
+    let at = CGPoint(x: Double(args[1])!, y: Double(args[2])!)
+    for kind in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(40000) }
+    say("clicked \(at)")
 case "hid": hid()
 case "hidlist": hidlist()
 default: say("nothing to do")

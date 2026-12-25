@@ -53,13 +53,18 @@ jobs:
           user_pref("browser.shell.checkDefaultBrowser", false);
           user_pref("browser.startup.homepage_override.mstone", "ignore");
           X
-          for p in text rich empty blank password; do
-            open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/$p.html" & sleep 9
-            [ $p = text ] && shot firefox
+          open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/text.html" & sleep 9
+          probe "Firefox at first" places "Firefox"
+          probe "Firefox enhanced" enhance AXEnhancedUserInterface on
+          probe "Firefox, 3 s later" places "Firefox"; sleep 3
+          probe "Firefox, 6 s later" places "Firefox"
+          probe "click" click 300 230; sleep 1
+          probe "Firefox, clicked" places "Firefox"
+          for p in rich empty blank password; do
+            open -a Firefox "file://$PWD/pages/$p.html"; sleep 3
             probe "Firefox $p" places "Firefox $p"
-            [ $p = text ] && { sleep 1; probe "Firefox $p again" places "Firefox $p"; probe "Firefox enhanced" enhance AXEnhancedUserInterface on; probe "Firefox $p, enhanced" places "Firefox $p"; }
-            pkill -x firefox || true; sleep 2
           done
+          shot firefox; pkill -x firefox || true
       - name: An update that is signed differently, through System Settings
         if: always()
         timeout-minutes: 6
@@ -82,7 +87,7 @@ jobs:
           sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.hands',0,2,4,1,0,'UNUSED',0,$(date +%s));"
           hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; grep -v ^running /tmp/hands.txt | sed "s/^/request hands: /" | cut -c1-200; }
           # This machine is thrown away after the run: let its settings change without a password.
-          for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | sed "s/^/request $right: /"; done
+          for right in system.preferences system.preferences.security com.apple.tcc.util.admin com.apple.system-settings.privacy; do sudo security authorizationdb write $right allow 2>&1 | sed "s/^/request $right: /"; done
           through_settings() { # name
             updated "$1 asks" prompt & sleep 3
             hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
