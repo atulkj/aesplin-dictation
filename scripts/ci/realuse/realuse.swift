@@ -603,7 +603,7 @@ let all: [(String, () -> Void)] = [
         let opened = wait(20) { windows()["main"] != nil }
         pause(3); shot("login-opened")
         let dock = running().first.flatMap { NSRunningApplication(processIdentifier: $0) }?.activationPolicy == .regular
-        report(opened != nil && dock && front()?.bundleIdentifier == us, "opened by the doctor: its window is in front", "after \(ms(opened)), icon in the Dock \(dock), front \(front()?.localizedName ?? "?")")
+        report(opened != nil && dock && icons() == [true] && front()?.bundleIdentifier == us, "opened by the doctor: its window is in front, one icon in the Dock", "after \(ms(opened)), icons that say it runs \(icons()), front \(front()?.localizedName ?? "?")")
         info("log-in item", output("/usr/bin/sudo", ["-n", "/usr/bin/sfltool", "dumpbtm"]).components(separatedBy: "\n").filter { $0.contains("esplin") }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "; "))
         info("its log", (try? String(contentsOfFile: NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log", encoding: .utf8))?.split(separator: "\n").filter { $0.contains("login item") || $0.contains("hidden") }.joined(separator: "\n") ?? "none")
     }),

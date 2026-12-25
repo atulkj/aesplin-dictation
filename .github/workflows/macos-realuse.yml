@@ -20,8 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
-        part: [paste, more, setup]
+        # Only what failed in the round before.
+        include:
+          - { os: macos-26, part: chrome }
+          - { os: macos-26, part: dock }
+          - { os: xcode-27, part: dock }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -59,7 +62,7 @@ jobs:
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-sharp ctrl_v sharp
       - name: Mouse, opened again, started at log-in
         if: "!cancelled() && matrix.part == 'setup'"
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again dock login
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse dock login again
       - name: Everyday
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday
@@ -68,6 +71,12 @@ jobs:
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-lock ctrl_v lock
 
+      - name: Chrome again
+        if: "!cancelled() && matrix.part == 'chrome'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-chrome ctrl_v chrome
+      - name: The Dock again
+        if: "!cancelled() && matrix.part == 'dock'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock login again
       - name: Its icon in the Dock
         if: "!cancelled() && matrix.part == 'again'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock revoked
