@@ -143,8 +143,7 @@ pub fn start_input(app: AppHandle) {
             && !(crate::mac_ax::is_trusted() && crate::mac_shortcuts::may_listen())
         {
             warn!("macOS allows typing to a new Aesplin only; starting again");
-            start_again(&app);
-            return;
+            app.restart();
         }
         for started in [
             crate::commands::initialize_enigo(app.clone()),
@@ -185,27 +184,8 @@ fn watch(app: AppHandle) {
             news.wait(None);
         }
         warn!("macOS no longer lets Aesplin type; starting again");
-        start_again(&app);
+        app.restart();
     });
-}
-
-/// Has macOS open Aesplin once this one is gone, as after a double click. If it
-/// started itself, its window would stay behind the others.
-#[cfg(target_os = "macos")]
-fn start_again(app: &AppHandle) {
-    const OPEN: &str = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open -n "$1""#;
-    let opens = std::env::current_exe().and_then(|aesplin| {
-        // Aesplin Dictation.app/Contents/MacOS/aesplin
-        let bundle = aesplin.ancestors().nth(3).unwrap_or(&aesplin);
-        std::process::Command::new("sh")
-            .args(["-c", OPEN, &std::process::id().to_string()])
-            .arg(bundle)
-            .spawn()
-    });
-    match opens {
-        Ok(_) => app.exit(0),
-        Err(_) => app.restart(),
-    }
 }
 
 /// Word from macOS that something was allowed to an app, or no longer is.
