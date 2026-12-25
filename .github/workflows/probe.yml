@@ -1,40 +1,32 @@
 name: macOS probe
 on:
   push:
-    branches: [test/macos-tap]
+    branches: [test/macos-self]
 permissions:
   contents: read
 jobs:
-  tap:
+  self:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
-    env:
-      OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - run: |
-          source run.sh
-          mkdir -p /tmp/Tap.app/Contents/MacOS; swiftc -O tap.swift -o /tmp/Tap.app/Contents/MacOS/tap
+          mkdir -p /tmp/Tap.app/Contents/MacOS; swiftc -O self.swift -o /tmp/Tap.app/Contents/MacOS/tap
           cat > /tmp/Tap.app/Contents/Info.plist <<'X'
           <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.tap</string><key>CFBundleExecutable</key><string>tap</string><key>CFBundleName</key><string>Tap</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.tap</string><key>CFBundleExecutable</key><string>tap</string><key>CFBundleName</key><string>Tap</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
           X
           codesign --force -s - /tmp/Tap.app
-          for s in kTCCServiceAccessibility kTCCServiceScreenCapture; do sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$s','com.aesplin.tap',0,2,4,1,0,'UNUSED',0,$(date +%s));"; done
-          hot() { defaults export com.apple.symbolichotkeys - | plutil -convert json -o - - 2>/dev/null | python3 -c 'import json,sys; k=json.load(sys.stdin).get("AppleSymbolicHotKeys",{}); print({n:k.get(n) for n in ("164","159","162","175","176","190")})' | sed "s/^/request hotkeys $1: /"; }
-          tap() { rm -f /tmp/tap.txt; open -n -W /tmp/Tap.app --args /tmp/tap.txt "$@"; sed "s/^/request $LABEL /" /tmp/tap.txt; }
-          hot "at first"; defaults read com.apple.HIToolbox 2>/dev/null | head -20 | sed 's/^/request hitoolbox /'; defaults read com.apple.speech.recognition.AppleSpeechRecognition.prefs 2>/dev/null | head | sed 's/^/request speech /'
-          open -a TextEdit pages/text.html; sleep 4
-          LABEL="as is:" tap alone & sleep 7; shot alone; wait
-          LABEL="as is:" tap pairs together spoil
-          # The same with Command twice for Dictation, as for typing to Siri.
-          /usr/libexec/PlistBuddy -c 'Delete :AppleSymbolicHotKeys:164' ~/Library/Preferences/com.apple.symbolichotkeys.plist 2>/dev/null
-          defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 164 '<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>modifier</string><key>parameters</key><array><integer>1048576</integer><integer>4293918719</integer></array></dict></dict>'
-          /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u; sleep 1; hot "Command twice"
-          LABEL="Command twice:" tap alone pairs; shot end
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.tap',0,2,4,1,0,'UNUSED',0,$(date +%s));"
+          open -n -W /tmp/Tap.app --args /tmp/tap.txt
+          echo "=== what it said"; cat /tmp/tap.txt
+          if ! grep -q "without a crash" /tmp/tap.txt; then
+            for i in $(seq 1 40); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^tap" && break; sleep 1; done; sleep 2
+            for f in ~/Library/Logs/DiagnosticReports/tap*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -150; }; done
+          fi
