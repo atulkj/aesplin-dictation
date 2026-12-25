@@ -28,98 +28,46 @@ jobs:
           <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.probe</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NSMicrophoneUsageDescription</key><string>test</string></dict></plist>
           X
           codesign --force -s - /tmp/Probe.app
-      - name: Permissions
-        timeout-minutes: 2
+      - name: An update that is signed differently
+        timeout-minutes: 3
         run: |
           source run.sh
-          rows() { sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value, auth_reason, flags from access where client like '%aesplin%'" | sed 's/^/request row /'; }
-          probe "first question" prompt &
-          sleep 5; shot prompt; wait; rows
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, auth_reason, length(csreq) from access where client like '%aesplin%'" | sed 's/^/request row /'; echo "request rows listed"; }
+          req() { codesign -d -r- $APP 2>&1 | sed -n 's/^#* *designated => //p'; }
+          echo "request 1: $(req)"
+          req | csreq -r- -b /tmp/req.bin && HEX=$(xxd -p /tmp/req.bin | tr -d '\n')
+          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.probe',0,2,4,1,X'$HEX',0,'UNUSED',0,$(date +%s));"
+          rows; probe "allowed, first version" perms
+          echo 'let changed = "a newer version"' >> probe.swift; echo 'print(changed)' >> probe.swift
+          swiftc -O probe.swift -o $APP/Contents/MacOS/probe && codesign --force -s - $APP
+          echo "request 2: $(req)"
+          probe "newer version" perms; rows
+          probe "newer version asks" prompt & sleep 5; shot stale; wait; rows
           pkill -x universalAccessAuthWarn || true
-          probe "second question" prompt &
-          sleep 5; shot prompt2; wait; rows
+          echo "request reset:"; tccutil reset Accessibility com.aesplin.probe 2>&1 | sed 's/^/request /'; rows
+          probe "asks after a reset" prompt & sleep 5; shot fresh; wait; rows
           pkill -x universalAccessAuthWarn || true
+          tccutil reset PostEvent com.aesplin.probe 2>&1 | sed 's/^/request /'; tccutil reset Microphone com.aesplin.probe 2>&1 | sed 's/^/request /'
+          sudo find / -name 'TCC*.db' -not -path '/System/Volumes/*' 2>/dev/null | sed 's/^/request db /'
           grant system kTCCServiceAccessibility
-          probe "with Accessibility" perms; rows
-          for a in "Google Chrome" Firefox "Microsoft Edge"; do sudo xattr -dr com.apple.quarantine "/Applications/$a.app" 2>/dev/null || true; done
-      - name: Media
+      - name: Firefox
         if: always()
         timeout-minutes: 3
         run: |
           source run.sh
-          python3 - <<'X'
-          import wave,math,struct
-          w=wave.open('pages/tone.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
-          w.writeframes(b''.join(struct.pack('<h',int(3000*math.sin(i*0.06))) for i in range(44100*60))); w.close()
+          sudo xattr -dr com.apple.quarantine /Applications/Firefox.app 2>/dev/null || true
+          mkdir -p /tmp/ff; cat > /tmp/ff/user.js <<'X'
+          user_pref("browser.preonboarding.enabled", false);
+          user_pref("browser.aboutwelcome.enabled", false);
+          user_pref("datareporting.policy.dataSubmissionEnabled", false);
+          user_pref("browser.shell.checkDefaultBrowser", false);
+          user_pref("browser.startup.homepage_override.mstone", "ignore");
           X
-          ask() { echo "--- media $*"; time osascript -l JavaScript media.js "$@" 2>&1 | sed 's/^/MediaRemote: /'; }
-          list() { sleep "$1"; probe "sound now" audio | grep playing; }
-          ask pause; ask play; ask status
-          open -a "Google Chrome" --args --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required "file://$PWD/pages/audio.html" & sleep 8
-          ask status; list 0; ask pause; list 0.2; list 1; shot paused; ask status; ask play; list 0.2; ask status; shot played
-          ask pause 0; list 0.5; ask play 0; list 0.5; list 3
-          pkill -x "Google Chrome" || true; sleep 1
-          defaults write com.apple.QuickTimePlayerX MGPlayMovieOnOpen 1
-          open -a "QuickTime Player" pages/tone.wav & sleep 6
-          ask status; list 0; ask pause; list 0.5; ask play; list 0.5; ask status; shot quicktime
-          pkill -x "QuickTime Player" || true; sleep 1; ask status; ask pause; pgrep -lx Music || echo "Music is not running, good"
-      - name: TextEdit
-        if: always()
-        timeout-minutes: 1
-        run: |
-          source run.sh
-          printf 'FINDINGS: normal.\n\nIMPRESSION: normal.\n' > /tmp/note.txt
-          open -a TextEdit /tmp/note.txt & sleep 4
-          probe "TextEdit blank line" places TextEdit
-          pkill -x TextEdit || true
-      - name: Safari
-        if: always()
-        timeout-minutes: 1
-        run: |
-          source run.sh
-          open -a Safari & sleep 5
-          open -a Safari "file://$PWD/pages/blank.html" & sleep 3
-          probe "Safari blank line" places "Safari"
-          pkill -x Safari || true
-      - name: Chrome
-        if: always()
-        timeout-minutes: 2
-        run: |
-          source run.sh
-          open -a "Google Chrome" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html" & sleep 8
-          probe "Chrome before" places "Chrome text"
-          probe "Chrome manual" enhance AXManualAccessibility on
-          probe "Chrome enhanced" enhance AXEnhancedUserInterface on
-          probe "Chrome after" places "Chrome text"
-          for p in rich empty blank read; do
-            open -a "Google Chrome" "file://$PWD/pages/$p.html" & sleep 3
-            probe "Chrome $p" places "Chrome $p"
-          done
-          probe "Chrome off" enhance AXEnhancedUserInterface off
-          probe "Chrome off, after" places "Chrome off"
-          pkill -x "Google Chrome" || true
-      - name: Edge
-        if: always()
-        timeout-minutes: 1
-        run: |
-          source run.sh
-          open -a "Microsoft Edge" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html" & sleep 9
-          shot edge
-          probe "Edge before" places "Edge text"
-          probe "Edge enhanced" enhance AXEnhancedUserInterface on
-          probe "Edge after" places "Edge text"
-          pkill -x "Microsoft Edge" || true
-      - name: Firefox
-        if: always()
-        timeout-minutes: 2
-        run: |
-          source run.sh
-          open -a Firefox "file://$PWD/pages/text.html" & sleep 12
-          osascript -e 'activate application "Firefox"' & sleep 2
-          shot firefox
-          probe "Firefox text" places "Firefox text"
-          probe "Firefox enhanced" enhance AXEnhancedUserInterface on
-          for p in rich empty blank read password; do
-            open -a Firefox "file://$PWD/pages/$p.html" & sleep 3
+          for p in text rich empty blank password; do
+            open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/$p.html" & sleep 9
+            [ $p = text ] && shot firefox
             probe "Firefox $p" places "Firefox $p"
+            [ $p = text ] && { sleep 1; probe "Firefox $p again" places "Firefox $p"; probe "Firefox enhanced" enhance AXEnhancedUserInterface on; probe "Firefox $p, enhanced" places "Firefox $p"; }
+            pkill -x firefox || true; sleep 2
           done
