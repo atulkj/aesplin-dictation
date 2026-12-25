@@ -629,11 +629,12 @@ let all: [(String, () -> Void)] = [
         clipboard("what was copied before")
         press(medical)
         let paused = wait(5) { status().contains("playing false") }
-        speak("pain")
+        run("/usr/bin/say", ["-a", "BlackHole 2ch", "-v", "Samantha", "-r", "165", "the chest pain is typical period"])
         let still = status()
         letGo(medical)
         let resumed = wait(10) { status().contains("playing true") }
-        report(paused != nil && still.contains("playing false") && resumed != nil, "music pauses while dictating", "paused after \(ms(paused)), resumed \(ms(resumed)) after letting go; text \(text().debugDescription)")
+        wait(5) { seenFor(text()) }
+        report(paused != nil && still.contains("playing false") && resumed != nil && seenFor(text()), "music pauses while dictating", "paused after \(ms(paused)), resumed \(ms(resumed)) after letting go; text \(text().debugDescription)")
         run("/usr/bin/osascript", ["-l", "JavaScript", folder + "/media.js", "pause"]); pause(1)
         openText("Seen for")
         press(medical); pause(1); letGo(medical); pause(4)

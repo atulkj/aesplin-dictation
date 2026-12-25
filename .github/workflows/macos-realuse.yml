@@ -65,13 +65,16 @@ jobs:
 
       - name: Command-V
         if: matrix.part == 'apps'
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree safari chrome firefox password fullscreen media
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree safari chrome firefox password fullscreen
       - name: Direct
         if: always() && matrix.part == 'apps'
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit safari chrome firefox
       - name: Idle, and the permission taken back
         if: always() && matrix.part == 'apps'
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-idle ctrl_v idle revoked
+      - name: Music
+        if: always() && matrix.part == 'apps'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-media ctrl_v media
 
       - name: Pictures
         if: always()

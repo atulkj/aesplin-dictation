@@ -50,7 +50,13 @@ elif [ ! -e /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ]; then
   HOMEBREW_NO_AUTO_UPDATE=1 brew install switchaudio-osx >>/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
   sudo killall -9 coreaudiod; sleep 4
 fi
-[ "${START:-}" = nomicrophone ] || for way in input output system; do SwitchAudioSource -t $way -s 'BlackHole 2ch'; done
+out='BlackHole 2ch'
+case " $* " in *' media '*)
+  # Music plays on another device than the microphone, as on a doctor's desk.
+  HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask blackhole-16ch >>/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
+  sudo killall -9 coreaudiod; sleep 4; out='BlackHole 16ch';;
+esac
+[ "${START:-}" = nomicrophone ] || { SwitchAudioSource -t input -s 'BlackHole 2ch'; for way in output system; do SwitchAudioSource -t $way -s "$out"; done; }
 speak() { # name words
   [ -e "$folder/speech/$1.wav" ] && return
   say -v Samantha -r 165 -o "$folder/speech/$1.aiff" "$2" && afconvert -f WAVE -d LEI16@44100 -c 1 "$folder/speech/$1.aiff" "$folder/speech/$1.wav"
@@ -123,7 +129,12 @@ hidden=(--args --start-hidden)
 rm -f "$logs"/*
 open -n --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" ${hidden[@]+"${hidden[@]}"}
 for i in $(seq 1 40); do grep -q 'aesplin\|handy' "$logs"/*.log 2>/dev/null && break; sleep 0.5; done
-case "${START:-}" in first|notallowed) ;; *) sleep 6;; esac
+case "${START:-}" in
+  first|notallowed) ;;
+  # The first start on a Mac also prepares its graphics chip, which takes these
+  # slow machines most of a minute.
+  *) for i in $(seq 1 90); do grep -q 'Successfully loaded transcription model' "$logs"/*.log && break; sleep 1; done; echo "model ready after $i s"; sleep 3;;
+esac
 open -n -W --stdout "$folder/out.txt" --stderr "$folder/err.txt" "$hands" --args "$folder" "$@" &
 opened=$!
 for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done
