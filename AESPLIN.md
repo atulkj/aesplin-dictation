@@ -58,7 +58,8 @@ does without Shift+Insert, which its apps don't know, and the portable copy.
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, keeping pasted text out of clipboard histories, and keeping dictated text away from cloud services and other programs.                                      |
-| `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation. The only word list: Handy's fuzzy Words are moved here, switched off, whenever settings are read.                        |
+| `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation. The only list that goes by spelling: Handy's fuzzy Words are moved here, switched off, whenever settings are read.       |
+| `src-tauri/src/taught_words/`                        | Words taught by voice (`src/aesplin/TeachWord.tsx`): the doctor types a word and says it; then it is typed wherever it is heard, in both kinds of dictation. Start with `mod.rs`. A new MedASR file may need changes in `ear.rs`, which reads it, and a new `sound_print.bin`.            |
 | `src-tauri/src/media_pause.rs`                       | Pause media while dictating (off by default): pauses apps that tell the computer they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                               |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), a space first if needed. Asks the text box or UI Automation (Mac: `mac_ax.rs`), never logs it, does nothing if it can't. |
 | `src-tauri/src/paste_last.rs`                        | Paste Last Dictation: holds the last dictation in memory for 10 minutes and puts it in again at the cursor, from its shortcut or the tray icon's and floating microphone's menu.                                                                                                          |
@@ -79,8 +80,10 @@ keep merging. Don't edit or delete them.
 ### How dictated text flows
 
 1. MedASR returns raw text, such as `[PLAN] {colon} number one {comma} do this {period}</s>`.
-   With the second typist on, `second_typist::Dictation::go_over` goes over each
-   piece of it, before anything else does.
+   If words were taught by voice, `taught_words::Taught::write_in` puts a stand-in
+   character where it hears one, in Everyday Dictation too, and `spell_out` types
+   the word after step 2, so that nothing rewrites it. With the second typist on,
+   `second_typist::Dictation::go_over` then goes over each piece.
 2. `post_process_transcription_text` in `managers/transcription.rs` runs
    Handy's steps (fillers, normalising; its custom words are always empty, see
    `replacements.rs`), then, last and only for

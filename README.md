@@ -129,7 +129,14 @@ there.
   **Bring Back Last Recording** in the same menu within 10 minutes. A dictation
   that couldn't be written can be tried again the same way. Esc
   doesn't discard a dictation; it goes to the app you are in.
-- If a word always comes out wrong, add your own replacement in the
+- If Aesplin gets a name wrong, or another word it never learned, teach it by
+  voice. In the **Auto Text** tab, type the word and choose **Teach**. Say it
+  twice, then read out the two short sentences that appear. From then on it is
+  typed that way wherever you say it, in both kinds of dictation. Very short
+  words are easily mistaken for others, so teach them with the word before,
+  such as "Dr. Borg".
+- If a word always comes out wrong in the same way, you can also add your own
+  replacement in the
   **Auto Text** tab, such as "a pixa ban" → "apixaban" or "afib" →
   "atrial fibrillation". Replacements apply to whole words in every
   dictation, and the **Try it** box shows the result before you rely on it.
@@ -168,13 +175,13 @@ while Dragon is running, close Dragon and try again.
 
 - Use a headset or dictation microphone; laptop microphones pick up the room.
 - Speak in full phrases at a steady pace.
-- If a drug name keeps coming out wrong, add what it writes and the right
-  spelling in the **Auto Text** tab. Only exact matches are changed, never a
-  word that merely looks alike.
+- If a drug name keeps coming out wrong, teach it by voice in the **Auto Text**
+  tab, or add what is written and the right spelling there. Such a replacement
+  changes only exact matches, never a word that merely looks alike.
 - Medical Dictation does not write people's names reliably. MedASR was trained
   on recordings with names removed, so where you say a doctor's name it often
-  leaves a blank, "\_\_\_". Type the name, or dictate it with Everyday
-  Dictation.
+  leaves a blank, "\_\_\_". Teach it the names you use often, by voice in the
+  **Auto Text** tab. Type the others, or dictate them with Everyday Dictation.
 - If your computer has 8 GB of memory or more, try **Settings → Medical
   Dictation → Second typist**. Everyday Dictation's Light model (about 530 MB)
   then listens to Medical Dictation as well. Where MedASR writes a word that
@@ -193,6 +200,7 @@ while Dragon is running, close Dragon and try again.
 | Network use          | Only to download MedASR once, and a second model if a user turns on Everyday Dictation or the second typist, from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks.                                                                                                                                                                                                                                                     |
 | Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin Dictation`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                                                                                                                                      |
 | Data kept on the PC  | Settings and the text of the last 5 Everyday dictations; nothing from Medical Dictation (each is adjustable in Settings → Privacy; Delete all history now clears it) under `%APPDATA%\com.aesplin.dictation`. A portable copy keeps no dictations unless changed. Logs, with dictated text left out, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
+| Taught words         | Kept in the same folder (`taught_words.json`) until the user removes them: how each is spelled, and numbers for how it sounded, no recording.                                                                                                                                                                                                                                                                                                                                       |
 | Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written. So is the second typist's list of words to check, until it is dismissed.                           |
 | Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V, or Shift+Insert or typed keys if chosen in Settings. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                                                                                                      |
 | Clipboard            | Text is pasted through the clipboard. Once it has gone in, 1 to 8 seconds later, the previous clipboard text is restored. If no program reads it, the clipboard is emptied and Aesplin says so. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.      |
@@ -200,7 +208,7 @@ while Dragon is running, close Dragon and try again.
 | Media playback       | Off by default. With **Pause media while dictating** on, it asks Windows to pause apps that are playing (the same controls as the volume pop-up) and to resume them afterwards. It checks only whether an app is playing, never what, and logs no app names.                                                                                                                                                                                                                        |
 | Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                                                                                                                                             |
 | Cursor position      | Off by default. With **Dot beside the cursor** on, it asks Windows, or the app through UI Automation, where the text cursor is while you dictate. It reads the position only, never the text, and nothing in password boxes.                                                                                                                                                                                                                                                        |
-| Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present. The second typist, off by default, needs up to 1 GB more memory.                                                                                                                                                                                                                                                                                 |
+| Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present. The second typist, off by default, needs up to 1 GB more memory. Listening for words taught by voice needs about 100 MB more, once there are any.                                                                                                                                                                                                |
 
 On a Mac the same holds, except:
 

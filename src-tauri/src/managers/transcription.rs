@@ -469,7 +469,9 @@ impl TranscriptionManager {
     fn begin_unload(&self) -> Unloading {
         let unloading = self.engine.unload();
         self.language_detector.unload();
-        crate::second_typist::unload(); // Aesplin
+        // Aesplin
+        crate::second_typist::unload();
+        crate::taught_words::unload();
         {
             let mut current_model = self.current_model_id.lock().unwrap();
             *current_model = None;
@@ -660,6 +662,7 @@ impl TranscriptionManager {
         if crate::medical_format::applies_to_arch(&info.arch) {
             crate::second_typist::load(&self.app_handle);
         }
+        crate::taught_words::load(&self.app_handle); // Aesplin
 
         // Reset idle timer so the watcher doesn't immediately unload a just-loaded model
         self.touch_activity();
@@ -1168,10 +1171,17 @@ impl TranscriptionManager {
         );
         let mut setup = run_setup(info, settings, language);
         // Aesplin
+        setup.taught = crate::taught_words::Taught::begin(&self.app_handle, settings);
         if setup.medical_format {
-            let recording = self.stream_router();
-            setup.second_typist =
-                crate::second_typist::Dictation::begin(&self.app_handle, settings, recording);
+            setup.second_typist = crate::second_typist::Dictation::begin(
+                &self.app_handle,
+                settings,
+                self.stream_router(),
+                setup.taught.clone(),
+            );
+        } else if setup.taught.is_some() {
+            // To know where the words are that a taught one replaces.
+            setup.run_options.timestamps = transcribe_cpp::TimestampKind::Word;
         }
         setup
     }
@@ -1299,14 +1309,19 @@ fn finish_text(outcome: RunOutcome, settings: &AppSettings) -> String {
     let output_language = setup.output_language(settings, model_detected_language);
     debug!("Output language evidence: {:?}", output_language);
     // Skip fuzzy correction if the model already got the custom words.
-    post_process_transcription_text(
+    let text = post_process_transcription_text(
         text,
         settings,
         setup.custom_words_prompted(),
         &output_language,
         &setup.languages,
         setup.medical_format,
-    )
+    );
+    // Aesplin: after everything that could change the spelling.
+    match setup.taught {
+        Some(taught) => taught.spell_out(&text),
+        None => text,
+    }
 }
 
 /// How every run of one transcription (each chunk, or a whole clip) is
@@ -1318,6 +1333,8 @@ struct RunSetup {
     medical_format: bool,
     /// Aesplin: goes over MedASR's text, if it is on (see `second_typist`).
     second_typist: Option<crate::second_typist::Dictation>,
+    /// Aesplin: the words taught by voice, if there are any.
+    taught: Option<Arc<crate::taught_words::Taught>>,
     /// The language every run uses, and how it was chosen.
     language: LanguageDecision,
     languages: Vec<String>,
@@ -1431,6 +1448,7 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, language: LanguageDecisi
         run_options,
         medical_format: crate::medical_format::applies_to_arch(&info.arch),
         second_typist: None,
+        taught: None,
         language,
         languages,
         applied_language_hint,

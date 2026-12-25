@@ -51,7 +51,7 @@ impl RealWords {
     }
 
     /// "Stents" and "heart's" are real because "stent" and "heart" are.
-    fn is_real(&self, word: &str) -> bool {
+    pub fn is_real(&self, word: &str) -> bool {
         let letters = letters(word);
         letters.is_empty()
             || word.contains(|c: char| c.is_ascii_digit())

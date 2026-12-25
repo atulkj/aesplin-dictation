@@ -7,13 +7,16 @@ use std::ops::Range;
 use serde::Serialize;
 use specta::Type;
 
+use crate::taught_words::is_stand_in;
+
 /// A word, and how it is compared.
 #[derive(Clone, Debug)]
 pub struct Word<'a> {
     pub text: &'a str,
     /// Its letters and digits in lower case: all that counts.
     pub key: String,
-    /// Part of dictated punctuation, such as both words of "new paragraph".
+    /// Part of dictated punctuation, such as both words of "new paragraph",
+    /// or a taught word: the second typist's words never take its place.
     pub command: bool,
 }
 
@@ -34,6 +37,7 @@ pub fn typed_words<'a>(words: impl IntoIterator<Item = &'a str>) -> Vec<Word<'a>
     let words = words.into_iter().map(|text| {
         let command = open || text.starts_with('{');
         open = command && !text.contains('}');
+        let command = command || is_stand_in(text);
         let mut word = Word::new(text);
         if word.key == "newline" {
             word.key = "line".to_string(); // The second typist writes two words.
@@ -66,7 +70,9 @@ pub fn heard_words(text: &str) -> Vec<Word<'_>> {
 
 /// The words without dictated punctuation.
 pub fn plain(words: &[Word]) -> String {
-    let words = words.iter().filter(|word| !word.command);
+    let words = words
+        .iter()
+        .filter(|word| !word.command || is_stand_in(word.text));
     words.map(|word| word.text).collect::<Vec<_>>().join(" ")
 }
 

@@ -1231,6 +1231,41 @@ async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> 
     return await TAURI_INVOKE("preview_replacements", { text, pairs });
 },
 /**
+ * Records the next time the doctor says `text`, alone or in a sentence, and
+ * says how far the lesson is. It starts over when `text` is another word.
+ */
+async teachWord(text: string) : Promise<Result<TeachProgress, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("teach_word", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Ends the lesson. Nothing of it is kept.
+ */
+async cancelTeaching() : Promise<void> {
+    await TAURI_INVOKE("cancel_teaching");
+},
+/**
+ * The spellings of the taught words.
+ */
+async listTaughtWords() : Promise<string[]> {
+    return await TAURI_INVOKE("list_taught_words");
+},
+/**
+ * Forgets a word and how it sounds.
+ */
+async forgetTaughtWord(text: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("forget_taught_word", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Deletes every History entry and every file in the recordings folder, and
  * forgets the last dictation and the last discarded recording.
  */
@@ -1926,6 +1961,46 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+/**
+ * Why a recording didn't count.
+ */
+export type TeachProblem = 
+/**
+ * Nobody spoke.
+ */
+"nothing" | 
+/**
+ * The microphone sends no sound.
+ */
+"silent" | 
+/**
+ * The microphone couldn't be opened.
+ */
+"no_microphone" | 
+/**
+ * It didn't sound like the time before.
+ */
+"different" | 
+/**
+ * The word wasn't heard in the sentence.
+ */
+"not_in_sentence" | 
+/**
+ * Cancelled, or a dictation has the microphone.
+ */
+"stopped" | "failed"
+/**
+ * How far a lesson is.
+ */
+export type TeachProgress = { 
+/**
+ * Good recordings so far: first of the word alone, then of the sentences.
+ */
+said: number; 
+/**
+ * Whether the word is saved.
+ */
+done: boolean; problem: TeachProblem | null }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.

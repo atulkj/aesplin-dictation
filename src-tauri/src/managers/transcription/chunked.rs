@@ -152,8 +152,9 @@ impl<'a> ChunkedDecode<'a> {
             // The first chunk picks the language for every chunk.
             let setup = self.setup.resolve(self.tm, &chunk);
             let run_options = setup.run_options.clone();
-            // Aesplin: for the second typist, if it is on.
-            let audio = setup.second_typist.is_some().then(|| chunk.clone());
+            // Aesplin: for the taught words and the second typist.
+            let listen = setup.taught.is_some() || setup.second_typist.is_some();
+            let audio = listen.then(|| chunk.clone());
             let audio_secs = chunk.len() as f64 / 16_000.0;
             let started = Instant::now();
             match self
@@ -173,10 +174,15 @@ impl<'a> ChunkedDecode<'a> {
                         elapsed_secs,
                         audio_secs / elapsed_secs
                     );
-                    // Aesplin: see `second_typist`.
-                    if let (ChunkSetup::Ready(setup), Some(audio)) = (&mut self.setup, audio) {
-                        let written = self.transcripts.last_mut();
-                        if let (Some(typist), Some(written)) = (&mut setup.second_typist, written) {
+                    // Aesplin
+                    let written = self.transcripts.last_mut();
+                    if let (ChunkSetup::Ready(setup), Some(written), Some(audio)) =
+                        (&mut self.setup, written, audio)
+                    {
+                        if let Some(taught) = &setup.taught {
+                            taught.write_in(&self.tm.app_handle, written, &audio);
+                        }
+                        if let Some(typist) = &mut setup.second_typist {
                             typist.go_over(written, audio);
                         }
                     }

@@ -7,6 +7,7 @@ import type {
   CardText,
   PasteMethod,
   ShortcutActivation,
+  TeachProblem,
 } from "@/bindings";
 
 export const APP_NAME = "Aesplin Dictation";
@@ -177,7 +178,7 @@ export const S = {
     pasteMethod: "Putting text into other apps",
     pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
     privacy: "Privacy",
-    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there. A word you teach by voice is kept until you forget it: how it is spelled, and numbers for how it sounds. Its recordings aren't kept.`,
   },
 
   privacy: {
@@ -198,7 +199,7 @@ export const S = {
     },
     deleteTitle: "Delete all history now",
     deleteDescription:
-      "Removes every kept dictation, its text and audio, from this computer, and what is held in memory.",
+      "Removes every kept dictation, its text and audio, from this computer, and what is held in memory. Words you taught by voice stay, under Auto Text.",
     delete: "Delete all",
     confirm: "Click again to delete",
     deleted: "Deleted",
@@ -390,6 +391,39 @@ export const S = {
       "A replacement changes every dictation that matches it. Check new ones here first, especially drug names and doses.",
   },
 
+  teach: {
+    title: "Teach a word by voice",
+    note: `For names and other words that ${APP_NAME} gets wrong. Type the word, then say it a few times. From then on it is typed that way whenever you say it, in Medical and Everyday Dictation.`,
+    placeholder: "Type the word as it should be written…",
+    start: "Teach",
+    again: "Teach again",
+    forget: (word: string) => `Forget “${word}”`,
+    step: (n: number) => `${n} of 4`,
+    /** What to say, by the good recordings so far. The sentences are read out,
+     * because a word sounds different in the middle of one. */
+    say: [
+      (word: string) => `Say “${word}”.`,
+      (word: string) => `Say “${word}” again.`,
+      (word: string) =>
+        `Now read this out: “We talked about ${word} again this morning.”`,
+      (word: string) =>
+        `And this: “Please send the ${word} report to me today.”`,
+    ],
+    tryAgain: "Try again",
+    cancel: "Cancel",
+    done: (word: string) => `Done. Say “${word}” in a dictation to try it.`,
+    problems: {
+      nothing: "No words were heard.",
+      silent: "No sound came from the microphone. Is it muted?",
+      no_microphone: "The microphone couldn't be opened.",
+      different: "That sounded different from the time before. Say it again.",
+      not_in_sentence: "The word wasn't heard in that sentence. Read it again.",
+      stopped: "Stopped, because a dictation started.",
+      failed: "Something went wrong. Please try again.",
+    } satisfies Record<TeachProblem, string>,
+    tip: "Very short words are easily mistaken for others. Teach them with the word before, such as “Dr. Borg”.",
+  },
+
   help: {
     commandsTitle: "Spoken commands",
     commandsIntro:
@@ -406,10 +440,10 @@ export const S = {
       "To throw a dictation away, right-click the floating microphone and choose Discard Dictation. You can bring it back for 10 minutes from the same menu. Esc doesn't discard it; it goes to the app you are in.",
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
-      "Spell out unusual drug names in a review. If one keeps coming out wrong, add what it writes and the right spelling under Auto Text.",
+      "Spell out unusual drug names in a review. If one keeps coming out wrong, teach it by voice under Auto Text.",
       "If your computer has 8 GB of memory or more, try the second typist, in Settings. It corrects words that don't exist, and a card beside the floating microphone lists what to check.",
       "Everyday Dictation, for letters and emails, writes its own punctuation. It also follows spoken period, comma, colon, semicolon, question mark, exclamation mark, new line and new paragraph; pause before “period”, “colon” and “new line”.",
-      "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Type the name, or dictate it with Everyday Dictation.",
+      "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Teach it the names you use often, by voice under Auto Text. Type the others, or dictate them with Everyday Dictation.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",

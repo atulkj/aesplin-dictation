@@ -32,3 +32,16 @@ exist, was made with scripts/real_words.py from:
   and ICD-10-CM (United States public domain).
   Contains information licensed under the Open Government Licence - Canada:
   https://open.canada.ca/en/open-government-licence-canada
+
+Sounds of words
+---------------
+src-tauri/src/taught_words/sound_print.bin, the numbers by which Aesplin compares
+how words sound, was learned from what the inner layers of MedASR give for
+recordings of LibriSpeech (https://www.openslr.org/12), by Vassil Panayotov and
+others, CC BY 4.0, with the word times of
+https://huggingface.co/datasets/gilkeyio/librispeech-alignments, CC BY 4.0. It
+holds no recording and no part of MedASR. Because it was made with MedASR:
+
+HAI-DEF is provided under and subject to the Health AI Developer Foundations
+Terms of Use found at
+https://developers.google.com/health-ai-developer-foundations/terms

@@ -7,6 +7,7 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Switch } from "@/components/ui/Switch";
 import { useSettings } from "@/hooks/useSettings";
 import { S } from "./strings";
+import { TeachWord } from "./TeachWord";
 
 /** "a  Pixa ban" and "a pixa ban" are the same "when it writes". */
 const key = (from: string) => from.trim().toLowerCase().split(/\s+/).join(" ");
@@ -109,6 +110,8 @@ export const AutoTextTab: React.FC<{ prefill: string }> = ({ prefill }) => {
           </SettingsGroup>
         </>
       )}
+
+      <TeachWord />
 
       <SettingsGroup title={S.autoText.title} description={S.autoText.note}>
         {pairs.every(isWaiting) ? (

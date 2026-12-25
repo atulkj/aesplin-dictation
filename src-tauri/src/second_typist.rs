@@ -47,6 +47,7 @@ use crate::managers::transcription::{chosen_device, StreamRouter};
 use crate::medical_format::applies_to_arch;
 use crate::second_opinion::disagreements;
 use crate::settings::{get_settings, write_settings, AppSettings};
+use crate::taught_words::Taught;
 use crate::word_diff::Place;
 
 /// Cohere Transcribe 2 Light.
@@ -145,6 +146,8 @@ pub struct Dictation {
     recording: Arc<StreamRouter>,
     since: Instant,
     real: RealWords,
+    /// Spells out the taught words in the list.
+    taught: Option<Arc<Taught>>,
     patience: Duration,
     found: Vec<Check>,
     left: Vec<Piece>,
@@ -156,18 +159,22 @@ impl Dictation {
         app: &AppHandle,
         settings: &AppSettings,
         recording: Arc<StreamRouter>,
+        taught: Option<Arc<Taught>>,
     ) -> Option<Self> {
         if !settings.second_typist {
             return None;
         }
         // Normally loaded with MedASR, but it may have been downloaded since.
         load(app);
-        let own = &settings.replacements;
+        let own = settings.replacements.iter();
+        let own = own.flat_map(|own| [&*own.from, &*own.to]);
+        let spellings = taught.iter().flat_map(|taught| taught.spellings());
         Some(Self {
             recording,
             since: Instant::now(),
             // The doctor's own words are never garbled.
-            real: RealWords::with(own.iter().flat_map(|own| [&*own.from, &*own.to])),
+            real: RealWords::with(own.chain(spellings)),
+            taught: taught.clone(),
             patience: PATIENCE,
             found: Vec::new(),
             left: Vec::new(),
@@ -194,10 +201,11 @@ impl Dictation {
             words.retain(|word| !word.is_empty());
             written.text = words.join(" ");
         }
-        self.found.extend(checks(changed, true));
+        let taught = self.taught.as_deref();
+        self.found.extend(checks(changed, true, taught));
         if let Some(heard) = heard {
             let differs = disagreements(&words, &heard);
-            self.found.extend(checks(differs, false));
+            self.found.extend(checks(differs, false, taught));
         } else {
             self.left.push(Piece { words, audio });
         }
@@ -257,7 +265,7 @@ impl Dictation {
     /// The text has gone in: lists what was found, then hears what is left.
     /// Returns at once.
     pub fn finish(self, app: &AppHandle) {
-        let (since, real) = (self.since, self.real);
+        let (since, real, taught) = (self.since, self.real, self.taught);
         list(app, self.found, since);
         let app = app.clone();
         std::thread::spawn(move || {
@@ -267,15 +275,22 @@ impl Dictation {
                 };
                 let mut differs = fill_in(&mut words, &heard, &real);
                 differs.extend(disagreements(&words, &heard));
-                list(&app, checks(differs, false).collect(), since);
+                list(&app, checks(differs, false, taught.as_deref()), since);
             }
         });
     }
 }
 
-fn checks(places: Vec<Place>, changed: bool) -> impl Iterator<Item = Check> {
-    let check = move |place| Check { place, changed };
-    places.into_iter().map(check)
+fn checks(places: Vec<Place>, changed: bool, taught: Option<&Taught>) -> Vec<Check> {
+    let check = |mut place: Place| {
+        if let Some(taught) = taught {
+            for text in [&mut place.before, &mut place.after, &mut place.typed] {
+                *text = taught.spell_out(text);
+            }
+        }
+        Check { place, changed }
+    };
+    places.into_iter().map(check).collect()
 }
 
 fn duration(audio: &[f32]) -> Duration {
@@ -330,6 +345,12 @@ fn timed_words(transcript: &Transcript) -> Option<(Vec<String>, Vec<Range<usize>
             }
         }
     }
+    // MedASR sometimes writes a space and nothing after it.
+    let (words, times): (Vec<_>, Vec<_>) = words
+        .into_iter()
+        .zip(times)
+        .filter(|(word, _)| !word.is_empty())
+        .unzip();
     let text = transcript.text.replace("</s>", "");
     text.split_whitespace()
         .eq(words.iter())

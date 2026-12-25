@@ -65,6 +65,7 @@ mod signal_handle;
 mod spoken_lists;
 mod spoken_punctuation;
 mod system_languages;
+mod taught_words;
 mod transcription_coordinator;
 mod transcription_hook;
 mod tray;
@@ -890,6 +891,10 @@ pub fn run(cli_args: CliArgs) {
             media_pause::change_pause_media_setting,
             dictation_modes::change_replacements_setting,
             dictation_modes::preview_replacements,
+            taught_words::teach::teach_word,
+            taught_words::teach::cancel_teaching,
+            taught_words::teach::list_taught_words,
+            taught_words::teach::forget_taught_word,
             privacy::delete_all_history,
             microphone_order::get_microphone_order,
             microphone_order::change_microphone_order,
