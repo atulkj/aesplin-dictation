@@ -1,0 +1,24 @@
+name: Windows probe
+on:
+  push:
+    branches: [test/windows-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Ctrl + Windows held while Aesplin pastes
+        shell: pwsh
+        working-directory: winprobe
+        run: |
+          Set-Clipboard 'pasted'
+          cargo build --release 2>&1 | Select-Object -Last 40
+          ./target/release/winprobe.exe
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          [System.Environment]::OSVersion.VersionString
