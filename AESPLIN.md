@@ -89,7 +89,8 @@ keep merging. Don't edit or delete them.
    before the cursor and capitalises the first word, or doesn't, and adds a
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
    the text is pasted unchanged. Pasting adds a trailing space (not after a
-   line break) and uses CRLF on Windows.
+   line break) and uses CRLF on Windows. On a Mac what was copied before comes
+   back once the app has read the text (`paste_tx`), not after a fixed time.
 4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
    minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
    same way. The text goes nowhere else.

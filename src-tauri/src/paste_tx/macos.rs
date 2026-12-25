@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use log::{error, info};
 use objc2::rc::Retained;
 use objc2::{define_class, msg_send, AnyThread, DefinedClass};
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+use objc2_app_kit::{NSPasteboard, NSPasteboardContentsOptions, NSPasteboardTypeString};
 use objc2_foundation::{NSArray, NSInteger, NSObject, NSString};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -167,7 +167,8 @@ fn settle(
     } else {
         let clipboard = app_handle.clipboard();
         if let Some(text) = &p.saved_text {
-            let _ = clipboard.write_text(text);
+            // Aesplin: marked as `clipboard::write_text_to_clipboard` does.
+            let _ = crate::privacy::write_clipboard_text(text);
         } else if let Some(image) = &p.saved_image {
             let _ = clipboard.write_image(image);
         } else {
@@ -287,12 +288,14 @@ pub(super) fn run(
     }
     let types = NSArray::from_retained_slice(&types);
 
-    // declareTypes:owner: clears the pasteboard and puts our promise on it;
-    // the return value is the new changeCount.
+    // Aesplin: in place of declareTypes:owner:, which would also offer the text to
+    // the doctor's other Apple devices. The first call clears the pasteboard, the
+    // second puts our promise on it; the return value is the new changeCount.
+    pasteboard.prepareForNewContentsWithOptions(NSPasteboardContentsOptions::CurrentHostOnly);
     let change_count: NSInteger =
-        unsafe { msg_send![&*pasteboard, declareTypes: &*types, owner: &*provider] };
+        unsafe { msg_send![&*pasteboard, addTypes: &*types, owner: &*provider] };
     if change_count <= 0 {
-        return Err("declareTypes:owner: failed".to_string());
+        return Err("addTypes:owner: failed".to_string());
     }
     info!("[reliable-paste] published transcript as lazy promise (changeCount {change_count})");
 
