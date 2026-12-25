@@ -137,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -160,14 +160,26 @@ jobs:
           cp /tmp/mounted/*.app/Contents/MacOS/aesplin src-tauri/target/universal-apple-darwin/release/
           hdiutil detach -quiet /tmp/mounted
           uptime
+          # Notes what each call of hdiutil says, without changing anything.
+          mkdir /tmp/heard
+          cat > /tmp/heard/hdiutil <<'X'
+          #!/bin/bash
+          exec 3>&1
+          said=$( { /usr/bin/hdiutil "$@" | tee /dev/fd/3; exit "${PIPESTATUS[0]}"; } 2>&1 >/dev/null ); ended=$?
+          [ -n "$said" ] && echo "$said" >&2
+          echo "$(date +%T) hdiutil $1 ends with $ended: $said" >> /tmp/heard/log
+          exit $ended
+          X
+          chmod +x /tmp/heard/hdiutil; export PATH=/tmp/heard:$PATH
           for try in 1 2; do
-            bun run tauri bundle --verbose --target universal-apple-darwin --bundles dmg > /tmp/image.log 2>&1
+            : > /tmp/heard/log
+            bun run tauri bundle --target universal-apple-darwin --bundles dmg > /tmp/image.log 2>&1
             ended=$?
             echo "image $try: ends with $ended after $SECONDS s"
+            sed 's/^/said: /' /tmp/heard/log
             [ $ended = 0 ] && continue
-            sed -n '/Creating disk image/,$p' /tmp/image.log | sed 's/^/said: /'
+            tail -3 /tmp/image.log | sed 's/^/tauri: /'
             ps -Ao pid,pcpu,etime,comm -r | head -12 | sed 's/^/busy: /'
-            mount | grep -v "^devfs\|System" | sed 's/^/mounted: /'
           done
 
   first-open:
