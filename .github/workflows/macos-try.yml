@@ -12,7 +12,7 @@ permissions:
   actions: read
 
 env:
-  INSTALLER_RUN: "51769105908"
+  INSTALLER_RUN: "51772844402"
 
 jobs:
   try:
