@@ -27,6 +27,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use super::{evaluate, send_chord, TxState, WaitDecision};
 use crate::clipboard::send_return_key;
 use crate::input::EnigoState;
+use crate::mac_ax; // Aesplin
 use crate::notices::{self, Notice, NoticeCode, NoticeSource}; // Aesplin
 use crate::settings::{AutoSubmitKey, ClipboardHandling, PasteMethod};
 
@@ -110,6 +111,8 @@ struct MacPending {
     /// The transcript, for the `preserve_transcript` re-write at settle time.
     transcript: String,
     settled: bool,
+    /// Aesplin: the app in front, which gets the keys.
+    app: Option<i32>,
 }
 
 /// The transaction currently holding the clipboard, if any. A new paste
@@ -125,18 +128,70 @@ impl MacPending {
     }
 }
 
-/// Aesplin: waits until the last text went in, and fails if it never did. An app
-/// that is busy would paste the next one twice, and the last one not at all. Not
-/// for the main thread.
+/// Aesplin: how long an app that has nowhere for the text gets to look for it all
+/// the same, before that is said.
+const NO_TEXT_BOX_WAIT: Duration = Duration::from_secs(2);
+
+/// Aesplin: how much longer the text stays once it was read. That may have been
+/// another program, such as one that keeps a clipboard history, and an app that
+/// is slower would paste what was copied before.
+const STAY_FOR_A_SLOWER_APP: Duration = Duration::from_millis(800);
+
+/// Aesplin: the app that never read the last text, unless it had nowhere for it.
+/// It may still get to the keys, and would then paste the next text twice.
+static MAY_BE_BUSY: Mutex<Option<i32>> = Mutex::new(None);
+
+/// Aesplin: whether an app gets to what it is sent. It is asked twice, since it
+/// may answer just before it gets to the keys that were waiting.
+fn is_free(app: i32) -> bool {
+    mac_ax::answers(app) && {
+        thread::sleep(Duration::from_millis(500));
+        mac_ax::answers(app)
+    }
+}
+
+/// Aesplin: ends the wait early for an app that has nowhere for the text, so that
+/// it can be pasted again as soon as the cursor is in the right place. An app that
+/// is in a text box gets the whole `RESTORE_TIMEOUT`: a browser answers even while
+/// its page is too busy to.
+fn stop_if_nowhere_to_go(app: i32, state: &Mutex<TxState>) {
+    let read = || state.lock().is_ok_and(|st| !st.receipts.is_empty());
+    let sent = Instant::now();
+    // Most apps have read it by then. The others are asked at once, before the
+    // cursor is put somewhere else.
+    thread::sleep(Duration::from_millis(100));
+    if read() || mac_ax::is_in_text_box(app) {
+        return;
+    }
+    thread::sleep(NO_TEXT_BOX_WAIT);
+    while !read() && sent.elapsed() < super::RESTORE_TIMEOUT {
+        if is_free(app) {
+            if let Ok(mut st) = state.lock() {
+                st.cancelled = st.receipts.is_empty();
+            }
+            return;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Aesplin: waits until the last text went in, or won't any more. Fails if the app
+/// in front stays too busy to take another. Not for the main thread.
 pub(crate) fn wait_for_last() -> Result<(), String> {
-    let Some(last) = PENDING.lock().ok().and_then(|last| last.clone()) else {
+    if let Some(last) = PENDING.lock().ok().and_then(|last| last.clone()) {
+        while last.lock().is_ok_and(|last| !last.settled) {
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let Some(app) = MAY_BE_BUSY.lock().ok().and_then(|mut app| app.take()) else {
         return Ok(());
     };
-    while last.lock().is_ok_and(|last| !last.settled) {
-        thread::sleep(Duration::from_millis(10));
-    }
-    if last.lock().is_ok_and(|last| last.never_read()) {
-        return Err("the app in front hasn't taken the last text yet".into());
+    let started = Instant::now();
+    while mac_ax::front_process() == Some(app) && !is_free(app) {
+        if started.elapsed() >= super::RESTORE_TIMEOUT {
+            return Err("the app in front is too busy to take text".into());
+        }
+        thread::sleep(Duration::from_millis(100));
     }
     Ok(())
 }
@@ -165,6 +220,10 @@ fn settle(
     };
     // Aesplin
     if p.never_read() {
+        let nowhere_to_go = p.state.lock().is_ok_and(|st| st.cancelled);
+        if let Ok(mut app) = MAY_BE_BUSY.lock() {
+            *app = p.app.filter(|_| !nowhere_to_go);
+        }
         let notice = Notice::new(NoticeCode::PasteFailed, NoticeSource::Dictation);
         notices::raise_without_overlay(app_handle, notice);
     }
@@ -284,6 +343,10 @@ fn spawn_waiter(pending: Arc<Mutex<MacPending>>, app_handle: AppHandle) {
         } else {
             info!("[reliable-paste] settling: no read within timeout, restoring anyway");
         }
+        // Aesplin
+        if receipt_seen && !ownership_lost {
+            thread::sleep(STAY_FOR_A_SLOWER_APP);
+        }
 
         let pending_for_finish = pending.clone();
         let app_for_finish = app_handle.clone();
@@ -347,6 +410,8 @@ pub(super) fn run(
     }
     info!("[reliable-paste] published transcript as lazy promise (changeCount {change_count})");
 
+    let app = mac_ax::front_process(); // Aesplin
+
     // Mark injection *before* sending: enigo holds the chord for ~100ms and a
     // fast target may legitimately read while the chord is still held.
     if let Ok(mut st) = state.lock() {
@@ -373,7 +438,7 @@ pub(super) fn run(
     }
 
     let pending = Arc::new(Mutex::new(MacPending {
-        state,
+        state: state.clone(),
         saved_text,
         saved_image,
         change_count,
@@ -383,6 +448,7 @@ pub(super) fn run(
         preserve_transcript: clipboard_handling == ClipboardHandling::CopyToClipboard,
         transcript: text.to_string(),
         settled: false,
+        app,
     }));
     // Aesplin: nothing went in, so give the clipboard back now and say so.
     if sent.is_err() {
@@ -393,6 +459,10 @@ pub(super) fn run(
         *slot = Some(pending.clone());
     }
     spawn_waiter(pending, app_handle.clone());
+    // Aesplin
+    if let Some(app) = app {
+        thread::spawn(move || stop_if_nowhere_to_go(app, &state));
+    }
 
     Ok(())
 }

@@ -26,8 +26,8 @@ use objc2_core_foundation::{
 /// In seconds. An app that takes longer is treated as saying nothing.
 const ANSWER_WITHIN: f32 = 0.1;
 
-/// The error for an app that Aesplin isn't allowed to control.
-const NOT_ALLOWED: i32 = -25211;
+/// The error for an app that didn't answer in time.
+const NO_ANSWER: i32 = -25204;
 
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
@@ -157,15 +157,25 @@ fn range(location: isize, length: isize) -> Option<CFRetained<CFType>> {
     }
 }
 
-/// The app in front, which gets the keys that are typed, and its process.
-fn front_app() -> Option<(i32, Element)> {
-    let process = autoreleasepool(|_| {
+/// The process of the app in front, which gets the keys that are typed. It asks
+/// macOS, not the app, so it doesn't take long.
+pub fn front_process() -> Option<i32> {
+    autoreleasepool(|_| {
         let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
         Some(app.processIdentifier())
-    })?;
+    })
+}
+
+fn app(process: i32) -> Option<Element> {
     // SAFETY: what it returns is ours to release.
     let app = unsafe { CFRetained::from_raw(AXUIElementCreateApplication(process)?) };
-    Some((process, Element::new(app)))
+    Some(Element::new(app))
+}
+
+/// The app in front, and its process.
+fn front_app() -> Option<(i32, Element)> {
+    let process = front_process()?;
+    Some((process, app(process)?))
 }
 
 /// Whether macOS lets Aesplin control any app at all.
@@ -186,7 +196,7 @@ pub fn ask_to_be_trusted() {
 
 /// Whether an app that isn't Aesplin is in front.
 pub fn another_app_is_in_front() -> bool {
-    front_app().is_some_and(|(process, _)| process != std::process::id() as i32)
+    front_process().is_some_and(|process| process != std::process::id() as i32)
 }
 
 /// Whether Finder is in front, as it is once the Desktop was clicked, and no name
@@ -199,11 +209,6 @@ pub fn finder_has_no_place_for_text() -> bool {
     });
     let typing_in = || text_box(&front_app()?.1)?.text("AXRole");
     finder == Some(true) && !matches!(typing_in().as_deref(), Some("AXTextField" | "AXTextArea"))
-}
-
-/// Whether macOS keeps Aesplin from controlling the app in front.
-pub fn front_app_is_off_limits() -> bool {
-    front_app().is_some_and(|(_, app)| app.get("AXRole").err() == Some(NOT_ALLOWED))
 }
 
 /// The window in front, to compare with later.
@@ -239,6 +244,18 @@ fn text_box(app: &Element) -> Option<Element> {
     let focused = Element::new(app.get("AXFocusedUIElement").ok()?);
     let password = focused.text("AXSubrole").as_deref() == Some("AXSecureTextField");
     (!password).then_some(focused)
+}
+
+/// Whether an app says that its cursor is in a text box that can be changed.
+pub fn is_in_text_box(process: i32) -> bool {
+    app(process)
+        .and_then(|app| text_box(&app))
+        .is_some_and(|text_box| text_box.can_change("AXValue"))
+}
+
+/// Whether an app answers at all. One that is busy doesn't.
+pub fn answers(process: i32) -> bool {
+    app(process).is_some_and(|app| app.get("AXFocusedUIElement").err() != Some(NO_ANSWER))
 }
 
 /// Up to `most` characters before the cursor, or before the selection, which a

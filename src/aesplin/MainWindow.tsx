@@ -12,6 +12,7 @@ import { MuteWhileRecording } from "@/components/settings/MuteWhileRecording";
 import { ShowOverlay } from "@/components/settings/ShowOverlay";
 import { AutostartToggle } from "@/components/settings/AutostartToggle";
 import { StartHidden } from "@/components/settings/StartHidden";
+import SecureInputWarning from "@/components/SecureInputWarning";
 import { useSettings } from "@/hooks/useSettings";
 import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
@@ -108,6 +109,7 @@ export const MainWindow: React.FC = () => {
           {status === "not_allowed" && (
             <TypingPermissionCard permission={typing} />
           )}
+          <SecureInputWarning />
           {tab === "dictate" && (
             <DictateTab
               status={status}
