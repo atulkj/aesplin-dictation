@@ -1,0 +1,152 @@
+name: Slow programs on Windows
+
+# TEMPORARY, never merged: pastes into slow programs on a real Windows desktop.
+
+on:
+  push:
+    branches: [test/windows-old-text]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  # Named as in windows.yml, so that its cache of compiled libraries is found.
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    env:
+      OUT: ${{ github.workspace }}/self-test
+    steps:
+      - name: Enable long paths
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        timeout-minutes: 5
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        timeout-minutes: 5
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        timeout-minutes: 15
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows-x64
+          cache-on-failure: true
+
+      - name: Install Vulkan SDK
+        timeout-minutes: 15
+        uses: humbletim/install-vulkan-sdk@30ba978f977e81b72d091fc8888feb1fb26f9aff # v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      - name: Install SPIRV-Headers for the Vulkan build
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+
+      - name: Locate the VC++ runtime to bundle
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          $version = (Get-Content (Join-Path $vsRoot "VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt")).Trim()
+          $archDir = Join-Path $vsRoot "VC\Redist\MSVC\$version\x64"
+          $crt = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.CRT" | Sort-Object Name | Select-Object -Last 1
+          $omp = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.OpenMP" | Sort-Object Name | Select-Object -Last 1
+          if (-not $crt -or -not $omp) { throw "VC++ redist not found under $archDir" }
+          Add-Content -Path $env:GITHUB_ENV -Value "HANDY_VC_REDIST_DIRS=$($crt.FullName);$($omp.FullName)"
+
+      - name: Install frontend dependencies
+        timeout-minutes: 10
+        run: bun install --frozen-lockfile
+
+      # The release build that doctors get, not a debug one: a debug build
+      # writes dictated text to its log on purpose (`utils::redact_text`), and
+      # its speeds mean nothing.
+      - name: Build the app
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          bun run tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
+
+      # Laid out as the installer does it (see windows.yml's portable folder),
+      # without the `portable` marker, so it behaves as an installed copy.
+      - name: Lay out the app
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "$env:RUNNER_TEMP/app"
+          New-Item -ItemType Directory -Force $app | Out-Null
+          $exe = @("src-tauri/target/release/aesplin.exe", "src-tauri/target/release/handy.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "No app binary in target/release" }
+          Copy-Item $exe "$app/aesplin.exe"
+          Copy-Item src-tauri/transcribe-libs/* $app -Recurse
+          Copy-Item src-tauri/resources "$app/resources" -Recurse
+          Get-ChildItem $app | Format-Table Name, Length
+
+      - name: Run the self-test
+        timeout-minutes: 40
+        shell: pwsh
+        run: ./scripts/ci/selftest/run.ps1 -App "$env:RUNNER_TEMP/app" -Folder "$env:OUT"
+
+      # Also when the step above was cut off.
+      - name: Results
+        if: always()
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:OUT/results.txt")) { Write-Host 'No results'; exit 0 }
+          $lines = Get-Content -Encoding utf8 "$env:OUT/results.txt"
+          @('===== the app''s own errors =====') +
+            @(Get-Content "$env:OUT/app-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60) +
+            '===== the end of its log =====' +
+            @(Get-Content -Encoding utf8 "$env:LOCALAPPDATA/com.aesplin.dictation/logs/aesplin.log" -ErrorAction SilentlyContinue |
+              Select-Object -Last 150) | ForEach-Object { Write-Host $_ }
+          # The screenshots, small, for whoever can only read this log.
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in Get-ChildItem "$env:OUT/shots/*.png" -ErrorAction SilentlyContinue) {
+            $image = [System.Drawing.Image]::FromFile($shot.FullName)
+            $jpeg = New-Object System.IO.MemoryStream
+            $image.Save($jpeg, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $image.Dispose()
+            $text = [Convert]::ToBase64String($jpeg.ToArray())
+            for ($i = 0; $i -lt $text.Length; $i += 4000) {
+              Write-Host "SHOT $($shot.BaseName) $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))"
+            }
+          }
+          @('```') + $lines + '```' | Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Force "$env:OUT/app-data/logs" | Out-Null
+          Copy-Item "$env:LOCALAPPDATA/com.aesplin.dictation/logs/*" "$env:OUT/app-data/logs" -Force -ErrorAction SilentlyContinue
+
+      - name: Upload results, screenshots and logs
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slow-programs-self-test
+          path: ${{ env.OUT }}

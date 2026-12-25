@@ -177,6 +177,10 @@ pub fn get_cursor_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
 /// against those. Callers that can detect a failed chord (e.g. the
 /// receipt-sequenced paste path) may use a much shorter hold.
 pub fn send_paste_ctrl_v(enigo: &mut Enigo, hold_ms: u64) -> Result<(), String> {
+    // TEMPORARY: as when Windows refuses the keys.
+    if crate::selftest::slow::NO_KEYS.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("the self-test refuses the keys".into());
+    }
     // Platform-specific key definitions
     #[cfg(target_os = "macos")]
     let (modifier_key, v_key_code) = (Key::Meta, macos::command_v_key());

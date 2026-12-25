@@ -245,6 +245,9 @@ fn watch_text_box(shared: &WinTxShared) {
             return;
         };
         st.not_in_yet = is_in == Some(false);
+        // TEMPORARY
+        let since = st.injected_at.map(|at| at.elapsed().as_millis());
+        info!("[reliable-paste] look: {is_in:?} after {since:?} ms");
         if is_in == Some(true) || matches!(evaluate(&st, Instant::now()), WaitDecision::Finish) {
             return;
         }
