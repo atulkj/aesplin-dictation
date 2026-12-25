@@ -27,7 +27,12 @@
 //! polled from a dedicated recording thread. Events are emitted to the frontend
 //! via Tauri's event system.
 
-use handy_keys::{Hotkey, HotkeyId, HotkeyManager, HotkeyState, KeyboardListener};
+// Aesplin: on a Mac, shortcuts of modifier keys alone reach other apps too.
+#[cfg(target_os = "macos")]
+use crate::mac_shortcuts::{HotkeyId, HotkeyManager};
+use handy_keys::{Hotkey, HotkeyState, KeyboardListener};
+#[cfg(not(target_os = "macos"))]
+use handy_keys::{HotkeyId, HotkeyManager};
 use log::{debug, error, info};
 use serde::Serialize;
 use specta::Type;
