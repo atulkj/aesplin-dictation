@@ -42,7 +42,9 @@ pub fn typing_permission() -> TypingPermission {
     TypingPermission::Allowed
 }
 
-/// Puts Aesplin on the list in System Settings and opens that page.
+/// Puts Aesplin on the list in System Settings and leads there. Up to 27.2 macOS
+/// does so with a question that has a button for it. From 27.3 it no longer asks
+/// that, and the only way onto the list is the narrower question.
 #[tauri::command]
 #[specta::specta]
 pub fn ask_typing_permission() {
@@ -50,6 +52,16 @@ pub fn ask_typing_permission() {
     {
         const PAGE: &str =
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+        let chooses_apps = objc2_foundation::NSOperatingSystemVersion {
+            majorVersion: 27,
+            minorVersion: 3,
+            patchVersion: 0,
+        };
+        let system = objc2_foundation::NSProcessInfo::processInfo();
+        if !system.isOperatingSystemAtLeastVersion(chooses_apps) {
+            crate::mac_ax::ask_to_be_trusted();
+            return;
+        }
         objc2_core_graphics::CGRequestPostEventAccess();
         if let Err(e) = std::process::Command::new("open").arg(PAGE).spawn() {
             warn!("Couldn't open System Settings: {e}");

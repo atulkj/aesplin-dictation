@@ -4,7 +4,8 @@
 //! - The app is asked itself, never the system as a whole. From macOS 27.3 the
 //!   system doesn't answer unless Aesplin may control every app.
 //! - A browser describes its pages only once something has asked it to, so the
-//!   first question to it goes unanswered (see `caret_context::wake`).
+//!   first question to it goes unanswered (see `caret_context::wake`). Chrome
+//!   and the apps built on it say where the text is only when asked for more.
 //! - A busy app can take `ANSWER_WITHIN` for each question, so none of this may
 //!   run on the main thread.
 //!
@@ -16,7 +17,9 @@ use std::ptr::NonNull;
 
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSWorkspace;
-use objc2_core_foundation::{CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{
+    CFBoolean, CFDictionary, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize,
+};
 
 /// In seconds. An app that takes longer is treated as saying nothing.
 const ANSWER_WITHIN: f32 = 0.1;
@@ -27,6 +30,7 @@ const NOT_ALLOWED: i32 = -25211;
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXIsProcessTrusted() -> u8;
+    fn AXIsProcessTrustedWithOptions(options: &CFDictionary) -> u8;
     fn AXUIElementCreateApplication(process: i32) -> Option<NonNull<CFType>>;
     fn AXUIElementSetMessagingTimeout(element: &CFType, seconds: f32) -> i32;
     fn AXUIElementCopyAttributeValue(
@@ -41,6 +45,7 @@ extern "C" {
         value: &mut Option<NonNull<CFType>>,
     ) -> i32;
     fn AXUIElementIsAttributeSettable(element: &CFType, name: &CFString, answer: &mut u8) -> i32;
+    fn AXUIElementSetAttributeValue(element: &CFType, name: &CFString, value: &CFType) -> i32;
     fn AXValueCreate(kind: u32, value: *const c_void) -> Option<NonNull<CFType>>;
     fn AXValueGetValue(value: &CFType, kind: u32, into: *mut c_void) -> u8;
 }
@@ -106,17 +111,15 @@ impl Element {
         Some(text.to_string())
     }
 
-    /// What it says about some of its text.
-    fn about(&self, name: &'static str, text: CFRange) -> Option<CFRetained<CFType>> {
+    /// What it says about some of its text: a `range`, or a part it named.
+    fn about(&self, name: &'static str, text: &CFType) -> Option<CFRetained<CFType>> {
         let mut value = None;
-        // SAFETY: `text` is what a range's number stands for, and what the
-        // calls hand over is ours to release.
+        // SAFETY: what it hands over is ours to release.
         unsafe {
-            let text = AXValueCreate(CFRange::KIND, (&raw const text).cast())?;
             AXUIElementCopyParameterizedAttributeValue(
                 &self.0,
                 &CFString::from_static_str(name),
-                &CFRetained::from_raw(text),
+                text,
                 &mut value,
             );
             value.map(|value| CFRetained::from_raw(value))
@@ -141,6 +144,17 @@ impl Element {
     }
 }
 
+/// `length` characters of a text from the one at `location`, to ask about.
+fn range(location: isize, length: isize) -> Option<CFRetained<CFType>> {
+    let range = CFRange { location, length };
+    // SAFETY: a range is what its number stands for, and the wrapped one is
+    // ours to release.
+    unsafe {
+        let range = AXValueCreate(CFRange::KIND, (&raw const range).cast())?;
+        Some(CFRetained::from_raw(range))
+    }
+}
+
 /// The app in front, which gets the keys that are typed, and its process.
 fn front_app() -> Option<(i32, Element)> {
     let process = autoreleasepool(|_| {
@@ -156,6 +170,16 @@ fn front_app() -> Option<(i32, Element)> {
 pub fn is_trusted() -> bool {
     // SAFETY: it only answers.
     unsafe { AXIsProcessTrusted() != 0 }
+}
+
+/// Has macOS ask for that, with a button that leads to System Settings.
+pub fn ask_to_be_trusted() {
+    let ask = CFDictionary::from_slices(
+        &[&*CFString::from_static_str("AXTrustedCheckOptionPrompt")],
+        &[CFBoolean::new(true)],
+    );
+    // SAFETY: that is the one option it takes.
+    unsafe { AXIsProcessTrustedWithOptions(ask.as_opaque()) };
 }
 
 /// Whether an app that isn't Aesplin is in front.
@@ -207,11 +231,7 @@ pub fn text_before_cursor(most: isize) -> Option<String> {
     if length == 0 {
         return Some(String::new());
     }
-    let before = CFRange {
-        location: cursor - length,
-        length,
-    };
-    let text = text_box.about("AXStringForRange", before)?;
+    let text = text_box.about("AXStringForRange", &*range(cursor - length, length)?)?;
     let text = text.downcast::<CFString>().ok()?.to_string();
     // An app that says there is text but shows none can't be judged.
     (!text.is_empty()).then_some(text)
@@ -227,21 +247,182 @@ pub fn cursor() -> Option<(CGRect, CGRect)> {
         return None; // A web page or document that is only being read.
     }
     let at = text_box.plain::<CFRange>("AXSelectedTextRange")?.location;
-    let bounds = |location, length| {
-        let text = CFRange { location, length };
-        unwrap::<CGRect>(&*text_box.about("AXBoundsForRange", text)?)
-            .filter(|bounds| bounds.size.height > 0.0)
+    let place = |location, length| {
+        unwrap(&*text_box.about("AXBoundsForRange", &*range(location, length)?)?)
     };
-    // Some apps say nothing of an empty range, so take the edge of the character
-    // after the cursor, or of the one before it.
-    let mut caret = bounds(at, 0).or_else(|| bounds(at, 1)).or_else(|| {
-        let before = bounds(at.checked_sub(1).filter(|&at| at >= 0)?, 1)?;
-        let right = before.origin.x + before.size.width;
-        Some(CGRect::new(
-            CGPoint::new(right, before.origin.y),
-            before.size,
-        ))
-    })?;
-    caret.size.width = 0.0;
-    Some((caret, window))
+    let marked = || {
+        let cursor = text_box.get("AXSelectedTextMarkerRange").ok()?;
+        unwrap(&*text_box.about("AXBoundsForTextMarkerRange", &cursor)?)
+    };
+    let caret = Places {
+        marked: marked(),
+        empty: place(at, 0),
+        after: place(at, 1),
+        before: place(at - 1, 1),
+        text_box: text_box.frame()?,
+    }
+    .caret();
+    if caret.is_none() && text_box.text("AXValue").is_none_or(|text| !text.is_empty()) {
+        ask_for_places(&app);
+        return None;
+    }
+    Some((caret.unwrap_or(text_box.frame()?), window))
+}
+
+/// Chrome and the apps built on it keep to themselves where their text is,
+/// until told that someone needs to know. It takes them 2 seconds.
+fn ask_for_places(app: &Element) {
+    const WANTED: &str = "AXEnhancedUserInterface";
+    let wanted = app.get(WANTED).ok().and_then(|on| on.downcast().ok());
+    if wanted.is_some_and(|on: CFRetained<CFBoolean>| !on.value()) {
+        // SAFETY: it takes a yes or no. An app that doesn't know it says so.
+        unsafe {
+            AXUIElementSetAttributeValue(
+                &app.0,
+                &CFString::from_static_str(WANTED),
+                CFBoolean::new(true),
+            )
+        };
+    }
+}
+
+/// What a text box says about where its cursor is.
+struct Places {
+    /// The cursor itself. Only web pages have it.
+    marked: Option<CGRect>,
+    /// No characters, at the cursor.
+    empty: Option<CGRect>,
+    /// The characters on either side of it.
+    after: Option<CGRect>,
+    before: Option<CGRect>,
+    text_box: CGRect,
+}
+
+impl Places {
+    /// The cursor, or `None` when the box doesn't say.
+    ///
+    /// Apple's own text boxes put `empty` in the right place across but one line
+    /// too high, so the characters beside it say which line it is on.
+    fn caret(self) -> Option<CGRect> {
+        let said = |place: Option<CGRect>| place.filter(|place| place.size.height > 0.0);
+        if let Some(marked) = said(self.marked) {
+            return Some(marked);
+        }
+        let empty = said(self.empty)?;
+        let x = empty.origin.x;
+        let (y, height) = match (said(self.after), said(self.before)) {
+            (Some(after), _) => (after.origin.y, after.size.height),
+            // The end of the text. The end of a line reaches to the right edge
+            // of the box, so a cursor on its left is on the line below.
+            (None, Some(before)) if x < before.origin.x + before.size.width / 2.0 => {
+                (before.origin.y + before.size.height, before.size.height)
+            }
+            (None, Some(before)) => (before.origin.y, before.size.height),
+            (None, None) => (self.text_box.origin.y, empty.size.height),
+        };
+        Some(CGRect::new(CGPoint::new(x, y), CGSize::new(0.0, height)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect([x, y, width, height]: [f64; 4]) -> CGRect {
+        CGRect::new(CGPoint::new(x, y), CGSize::new(width, height))
+    }
+
+    /// `[marked, empty, after, before]`, as apps gave them on macOS 15 to 27.
+    #[track_caller]
+    fn check(places: [Option<[f64; 4]>; 4], text_box: [f64; 4], caret: Option<[f64; 2]>) {
+        let [marked, empty, after, before] = places.map(|place| place.map(rect));
+        let found = Places {
+            marked,
+            empty,
+            after,
+            before,
+            text_box: rect(text_box),
+        }
+        .caret();
+        assert_eq!(found.map(|caret| [caret.origin.x, caret.origin.y]), caret);
+    }
+
+    /// "FINDINGS: normal.", a blank line and "IMPRESSION: normal.", in TextEdit.
+    #[test]
+    fn apples_own_text_boxes() {
+        let text_edit = [79.0, 88.0, 656.0, 384.0];
+        let one = |empty, after, before, caret| {
+            check([None, Some(empty), after, before], text_edit, Some(caret))
+        };
+        let line = |x: f64, y: f64| Some([x, y, 725.0 - x, 13.0]);
+        let letter = |x: f64, y: f64| Some([x, y, 7.0, 13.0]);
+        // The start, inside a word, and the end of a line.
+        one(
+            [89.0, 75.0, 0.0, 13.0],
+            letter(89.0, 88.0),
+            None,
+            [89.0, 88.0],
+        );
+        one(
+            [122.0, 75.0, 0.0, 13.0],
+            letter(122.0, 88.0),
+            letter(115.0, 88.0),
+            [122.0, 88.0],
+        );
+        one(
+            [202.0, 75.0, 0.0, 13.0],
+            line(202.0, 88.0),
+            letter(195.0, 88.0),
+            [202.0, 88.0],
+        );
+        // The blank line, and the end of the text with and without a last line.
+        one(
+            [89.0, 88.0, 0.0, 13.0],
+            line(89.0, 101.0),
+            line(202.0, 88.0),
+            [89.0, 101.0],
+        );
+        one(
+            [215.0, 101.0, 0.0, 13.0],
+            None,
+            letter(208.0, 114.0),
+            [215.0, 114.0],
+        );
+        one(
+            [89.0, 114.0, 0.0, 13.0],
+            None,
+            line(215.0, 114.0),
+            [89.0, 127.0],
+        );
+        // Two empty lines at the end, and an empty box.
+        one(
+            [89.0, 127.0, 0.0, 13.0],
+            None,
+            line(89.0, 127.0),
+            [89.0, 140.0],
+        );
+        one([89.0, 75.0, 0.0, 13.0], None, None, [89.0, 88.0]);
+    }
+
+    #[test]
+    fn web_pages() {
+        // Safari, after a last line break.
+        let nothing = Some([0.0, 121.0, 0.0, 0.0]);
+        let safari = [8.0, 129.0, 449.0, 110.0];
+        check(
+            [Some([14.0, 170.0, 2.0, 13.0]), nothing, nothing, nothing],
+            safari,
+            Some([14.0, 170.0]),
+        );
+        // Chrome before it was asked for places, and after.
+        let chrome = [30.0, 148.0, 602.0, 202.0];
+        let nothing = Some([0.0, 768.0, 0.0, 0.0]);
+        check([nothing; 4], chrome, None);
+        check(
+            [Some([67.0, 149.0, 0.0, 18.0]), nothing, nothing, nothing],
+            chrome,
+            Some([67.0, 149.0]),
+        );
+        check([None; 4], chrome, None);
+    }
 }

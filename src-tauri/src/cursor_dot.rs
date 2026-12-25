@@ -1,6 +1,7 @@
-//! Aesplin: a small dot beside the text cursor while dictating (Windows only,
-//! off by default). It has the floating microphone's colours: grey until sound
-//! arrives, red while listening, amber while writing. Gone otherwise.
+//! Aesplin: a small dot beside the text cursor while dictating (off by default).
+//! It has the floating microphone's colours: grey until sound arrives, red while
+//! listening, amber while writing. Gone otherwise. This is its Windows half and
+//! what both share; `mac_dot` is the Mac's.
 //!
 //! Rules:
 //! - It sits just above and to the right of the text cursor, never over the

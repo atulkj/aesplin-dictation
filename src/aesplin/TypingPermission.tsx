@@ -53,7 +53,7 @@ export const TypingPermissionCard: React.FC<{
             className="self-start"
             onClick={() => commands.askTypingPermission()}
           >
-            {S.typing.open}
+            {S.typing.allow}
           </Button>
         </>
       )}
