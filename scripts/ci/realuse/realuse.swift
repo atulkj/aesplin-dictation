@@ -265,8 +265,14 @@ func macDictation() -> String? {
     let owners = Set(list.compactMap { $0[kCGWindowOwnerName as String] as? String })
     return owners.first { $0.contains("Dictation") && !$0.contains("Aesplin") || $0.contains("Siri") || $0.contains("DictationIM") }
 }
+/// What was copied before is back about a second after the text was read.
+func givenBack() -> String {
+    let copied = { NSPasteboard.general.string(forType: .string) ?? "" }
+    wait(3) { copied() == "what was copied before" }
+    return copied()
+}
 func check(_ name: String, _ d: Dictation, dotIsOn: Bool = true, _ expected: (String) -> Bool) {
-    let copied = NSPasteboard.general.string(forType: .string) ?? ""
+    let copied = givenBack()
     report(expected(d.text), name, "text \(d.text.debugDescription), \(ms(d.after)) after letting go; dot \(d.dotSeen.map { "\($0)" } ?? "none"); front \(front()?.localizedName ?? "?")")
     if copied != "what was copied before" { report(false, name + ": the clipboard is given back", copied.debugDescription) }
     if !dotIsOn { report(d.dotSeen == nil, name + ": no dot, which is off at first", "") }
@@ -285,8 +291,10 @@ func quit(_ app: String) { run("/usr/bin/pkill", ["-x", app]); pause(1) }
 func openText(_ content: String) {
     let file = folder + "/note-\(Int.random(in: 1000...9999)).txt"
     try? content.write(toFile: file, atomically: true, encoding: .utf8)
-    run("/usr/bin/open", ["-a", "TextEdit", file], wait: false)
-    wait(15) { front()?.localizedName == "TextEdit" && text() == content }
+    for _ in 0..<2 {
+        run("/usr/bin/open", ["-a", "TextEdit", file], wait: false)
+        if wait(12, { front()?.localizedName == "TextEdit" && text() == content }) != nil { break }
+    }
     pause(0.5)
     cursorAtEnd()
     pause(0.2)
@@ -355,6 +363,25 @@ let all: [(String, () -> Void)] = [
         pause(0.8)
         report(seenFor(text()) && !menuOpen(), "mouse: a menu is open when the text is ready", "menu after \(ms(opened)), before the text \(early); text \(text().debugDescription), \(ms(after)) after letting go; menu open now \(menuOpen())")
         if menuOpen() { key(53, true); key(53, false); pause(1); info("once the menu is closed", text().debugDescription) }
+        // The menu is open all along.
+        for menu in ["the microphone's menu", "the menu bar's menu"] {
+            openText("Seen for"); before = text()
+            if menu == "the microphone's menu" {
+                mouse(.mouseMoved, there2, .right); mouse(.rightMouseDown, there2, .right); mouse(.rightMouseUp, there2, .right)
+            } else {
+                let icon = running().first.map { AXUIElementCreateApplication($0) }.flatMap { get($0, "AXExtrasMenuBar") }
+                    .flatMap { get($0 as! AXUIElement, "AXChildren") as? [AXUIElement] }?.first
+                DispatchQueue.global().async { _ = push(icon) }
+            }
+            let opened = wait(3) { menuOpen() }
+            press(medical); pause(0.6); speak("pain"); shot("mouse-dictated-with-\(menu.hasPrefix("the micro") ? "its-menu" : "bar-menu")"); pause(0.15)
+            let still = menuOpen()
+            letGo(medical)
+            after = wait(12) { text() != before }
+            pause(0.8)
+            report(opened != nil && seenFor(text()) && !menuOpen(), "mouse: dictated with \(menu) open", "menu after \(ms(opened)), still open at the end \(still); text \(text().debugDescription), \(ms(after)) after letting go; menu open now \(menuOpen())")
+            if menuOpen() { key(53, true); key(53, false); pause(1) }
+        }
         // Quit from the menu, as a doctor would, and open again.
         mouse(.mouseMoved, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         mouse(.rightMouseDown, CGPoint(x: moved.minX + 13, y: moved.midY), .right); mouse(.rightMouseUp, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
@@ -402,11 +429,64 @@ let all: [(String, () -> Void)] = [
             let second = wait(20) { text().components(separatedBy: "typical").count == 3 }
             pause(1)
             report(text() == "Seen for the chest pain is typical. The chest pain is typical. " && listening, "held while the last text goes in, \(order)", "text \(text().debugDescription), first after \(ms(first)), still listening then \(listening), second \(ms(second)) after letting go")
-            let copied = NSPasteboard.general.string(forType: .string) ?? ""
+            let copied = givenBack()
             report(copied == "what was copied before", "held while the last text goes in, \(order): the clipboard is given back", copied.debugDescription)
         }
     }),
-    // Nothing in front takes text.
+    // No text box in front: the card says so soon, and the next try goes in at once
+    // when the cursor is in the right place.
+    ("nowhere", {
+        let dictateIt = { press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical) }
+        let failed = { () -> Bool in says().contains("Your text didn't go in") }
+        let pasteLast: [CGKeyCode] = [58, 56, 9]
+        openText("Seen for")
+        press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
+        clipboard("what was copied before")
+        dictateIt()
+        let said = wait(14) { failed() }
+        shot("nowhere-textedit")
+        report((said ?? 99) < 5, "no window in front: the card says so", "\(ms(said)) after letting go, front \(front()?.localizedName ?? "?")")
+        openText("Seen for")
+        press(pasteLast); letGo(pasteLast)
+        var after = wait(12) { text() != "Seen for" }
+        pause(1)
+        report(seenFor(text()) && !failed(), "no window in front: then Paste Last", "text \(text().debugDescription), \(ms(after)) after the shortcut, card gone \(!failed())")
+        // The second try comes before the card does.
+        for next in ["Paste Last", "another dictation"] {
+            openText("Seen for")
+            press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
+            dictateIt()
+            let letGoAt = Date()
+            pause(0.5)
+            openText("Seen for")
+            let ready = Date().timeIntervalSince(letGoAt)
+            if next == "Paste Last" { press(pasteLast); letGo(pasteLast) } else { dictateIt() }
+            let from = Date()
+            after = wait(14) { text() != "Seen for" }.map { _ in Date().timeIntervalSince(from) }
+            pause(1.5)
+            report(seenFor(text()) && !failed(), "no window in front: \(next) \(ms(ready)) after the first", "text \(text().debugDescription), \(ms(after)) later, card gone \(!failed())")
+        }
+        // A page that is only being read.
+        for browser in ["Safari", "Google Chrome"] {
+            run("/usr/bin/open", ["-a", browser] + (browser == "Safari" ? [page("nowhere")] : ["--args", "--no-first-run", "--no-default-browser-check", page("nowhere")]), wait: false)
+            let box = find(browser, ["AXTextArea"], 20) { label($0) == "Seen for" }
+            pause(2)
+            clipboard("what was copied before")
+            dictateIt()
+            let said = wait(14) { failed() }
+            shot("nowhere-\(browser == "Safari" ? "safari" : "chrome")")
+            let what = "a page in \(browser) without the cursor in a box"
+            // Chrome lets a page look at what is pasted wherever the cursor is.
+            if browser == "Safari" || said != nil { report((said ?? 99) < 5, "\(what): the card says so", "\(ms(said)) after letting go") } else { info(what, "no card, as the browser read the text") }
+            if let at = box.flatMap(middle) { mouse(.mouseMoved, at); mouse(.leftMouseDown, at); mouse(.leftMouseUp, at); pause(0.5) }
+            let before = text()
+            if said != nil { _ = push(own("Paste again")) } else { press(pasteLast); letGo(pasteLast) }
+            after = wait(12) { text() != before }
+            pause(1)
+            report(seenFor(text()) && !failed(), "\(what): clicked in the box and pasted again", "from \(before.debugDescription) to \(text().debugDescription), \(ms(after)) later, card gone \(!failed())")
+            quit(browser)
+        }
+    }),
     // Nowhere to put text: the Desktop or a folder. Finder would make a file of it.
     ("nobox", {
         let home = NSHomeDirectory()
@@ -554,7 +634,10 @@ let all: [(String, () -> Void)] = [
             var slowest = 0.0, lost = 0, sent = 0
             while windows()["main"] == nil, lost < 3, Date().timeIntervalSince(taken) < 12 {
                 let was = text()
+                let shifted = sent % 2 == 1
+                if shifted { key(56, true) }
                 key(7, true); key(7, false); sent += 1
+                if shifted { key(56, false) }
                 let arrived = wait(3) { text() != was || front()?.localizedName != "TextEdit" }
                 if front()?.localizedName != "TextEdit" { break } // The new Aesplin has the keyboard.
                 if let took = arrived { slowest = max(slowest, took) } else { lost += 1 }

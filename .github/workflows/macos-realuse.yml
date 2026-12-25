@@ -21,12 +21,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15, xcode-27]
-        part: [again]
+        part: [paste, more, setup]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       OS: ${{ matrix.os }}
       APP: /Applications/Aesplin Dictation.app
+      PICTURES: ${{ matrix.os == 'macos-15' && 'no' || 'yes' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -58,7 +59,7 @@ jobs:
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-sharp ctrl_v sharp
       - name: Mouse, opened again, started at log-in
         if: "!cancelled() && matrix.part == 'setup'"
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again login
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again dock login
       - name: Everyday
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday
@@ -74,8 +75,11 @@ jobs:
       - name: Command-V
         if: matrix.part == 'paste'
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree through nobox safari chrome firefox password fullscreen
-      - name: Direct
+      - name: Nowhere for the text to go
         if: matrix.part == 'more'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nowhere ctrl_v nowhere
+      - name: Direct
+        if: "!cancelled() && matrix.part == 'more'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit through safari chrome firefox
       - name: Idle, and the permission taken back
         if: "!cancelled() && matrix.part == 'more'"

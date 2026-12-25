@@ -16,7 +16,7 @@
 use std::io::Write;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
@@ -449,7 +449,7 @@ impl Test {
         limit_ms: u64,
         trigger: impl FnOnce(&AppHandle),
     ) -> Outcome {
-        let quiet = Duration::from_millis(800);
+        let quiet = Duration::from_millis(1500);
         let mut sequence = os::clipboard_sequence();
         let start = Instant::now();
         trigger(&self.app);
@@ -664,16 +664,44 @@ impl Test {
             },
         );
         self.check(
-            "paste last, Command-V: an app that takes no text for 10 s",
-            60,
+            "paste last, Command-V: a clipboard program reads it first, and the app is slow",
+            40,
             |test| {
                 let busy = test.folder.join("busy");
-                std::fs::write(&busy, "10000").map_err(|e| e.to_string())?;
-                let outcome = nobody_reads(test, &busy);
+                std::fs::write(&busy, "700").map_err(|e| e.to_string())?;
+                let read = Arc::new(AtomicU64::new(0));
+                let reads = Arc::clone(&read);
+                let pasted =
+                    test.pastes("Seen for", CHEST_PAIN, "Seen for the chest pain. ", |app| {
+                        let (sequence, start) = (os::clipboard_sequence(), Instant::now());
+                        std::thread::spawn(move || {
+                            wait(5000, || {
+                                (os::clipboard_sequence() != sequence).then_some(())
+                            });
+                            sleep(Duration::from_millis(20));
+                            let _ = std::process::Command::new("pbpaste").output();
+                            reads.store(start.elapsed().as_millis() as u64, Ordering::SeqCst);
+                        });
+                        paste_last::paste(app, false)
+                    });
                 let _ = std::fs::remove_file(busy);
-                outcome
+                pasted.map(|pasted| {
+                    format!("read by it by {} ms; {pasted}", read.load(Ordering::SeqCst))
+                })
             },
         );
+        for (name, busy_ms) in [
+            ("an app that is busy for 10 s", 10_000),
+            ("an app that is busy for 17 s", 17_000),
+        ] {
+            self.check(&format!("paste last, Command-V: {name}"), 60, move |test| {
+                let busy = test.folder.join("busy");
+                std::fs::write(&busy, busy_ms.to_string()).map_err(|e| e.to_string())?;
+                let outcome = busy_for(test, &busy, busy_ms);
+                let _ = std::fs::remove_file(busy);
+                outcome
+            });
+        }
         self.info(
             "how the text before the cursor was read",
             format!("{:?}", self.log_lines("Text before the cursor gives")),
@@ -694,6 +722,12 @@ impl Test {
     }
 
     fn card_checks(self: &Arc<Self>) {
+        self.check("recording pill: turned on and off", 30, pill);
+        self.check(
+            "record button: no mouse or keyboard is learned from",
+            20,
+            |_| button_devices(),
+        );
         self.check("card: Paste Again from its command", 60, |test| {
             paste_again(test, |test, _| {
                 card::press_card_button(test.app.clone(), CardButton::PasteAgain);
@@ -1304,9 +1338,9 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     Ok(())
 }
 
-/// The card says so after 8 seconds, the next text isn't sent to it, nothing goes
-/// in once it is free, and Paste Again then works.
-fn nobody_reads(test: &Arc<Test>, busy: &std::path::Path) -> Outcome {
+/// The card says so after 8 seconds. The next text waits for the app to be free,
+/// for 8 seconds more, and never goes in twice. Paste Again then works.
+fn busy_for(test: &Arc<Test>, busy: &std::path::Path, busy_ms: u64) -> Outcome {
     os::write_clipboard(OLD_CLIPBOARD)?;
     let state = test.fill_box("Seen for")?;
     let hold = || {
@@ -1321,12 +1355,14 @@ fn nobody_reads(test: &Arc<Test>, busy: &std::path::Path) -> Outcome {
     let start = Instant::now();
     paste_last::paste(&test.app, false);
     sleep(Duration::from_secs(1));
-    let next = crate::utils::paste("The next text.".into(), test.app.clone());
-    let refused = start.elapsed();
-    ensure(next.is_err(), "the next text was sent to the busy app")?;
-    let (_, card_after) = wait(3000, || os::visible_window(CARD_TITLE))
+    let (app, (sender, next)) = (test.app.clone(), mpsc::channel());
+    std::thread::spawn(move || {
+        let went = crate::utils::paste("The next text.".into(), app);
+        let _ = sender.send((went.is_ok(), start.elapsed()));
+    });
+    wait(10_000, || os::visible_window(CARD_TITLE))
         .ok_or_else(|| format!("no visible card; the app thinks {:?}", card::current_card()))?;
-    let card_after = refused + card_after;
+    let card_after = start.elapsed();
     let current = card::current_card();
     ensure(
         current.is_some_and(|card| card.text == CardText::Notice(NoticeCode::PasteFailed)),
@@ -1337,18 +1373,96 @@ fn nobody_reads(test: &Arc<Test>, busy: &std::path::Path) -> Outcome {
         clipboard.is_empty(),
         format!("the clipboard holds {clipboard:?}"),
     )?;
-    sleep(Duration::from_millis(11_500).saturating_sub(start.elapsed()));
-    test.box_holds("Seen for")?;
     std::fs::remove_file(busy).map_err(|e| e.to_string())?;
+    let (next_went, next_after) = next
+        .recv_timeout(Duration::from_secs(20))
+        .map_err(|_| "the next text is still waiting")?;
+    ensure(
+        next_went == (busy_ms < 16_000),
+        format!("next text sent: {next_went}, after {}", ms(next_after)),
+    )?;
+    let free = Duration::from_millis(busy_ms + 1500);
+    sleep(free.saturating_sub(start.elapsed()) + Duration::from_millis(1500));
+    let (now, then) = if next_went {
+        (
+            "Seen forThe next text. ",
+            "Seen forThe next text. The chest pain. ",
+        )
+    } else {
+        ("Seen for", "Seen for the chest pain. ")
+    };
+    test.box_holds(now)?;
     os::write_clipboard(OLD_CLIPBOARD)?;
-    let again = test.arrives(&state, "Seen for the chest pain. ", 6000, |app| {
+    let again = test.arrives(&state, then, 6000, |app| {
         card::press_card_button(app.clone(), CardButton::PasteAgain)
     })?;
     Ok(format!(
-        "next text refused after {}, card after {}; nothing went in; Paste Again: {again}",
-        ms(refused),
-        ms(card_after)
+        "card after {}; next text {} after {}; then Paste Again: {again}",
+        ms(card_after),
+        if next_went { "in once," } else { "refused" },
+        ms(next_after)
     ))
+}
+
+/// Handy's recording pill, off by default, turned on and off in Settings.
+fn pill(test: &Arc<Test>) -> Outcome {
+    const TITLE: &str = "Recording";
+    let style =
+        |style: &str| crate::shortcut::change_overlay_style_setting(test.app.clone(), style.into());
+    let state = test.fill_box("Seen for")?;
+    crate::utils::show_recording_overlay(&test.app);
+    sleep(Duration::from_millis(500));
+    ensure(os::visible_window(TITLE).is_none(), "it shows while off")?;
+    style("minimal")?;
+    crate::utils::show_recording_overlay(&test.app);
+    let shown = wait(3000, || os::visible_window(TITLE));
+    sleep(Duration::from_millis(700));
+    test.shot("03-pill");
+    crate::utils::hide_recording_overlay(&test.app);
+    let hidden = wait(3000, || os::visible_window(TITLE).is_none().then_some(()));
+    style("none")?;
+    let (window, took) = shown.ok_or("turned on, it doesn't show")?;
+    let (_, gone) = hidden.ok_or("it doesn't go away")?;
+    test.front_kept(&state)?;
+    Ok(format!(
+        "shown after {}, {:?}; gone after {}",
+        ms(took),
+        os::rect(window),
+        ms(gone)
+    ))
+}
+
+/// The USB devices here, and which of them would be listened to for a record button.
+fn button_devices() -> Outcome {
+    let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+    let mut said = Vec::new();
+    let mut ordinary = 0;
+    for info in api.device_list() {
+        let uses: Vec<_> = api
+            .device_list()
+            .filter(|other| other.path() == info.path())
+            .map(|other| (other.usage_page(), other.usage()))
+            .collect();
+        let this = (info.usage_page(), info.usage());
+        let opened = crate::mic_button::use_to_open(info.vendor_id(), &uses) == Some(this);
+        let mouse_or_keyboard = uses
+            .iter()
+            .any(|&(page, usage)| page == 1 && matches!(usage, 2 | 6));
+        ordinary += u32::from(opened && mouse_or_keyboard);
+        said.push(format!(
+            "{:?} {:04x}:{:04x} {this:?}{}",
+            info.product_string().unwrap_or("?"),
+            info.vendor_id(),
+            info.product_id(),
+            if opened { " LISTENED TO" } else { "" }
+        ));
+    }
+    let said = said.join("; ");
+    ensure(
+        ordinary == 0,
+        format!("a mouse or keyboard is listened to: {said}"),
+    )?;
+    Ok(said)
 }
 
 /// A paste that failed: its card, and `press` on its Paste Again.

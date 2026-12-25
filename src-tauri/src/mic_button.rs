@@ -93,7 +93,7 @@ const DICTATION_MICROPHONE_MAKERS: [u16; 2] = [0x0911, 0x0554];
 /// To Windows each use is a device of its own. A Mac lists one device once for each
 /// use, and opening any of them hears the whole device. So a mouse there is left
 /// out altogether, or a click would be learned.
-fn use_to_open(vendor_id: u16, uses: &[(u16, u16)]) -> Option<(u16, u16)> {
+pub fn use_to_open(vendor_id: u16, uses: &[(u16, u16)]) -> Option<(u16, u16)> {
     let is_ordinary = |&(page, usage): &(u16, u16)| is_ordinary_input_device(page, usage);
     if uses.iter().any(is_ordinary) && !DICTATION_MICROPHONE_MAKERS.contains(&vendor_id) {
         return None;

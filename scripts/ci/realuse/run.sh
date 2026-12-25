@@ -98,7 +98,9 @@ rm -f "$folder/stop"
 (while [ ! -e "$folder/stop" ]; do
   if [ -e "$folder/shot.req" ]; then
     name=$(cat "$folder/shot.req")
-    screencapture -x "$folder/shots/$name.png" "$folder/shots/$name-screen2.png" 2>/dev/null
+    # macOS 15 may ask a person about a program that takes pictures, on top of
+    # everything else, so none are taken there.
+    [ "${PICTURES:-}" = no ] || screencapture -x "$folder/shots/$name.png" "$folder/shots/$name-screen2.png" 2>/dev/null
     rm -f "$folder/shot.req"
   fi
   if [ -e "$folder/allow.req" ]; then
