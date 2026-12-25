@@ -663,6 +663,17 @@ impl Test {
                 pasted
             },
         );
+        self.check(
+            "paste last, Command-V: an app that takes no text for 10 s",
+            60,
+            |test| {
+                let busy = test.folder.join("busy");
+                std::fs::write(&busy, "10000").map_err(|e| e.to_string())?;
+                let outcome = nobody_reads(test, &busy);
+                let _ = std::fs::remove_file(busy);
+                outcome
+            },
+        );
         self.info(
             "how the text before the cursor was read",
             format!("{:?}", self.log_lines("Text before the cursor gives")),
@@ -1291,6 +1302,53 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     );
     test.shot("08-done");
     Ok(())
+}
+
+/// The card says so after 8 seconds, the next text isn't sent to it, nothing goes
+/// in once it is free, and Paste Again then works.
+fn nobody_reads(test: &Arc<Test>, busy: &std::path::Path) -> Outcome {
+    os::write_clipboard(OLD_CLIPBOARD)?;
+    let state = test.fill_box("Seen for")?;
+    let hold = || {
+        paste_last::hold(
+            &test.app,
+            CHEST_PAIN.into(),
+            DictationMode::Medical,
+            Instant::now(),
+        )
+    };
+    hold();
+    let start = Instant::now();
+    paste_last::paste(&test.app, false);
+    sleep(Duration::from_secs(1));
+    let next = crate::utils::paste("The next text.".into(), test.app.clone());
+    let refused = start.elapsed();
+    ensure(next.is_err(), "the next text was sent to the busy app")?;
+    let (_, card_after) = wait(3000, || os::visible_window(CARD_TITLE))
+        .ok_or_else(|| format!("no visible card; the app thinks {:?}", card::current_card()))?;
+    let card_after = refused + card_after;
+    let current = card::current_card();
+    ensure(
+        current.is_some_and(|card| card.text == CardText::Notice(NoticeCode::PasteFailed)),
+        format!("the wrong card: {current:?}"),
+    )?;
+    let clipboard = os::read_clipboard().unwrap_or_default();
+    ensure(
+        clipboard.is_empty(),
+        format!("the clipboard holds {clipboard:?}"),
+    )?;
+    sleep(Duration::from_millis(11_500).saturating_sub(start.elapsed()));
+    test.box_holds("Seen for")?;
+    std::fs::remove_file(busy).map_err(|e| e.to_string())?;
+    os::write_clipboard(OLD_CLIPBOARD)?;
+    let again = test.arrives(&state, "Seen for the chest pain. ", 6000, |app| {
+        card::press_card_button(app.clone(), CardButton::PasteAgain)
+    })?;
+    Ok(format!(
+        "next text refused after {}, card after {}; nothing went in; Paste Again: {again}",
+        ms(refused),
+        ms(card_after)
+    ))
 }
 
 /// A paste that failed: its card, and `press` on its Paste Again.
