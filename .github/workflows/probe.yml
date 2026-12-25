@@ -56,7 +56,7 @@ jobs:
             hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
             hands list com.apple.systempreferences | grep -i 'updated\|=1\|=0' | grep -v running | tail -6
             hands switch Updated; sleep 1; shot "$1-switched"
-            hands sign tester 'Aes-plin-1'; sleep 3; shot "$1-signed"
+            hands sign tester 'Aes-plin-1' only-fill; shot "$1-filled"; hands sign tester 'Aes-plin-1'; sleep 3; shot "$1-signed"
             rows; updated "$1 after the switch" perms | head -4
             pkill -x 'System Settings'; pkill -x universalAccessAuthWarn; sleep 1
           }

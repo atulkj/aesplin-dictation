@@ -52,20 +52,24 @@ case "switch":
         say("switch after \(get(s, "AXValue").map { "\($0)" } ?? "?")")
     } else { say("no switch for \(args[2])") }
 case "sign":
-    // The password question: another administrator's name and password, both made
-    // up for this machine by the workflow.
-    let process = "LocalAuthenticationRemoteService"
-    guard let name = wait(6, { app(process).flatMap { all($0).first { role($0) == "AXTextField" && (get($0, "AXSubrole") as? String) != "AXSecureTextField" } } }) else {
-        say("no password question"); break
+    // The password question, whose box has the keyboard: another administrator's
+    // name and password, both made up for this machine by the workflow.
+    func press(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+            e?.flags = flags; e?.post(tap: .cghidEventTap)
+        }
+        _ = wait(0.15) { () -> Bool? in nil }
     }
-    say("name set: \(AXUIElementSetAttributeValue(name, "AXValue" as CFString, args[2] as CFString).rawValue)")
-    let secret = app(process).flatMap { all($0).first { (get($0, "AXSubrole") as? String) == "AXSecureTextField" } }
-    if let secret = secret { say("focus: \(AXUIElementSetAttributeValue(secret, "AXFocused" as CFString, kCFBooleanTrue).rawValue)") }
-    _ = wait(0.4) { () -> Bool? in nil }
+    press(48, .maskShift); press(0, .maskCommand)
+    for c in args[2] { tap(0, c) }
+    _ = wait(0.2) { () -> Bool? in nil }
+    press(48)
     for c in args[3] { tap(0, c) }
     _ = wait(0.3) { () -> Bool? in nil }
-    let ok = app(process).flatMap { all($0).first { role($0) == "AXButton" && label($0).hasPrefix("Modify Settings") } }
-    say("name is \(label(name)); pressed: \(ok.map { AXUIElementPerformAction($0, "AXPress" as CFString).rawValue } ?? -1)")
+    if args.count > 4 { say("filled in"); break }
+    press(36)
+    say("signed")
 case "list":
     guard let a = wait(5, { app(args[2]) }) else { say("no \(args[2])"); break }
     for e in all(a) where !["AXMenuItem", "AXMenu", "AXMenuBarItem", "AXGroup", "AXScrollArea", "AXSplitGroup"].contains(role(e)) {
