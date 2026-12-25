@@ -91,15 +91,19 @@ pub fn fill_in(typed: &mut [String], heard: &str, real: &RealWords) -> Vec<Place
     let heard = heard_words(heard);
     let mut filled = Vec::new();
     for (place, other) in differences(&words, &heard) {
-        let Some(place) = without_commands(&words, place) else {
+        let whole = place.len();
+        let (Some(place), Some(other)) = (
+            without_commands(&words, place),
+            without_commands(&heard, other),
+        ) else {
             continue;
         };
         let (old, new) = (&words[place.clone()], &heard[other]);
-        if new.is_empty()
+        // Extra words may be the punctuation, misheard: "call on" for "colon".
+        let misheard = old.len() < whole && new.len() > old.len();
+        if misheard
             || !old.iter().any(|word| real.is_garbled(word.text))
-            || new
-                .iter()
-                .any(|word| word.command || real.is_garbled(word.text))
+            || new.iter().any(|word| real.is_garbled(word.text))
             || old
                 .iter()
                 .chain(new)
@@ -182,6 +186,11 @@ mod tests {
                 "Impression colon angina, new paragraph, rest",
                 "[IMPRESSION] {colon} Angina {new paragraph} rest",
             ),
+            (
+                "rest {newline} Anjina {comma} and fatige {period}",
+                "Rest. New line. Angina, coma, and fatigue.",
+                "rest {newline} Angina {comma} and fatigue {period}",
+            ),
         ] {
             assert_eq!(filled(typed, heard, &[]).0, expected);
         }
@@ -202,8 +211,9 @@ mod tests {
             // Only one of them has a word there.
             ("chest today", "chest pain today"),
             ("chest paim today", "chest today"),
-            // Dictated punctuation is in the way.
+            // Dictated punctuation is in the way, or was misheard.
             ("anjina {comma} fatige", "angina with fatigue"),
+            ("[MEDIKATIONS] {colon} rest", "Medications call on rest"),
         ] {
             assert_eq!(filled(typed, heard, &[]), (typed.to_string(), 0));
         }

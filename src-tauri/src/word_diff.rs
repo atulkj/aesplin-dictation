@@ -34,10 +34,11 @@ pub fn typed_words<'a>(words: impl IntoIterator<Item = &'a str>) -> Vec<Word<'a>
     let words = words.into_iter().map(|text| {
         let command = open || text.starts_with('{');
         open = command && !text.contains('}');
-        Word {
-            command,
-            ..Word::new(text)
+        let mut word = Word::new(text);
+        if word.key == "newline" {
+            word.key = "line".to_string(); // The second typist writes two words.
         }
+        Word { command, ..word }
     });
     words.collect()
 }
@@ -48,7 +49,9 @@ pub fn heard_words(text: &str) -> Vec<Word<'_>> {
     for i in 0..words.len() {
         let before = i.checked_sub(1).map(|i| words[i].key.clone());
         match words[i].key.as_str() {
-            "period" | "comma" | "colon" | "semicolon" | "hyphen" | "slash" | "parenthesis" => {
+            // "Coma" and "karma" are "comma", misheard.
+            "period" | "comma" | "coma" | "karma" | "colon" | "semicolon" | "hyphen" | "slash"
+            | "parenthesis" => {
                 words[i].command = true;
             }
             "paragraph" | "line" if matches!(before.as_deref(), Some("new" | "next")) => {

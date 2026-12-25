@@ -150,6 +150,7 @@ mod tests {
             ("a noninvasive test", "A non-invasive test."),
             ("a noninvasive test", "A non invasive test."),
             ("no pain {comma} no fever", "No pain, no fever."),
+            ("rest {newline} no fever", "Rest. New line. No fever."),
             // Another word, or a few words more.
             ("the aortic valve", "An aortic valve."),
             ("he is well", "He is well and walks every day."),
