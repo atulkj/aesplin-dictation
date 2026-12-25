@@ -52,6 +52,8 @@ mod primary_selection;
 mod privacy;
 mod replacements;
 mod secure_input;
+#[cfg(target_os = "macos")]
+mod selftest;
 mod settings;
 mod shortcut;
 mod signal_handle;
@@ -1214,6 +1216,9 @@ pub fn run(cli_args: CliArgs) {
                     "CLI",
                 );
             }
+
+            #[cfg(target_os = "macos")]
+            selftest::start(&app_handle);
 
             Ok(())
         })
