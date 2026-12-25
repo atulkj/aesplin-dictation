@@ -26,8 +26,12 @@ for name in handy.log handy_2026-12-14_10-00-00.log; do
   echo "[2026-12-14][10:00:00][enigo][DEBUG] $old_log" > "$logs/$name"
 done
 
+# The macOS 27 build machines have no graphics that WebKit can draw with, so every
+# web view stays blank there, Safari's too, unless WebKit is told to draw without.
+[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ] && defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false
+
 # --- What a doctor allows in System Settings ---------------------------------
-for service in kTCCServiceAccessibility kTCCServiceScreenCapture; do
+for service in kTCCServiceAccessibility; do
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$service','$id',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed $service"
 done
 

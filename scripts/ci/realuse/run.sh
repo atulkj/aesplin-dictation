@@ -19,6 +19,9 @@ allow() { # database service client
   sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$2','$3',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed $2 for $3"
 }
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+# The macOS 27 build machines have no graphics that WebKit can draw with, so every
+# web view stays blank there, Safari's too, unless WebKit is told to draw without.
+[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ] && defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false
 # This machine is thrown away afterwards, so its settings may change without a password.
 for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | grep -v '^YES'; done
 [ -n "${START:-}" ] && tccutil reset Accessibility $id
