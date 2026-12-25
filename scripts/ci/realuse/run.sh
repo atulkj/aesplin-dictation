@@ -123,7 +123,11 @@ s = json.load(open(sys.argv[1])); s["settings"]["paste_method"] = sys.argv[3]
 json.dump(s, open(sys.argv[2], "w"))
 X
 hidden=(--args --start-hidden)
-[ "${START:-}" = first ] && { rm -f "$settings/settings_store.json"; hidden=(); }
+[ "${START:-}" = first ] && {
+  rm -f "$settings/settings_store.json"; hidden=()
+  # Something else is in front of the doctor, as it would be.
+  echo 'Seen for' > "$folder/front.txt"; open -a TextEdit "$folder/front.txt"; sleep 3
+}
 rm -f "$logs"/*
 open -n --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" ${hidden[@]+"${hidden[@]}"}
 for i in $(seq 1 40); do grep -q 'aesplin\|handy' "$logs"/*.log 2>/dev/null && break; sleep 0.5; done

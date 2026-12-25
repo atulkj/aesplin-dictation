@@ -545,8 +545,8 @@ let all: [(String, () -> Void)] = [
     // the tested copy opens at the second.
     ("setup", {
         let opened = wait(20) { windows()["main"] != nil }
-        report(opened != nil, "setup: its window opens", ms(opened))
         pause(3)
+        report(opened != nil && front()?.bundleIdentifier == us, "setup: its window opens in front", "\(ms(opened)), in front \(front()?.localizedName ?? "?")")
         report(!on(own("Continue")), "setup: no going on before typing is allowed", "")
         shot("setup-2")
         report(push(own("Allow typing")), "setup: the button for the permission", "")
