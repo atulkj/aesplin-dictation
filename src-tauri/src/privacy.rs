@@ -221,15 +221,11 @@ pub fn write_clipboard_text(text: &str) -> Result<(), String> {
     use objc2_app_kit::{NSPasteboard, NSPasteboardContentsOptions, NSPasteboardTypeString};
     use objc2_foundation::NSString;
 
-    /// What clipboard histories look for before they keep a copy, as agreed on
-    /// nspasteboard.org. macOS's own looks for the second.
-    const DO_NOT_KEEP: [&str; 2] = [
-        "org.nspasteboard.TransientType",
-        "org.nspasteboard.ConcealedType",
-    ];
     let clipboard = NSPasteboard::generalPasteboard();
     clipboard.prepareForNewContentsWithOptions(NSPasteboardContentsOptions::CurrentHostOnly);
-    for mark in DO_NOT_KEEP {
+    // What clipboard histories look for before they keep a copy, as agreed on
+    // nspasteboard.org. macOS's own looks for the one that says it is concealed.
+    for mark in crate::paste_tx::CONCEALMENT_TYPES {
         clipboard.setString_forType(&NSString::new(), &NSString::from_str(mark));
     }
     // SAFETY: the type's name is a constant.
