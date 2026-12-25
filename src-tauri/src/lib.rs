@@ -432,7 +432,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
 
     // Create the recording overlay window (hidden by default)
-    utils::create_recording_overlay(app_handle);
+    // Aesplin: only if it's on, which it isn't: the floating microphone took its
+    // place. On a Mac, making it also puts Aesplin's window behind the others.
+    if settings::get_settings(app_handle).overlay_style != settings::OverlayStyle::None {
+        utils::create_recording_overlay(app_handle);
+    }
 }
 
 #[tauri::command]
