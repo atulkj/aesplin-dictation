@@ -22,7 +22,10 @@
 //!   writes these, often garbled, where a doctor's name was dictated. The
 //!   name itself was never transcribed, so the blank shows the doctor where
 //!   to type it. Headings come in capitals and are kept.
-//! - Spoken "dot" / "point" join their neighbours ("5 point 5" -> "5.5").
+//! - "[Echo]" is MedASR's own mark for silence, and nobody said it, so it is
+//!   dropped, whole or in pieces. So is a "]" on its own: no command types one.
+//! - Spoken "dot", "point" and "slash" join their neighbours ("5 point 5" ->
+//!   "5.5", "24 slash 26" -> "24/26").
 //! - A command cut off by the end of a recording ("{questiona", "{new
 //!   parag") is completed when it is unambiguous, otherwise its letters stay.
 //!   A whole word is never completed into a command: "{right ear" stays
@@ -40,8 +43,10 @@
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 
-/// Stands in for a dot that joins its neighbours with no spaces (2.5, .bat).
-const JOIN_DOT: &str = "\u{0}";
+/// Symbols that join their neighbours with no spaces (2.5, .bat, 24/26): a
+/// "\0" takes away the spaces beside it.
+const JOIN_DOT: &str = "\0.\0";
+const JOIN_SLASH: &str = "\0/\0";
 
 /// Spoken command -> replacement. Keys are lower case, single-spaced.
 static TOKEN_MAP: &[(&str, &str)] = &[
@@ -61,8 +66,8 @@ static TOKEN_MAP: &[(&str, &str)] = &[
     ("exclamation point", "!"),
     ("hyphen", "-"),
     ("dash", " - "),
-    ("slash", "/"),
-    ("forward slash", "/"),
+    ("slash", JOIN_SLASH),
+    ("forward slash", JOIN_SLASH),
     ("open paren", " ("),
     ("open parenthesis", " ("),
     ("left paren", " ("),
@@ -92,6 +97,14 @@ pub(crate) const SENTENCE_END: &[&str] = &[".", "?", "!", "\n", "\n\n"];
 
 static SPECIAL_TOKENS: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)</?s>|<pad>|<unk>|<epsilon>|<blank>").unwrap());
+/// MedASR's mark for silence, "[Echo]", closed or cut short: "[Ech", "[]". When
+/// its start is lost, the rest is stuck to the full stop before it, where no
+/// dictated word is, not even "Echo": "{period}cho]", "today.Echo". An open "[E"
+/// may start a heading, so it counts only at the end, and "p.o." is not a word
+/// and its full stop.
+static SILENCE_MARK: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\[E?\]|\[E\s*$|(?:\[|(\{period\}|\w\w\.))(?:Eo|E?cho?|o)(?:\]|\s|$)").unwrap()
+});
 static BRACED_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{\s*([A-Za-z _\-]+?)\s*\}").unwrap());
 static HEADER_TOKEN: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\[\s*([^\[\]\{\}\n]{1,60}?)\s*\]").unwrap());
@@ -114,7 +127,7 @@ static SPACE_AFTER_OPEN_PAREN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\( +").un
 static REPEATED_PERIODS: Lazy<Regex> = Lazy::new(|| Regex::new(r"\.{2,}").unwrap());
 /// A heading already ends in a colon, and people say "colon" after it too.
 static REPEATED_COLONS: Lazy<Regex> = Lazy::new(|| Regex::new(r":(?:[ \t]*:)+").unwrap());
-static JOIN_DOT_WITH_SPACE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s*\x00\s*").unwrap());
+static JOIN_WITH_SPACE: Lazy<Regex> = Lazy::new(|| Regex::new(r" *\x00 *").unwrap());
 static TOO_MANY_NEWLINES: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n{3,}").unwrap());
 static NON_LETTERS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^a-z]").unwrap());
 static WHITESPACE_RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s+").unwrap());
@@ -293,6 +306,7 @@ pub fn format(raw: &str) -> Formatted {
     let mut unknown = Vec::new();
 
     let text = SPECIAL_TOKENS.replace_all(raw, " ");
+    let text = SILENCE_MARK.replace_all(&text, "$1 ");
     let text = text.trim_end();
 
     // A command cut off at the very end of the recording.
@@ -336,8 +350,9 @@ pub fn format(raw: &str) -> Formatted {
     let text = HEADER_TOKEN.replace_all(&text, |caps: &Captures| heading(&caps[1]));
     let text = UNCLOSED_NAME_TAG.replace_all(&text, NAME_GAP);
 
-    // Malformed commands can leave stray braces ("{next} para}graph}").
-    let text = text.replace(['{', '}'], "");
+    // Malformed commands can leave stray braces ("{next} para}graph}"), and
+    // silence a stray "]".
+    let text = text.replace(['{', '}', ']'], "");
 
     // Tidy spacing around punctuation and line breaks.
     let text = SPACES.replace_all(&text, " ");
@@ -348,8 +363,8 @@ pub fn format(raw: &str) -> Formatted {
     let text = REPEATED_COLONS.replace_all(&text, ":");
     let text = TOO_MANY_NEWLINES.replace_all(&text, "\n\n");
 
-    // Spoken "dot"/"point" joins its neighbours: "2 dot 5" -> "2.5".
-    let text = JOIN_DOT_WITH_SPACE.replace_all(&text, ".");
+    // Spoken "dot", "point" and "slash" join their neighbours: "2 dot 5" -> "2.5".
+    let text = JOIN_WITH_SPACE.replace_all(&text, "");
 
     // Keep line breaks at either end: a "new paragraph" said first or last
     // is how a dictation starts or ends a paragraph. Only spaces are trimmed.
@@ -561,6 +576,82 @@ mod tests {
             ("[IMPRESSION] {colon} stable", "IMPRESSION: stable"),
             ("normal {period} [IMPRESS", "Normal. IMPRESS"),
             ("[new paragraph] seen today", "\n\nSeen today"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_spoken_slash_joins_its_neighbours() {
+        let cases = [
+            // What MedASR wrote for "Entresto twenty four slash twenty six".
+            (
+                "I am going to prescribe Entresto 24 {slash} 26 mg twice daily.",
+                "I am going to prescribe Entresto 24/26 mg twice daily.",
+            ),
+            (
+                "chest pain and {slash} or shortness of breath {period}",
+                "Chest pain and/or shortness of breath.",
+            ),
+            (
+                "seen on 12 {slash} 25 {slash} 2026 {period}",
+                "Seen on 12/25/2026.",
+            ),
+            (
+                "losartan/hydrochlorothiazide 50 {forward slash} 12.5 mg daily",
+                "Losartan/hydrochlorothiazide 50/12.5 mg daily",
+            ),
+            // A spoken line break stays, and so do spaces MedASR typed itself.
+            ("stable {new line} {slash} 26 mg", "Stable\n/26 mg"),
+            ("aspirin / clopidogrel", "Aspirin / clopidogrel"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(f(raw), expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn the_mark_for_silence_is_dropped() {
+        let cases = [
+            // What MedASR wrote for recordings that were silent at the start,
+            // in a pause or at the end.
+            (
+                "] chest pain is typical {period} [Echo]",
+                "Chest pain is typical.",
+            ),
+            (
+                "She has no chest pain. [Echo]. Repeat the echo in six months.",
+                "She has no chest pain. Repeat the echo in six months.",
+            ),
+            (
+                "heart rate is regular {period}] Continue apixaban {period}ch]",
+                "Heart rate is regular. Continue apixaban.",
+            ),
+            (
+                "She has no chest pain {period} [Ech Echo in six months {period} [E",
+                "She has no chest pain. Echo in six months.",
+            ),
+            (
+                "She has no chest pain {period}Echo The lungs are clear {period}o]",
+                "She has no chest pain. The lungs are clear.",
+            ),
+            (
+                "The patient feels well today.Ech] Echo shows a normal ejection fraction",
+                "The patient feels well today. Echo shows a normal ejection fraction",
+            ),
+            // A heading that lost its start, and one that was dictated.
+            (
+                "MPRESSION] {colon} Stable {period} {new paragraph} [ECHO] {colon} Normal {period}",
+                "MPRESSION: Stable.\n\nECHO: Normal.",
+            ),
+            ("[E WAVE] {colon} tall {period}", "E WAVE: tall."),
+            // A "]" never takes a dictated word with it, and only a full stop
+            // comes before a piece of the mark.
+            ("findings were seen on echo]", "Findings were seen on echo"),
+            ("any murmur {question mark} No]", "Any murmur? No"),
+            ("CT w {slash}o contrast", "CT w/o contrast"),
+            ("aspirin 81 mg p.o. daily", "Aspirin 81 mg p.o. daily"),
         ];
         for (raw, expected) in cases {
             assert_eq!(f(raw), expected, "{raw}");

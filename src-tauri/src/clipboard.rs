@@ -53,7 +53,7 @@ fn with_enigo<T: Send + 'static>(
         .map_err(|_| "Main thread dropped the input request".to_string())?
 }
 
-#[cfg_attr(target_os = "windows", allow(unreachable_code))] // Aesplin: see below
+#[cfg_attr(not(target_os = "linux"), allow(unreachable_code))] // Aesplin: see below
 fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if is_wayland() && is_wl_copy_available() {
@@ -62,7 +62,7 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
     }
 
     // Aesplin: keep dictated text out of clipboard history and cloud sync.
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
         let _ = app_handle;
         return crate::privacy::write_clipboard_text(text);
@@ -78,7 +78,7 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
 /// the clipboard open. Otherwise the dictation would stay on it, and could be
 /// pasted later into another chart. Stops if something else was copied
 /// meanwhile, so that isn't replaced.
-fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
+pub(crate) fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
     const TRIES: u32 = 10;
     let before = clipboard_changes();
     for attempt in 1..=TRIES {
@@ -93,12 +93,14 @@ fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
     }
 }
 
-/// Windows counts every change to the clipboard.
-fn clipboard_changes() -> u32 {
+/// Windows and macOS count every change to the clipboard.
+fn clipboard_changes() -> isize {
     #[cfg(target_os = "windows")]
     // SAFETY: it only reads the count.
-    return unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() };
-    #[cfg(not(target_os = "windows"))]
+    return unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() } as isize;
+    #[cfg(target_os = "macos")]
+    return objc2_app_kit::NSPasteboard::generalPasteboard().changeCount();
+    #[cfg(target_os = "linux")]
     0
 }
 
@@ -854,7 +856,7 @@ fn paste_via_external_script(text: &str, script_path: &str) -> Result<(), String
 }
 
 /// Types text directly by simulating individual key presses.
-#[cfg_attr(target_os = "windows", allow(unreachable_code))] // Aesplin: see below
+#[cfg_attr(not(target_os = "linux"), allow(unreachable_code))] // Aesplin: see below
 fn paste_direct(
     text: &str,
     app_handle: &AppHandle,
@@ -871,6 +873,9 @@ fn paste_direct(
     // Aesplin: type one key at a time with a short pause, so Citrix and Remote
     // Desktop keep up (Handy sends the whole text in one burst), and stop if
     // another window comes to the front.
+    #[cfg(target_os = "macos")]
+    return crate::mac_typing::type_into_front(app_handle, text);
+
     #[cfg(target_os = "windows")]
     let window = crate::direct_typing::foreground_window();
     #[cfg(target_os = "windows")]
@@ -967,13 +972,24 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
 /// thread: it sleeps between steps (input injection hops via `with_enigo`).
 pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let settings = get_settings(&app_handle);
+    let mut settings = get_settings(&app_handle);
+
+    // Aesplin: macOS 27 would make a file of the text.
+    #[cfg(target_os = "macos")]
+    if sends_keys(settings.paste_method) && crate::mac_ax::finder_has_no_place_for_text() {
+        return Err("Finder is in front, which has no place for text".into());
+    }
 
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The
     // paste still runs as usual; only what Handy reports changes.
     let blocked =
         sends_keys(settings.paste_method) && crate::utils::foreground_window_is_elevated();
+    // Aesplin: always on Windows, where a program that was slow to paste put in what
+    // had been copied before, which could be about another patient. Not for a
+    // blocked window, which would never read the text.
+    settings.reliable_paste |= cfg!(target_os = "windows");
+    settings.reliable_paste &= !blocked;
     let result = paste_as_configured(text, app_handle, settings);
     if !blocked {
         return result.map(|()| PasteOutcome::Pasted);
@@ -1040,6 +1056,11 @@ fn paste_as_configured(
             // the legacy path untouched.
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             if settings.reliable_paste {
+                // Aesplin: the last text must have gone in before the next.
+                #[cfg(target_os = "macos")]
+                crate::paste_tx::wait_for_last()?;
+                #[cfg(target_os = "windows")]
+                crate::paste_tx::wait_for_last();
                 // Runs entirely on the main thread, as it requires.
                 let (text, app) = (text.clone(), app_handle.clone());
                 let (auto_submit, auto_submit_key, clipboard_handling) = (

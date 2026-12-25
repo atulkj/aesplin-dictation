@@ -180,7 +180,7 @@ export const MicrophoneOrderSetting: React.FC = () => {
         ))}
         <Row
           rank={names.length + 1}
-          name={S.microphones.windowsDefault}
+          name={S.microphones.systemDefault}
           state={
             order.windows_default === "plugged_in"
               ? null

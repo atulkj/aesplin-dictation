@@ -55,15 +55,18 @@
   font: inherit;
   cursor: pointer;
 }
-.fc button:hover {
-  background: #eef1f4;
-}
 .fc button.fc-main {
   background: #1f6fd1;
   color: #fff;
 }
-.fc button.fc-main:hover {
-  background: #1a62bb;
+/* Not on a Mac: see floating-mic.css. */
+@supports not (font: -apple-system-body) {
+  .fc button:hover {
+    background: #eef1f4;
+  }
+  .fc button.fc-main:hover {
+    background: #1a62bb;
+  }
 }
 /* Dismiss on its own lines up with the words above it. */
 .fc button:first-child:not(.fc-main) {
