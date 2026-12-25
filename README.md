@@ -64,8 +64,9 @@ For macOS 15 or later, on Macs with an Apple or an Intel chip.
    first as controlling your Mac, and may ask for an administrator's password.
    Without it a Mac lets no app hear a shortcut or type for you.
 
-After an update, macOS needs the first permission again. Aesplin opens by itself,
-says so and leads you there.
+To update, choose **Quit** in the menu of Aesplin's icon in the menu bar, then do
+steps 1 and 2 again and choose **Replace**. macOS then wants the permission to type
+once more. Aesplin's window says so and leads you there.
 
 ### Dictating
 
