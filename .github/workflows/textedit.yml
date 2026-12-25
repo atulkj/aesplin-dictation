@@ -51,18 +51,20 @@ jobs:
           X
           swiftc /tmp/windows.swift -o /tmp/windows
           mkdir -p /tmp/realuse-x/shots
-          for i in 1 2 3; do
-            echo "Seen for" > /tmp/note-$i.txt; date +%T; open -a TextEdit /tmp/note-$i.txt &
-            /tmp/windows TextEdit 45 || { sudo sample TextEdit 2 -file /tmp/sample-$i.txt >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' /tmp/sample-$i.txt | head -60; ps aux | grep -i "textedit\|openAndSave\|bird\|cloudd" | grep -v grep | head; }
-            screencapture -x /tmp/realuse-x/shots/without-$i.png
-            [ $i = 2 ] || { pkill -x TextEdit; sleep 2; }
+          # On this kind of machine TextEdit waits for good for macOS's own icon service.
+          echo "Seen for" > /tmp/note-1.txt; date +%T; open -a TextEdit /tmp/note-1.txt & /tmp/windows TextEdit 20
+          ps ax | grep -i iconserv | grep -v grep
+          pkill -x TextEdit; sudo pkill -9 -i iconservices; sleep 3; ps ax | grep -i iconserv | grep -v grep
+          for i in 2 3; do
+            echo "Seen for" > /tmp/note-$i.txt; date +%T; open -a TextEdit /tmp/note-$i.txt & /tmp/windows TextEdit 30
+            screencapture -x /tmp/realuse-x/shots/without-$i.png; pkill -x TextEdit; sleep 2
           done
-          open -a Safari & /tmp/windows Safari 45; pkill -x Safari; uptime
+          uptime
       - name: With Aesplin
         if: "!cancelled()"
         run: |
           pkill -x TextEdit; hdiutil attach -quiet dmg/*.dmg; cp -R /Volumes/*esplin*/*.app /Applications/; xattr -dr com.apple.quarantine "$APP"
-          scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dmg ctrl_v textedit
+          scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dmg ctrl_v textedit handsfree safari
       - name: Pictures
         if: always()
         run: |
