@@ -108,6 +108,7 @@ pub fn ask_typing_permission(app: AppHandle) {
 
         const PAGE: &str =
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+        // As in `TypingPermission.tsx`, which says what to do there.
         let chooses_apps = objc2_foundation::NSOperatingSystemVersion {
             majorVersion: 27,
             minorVersion: 3,
