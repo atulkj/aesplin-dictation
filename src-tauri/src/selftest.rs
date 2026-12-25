@@ -692,7 +692,7 @@ impl Test {
         );
         for (name, busy_ms) in [
             ("an app that is busy for 10 s", 10_000),
-            ("an app that is busy for 17 s", 17_000),
+            ("an app that is busy for 19 s", 19_000),
         ] {
             self.check(&format!("paste last, Command-V: {name}"), 60, move |test| {
                 let busy = test.folder.join("busy");
@@ -1381,19 +1381,17 @@ fn busy_for(test: &Arc<Test>, busy: &std::path::Path, busy_ms: u64) -> Outcome {
         next_went == (busy_ms < 16_000),
         format!("next text sent: {next_went}, after {}", ms(next_after)),
     )?;
-    let free = Duration::from_millis(busy_ms + 1500);
-    sleep(free.saturating_sub(start.elapsed()) + Duration::from_millis(1500));
-    let (now, then) = if next_went {
-        (
-            "Seen forThe next text. ",
-            "Seen forThe next text. The chest pain. ",
-        )
+    let then = if next_went {
+        let free = Duration::from_millis(busy_ms + 1500);
+        sleep(free.saturating_sub(start.elapsed()) + Duration::from_millis(1500));
+        test.box_holds("Seen forThe next text. ")?;
+        "Seen forThe next text. The chest pain. "
     } else {
-        ("Seen for", "Seen for the chest pain. ")
+        // Asked for while the app is still busy, so its text can't be read.
+        "Seen forThe chest pain. "
     };
-    test.box_holds(now)?;
     os::write_clipboard(OLD_CLIPBOARD)?;
-    let again = test.arrives(&state, then, 6000, |app| {
+    let again = test.arrives(&state, then, 10_000, |app| {
         card::press_card_button(app.clone(), CardButton::PasteAgain)
     })?;
     Ok(format!(
