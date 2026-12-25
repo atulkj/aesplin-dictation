@@ -1229,9 +1229,14 @@ impl TranscriptionManager {
                 )
                 .map_err(engine_error)?,
                 BatchDecode::Whole => {
-                    let transcript = self
+                    // Aesplin: for the taught words.
+                    let listen = setup.taught.clone().map(|taught| (taught, audio.clone()));
+                    let mut transcript = self
                         .run_batch(mark, audio, &setup.run_options, &active_model)
                         .map_err(engine_error)?;
+                    if let Some((taught, audio)) = listen {
+                        taught.write_in(&self.app_handle, &mut transcript, &audio);
+                    }
                     (vec![transcript], setup)
                 }
             };

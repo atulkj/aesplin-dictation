@@ -36,6 +36,9 @@ const LENGTHS: [usize; 27] = [
     5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60,
     66, 73,
 ];
+/// How many frames are searched at a time. The prints of a long recording
+/// would take up too much memory.
+const AT_A_TIME: usize = 1000;
 /// How much shorter and longer than it was taught a word may be said.
 const SHORTER: f32 = 0.5;
 const LONGER: f32 = 1.3;
@@ -256,12 +259,13 @@ impl Heard {
     /// Where the words were said. `words` holds the times that each was
     /// taught. Only the most alike word is given for a place.
     pub fn find(&self, words: &[&[Take]], enough: f32) -> Vec<Found> {
-        let windows = self.windows();
-        let mut found: Vec<Found> = words
-            .iter()
-            .enumerate()
-            .flat_map(|(word, takes)| places(&windows, word, takes, enough))
-            .collect();
+        let mut found: Vec<Found> = Vec::new();
+        for from in (0..self.frames.len()).step_by(AT_A_TIME) {
+            let windows = self.windows(from);
+            for (word, takes) in words.iter().enumerate() {
+                found.extend(places(&windows, word, takes, enough));
+            }
+        }
         found.sort_by(|a, b| b.alike.total_cmp(&a.alike));
         let mut best: Vec<Found> = Vec::new();
         for place in found {
@@ -276,12 +280,13 @@ impl Heard {
         best
     }
 
-    /// The print of every stretch: one of each length from every frame on.
-    fn windows(&self) -> Vec<Window> {
+    /// The print of every stretch: one of each length from every frame on, for
+    /// `AT_A_TIME` frames.
+    fn windows(&self, from: usize) -> Vec<Window> {
         // What each frame adds to a print as each part of a word.
-        let parts: Vec<[[f32; PRINT]; PARTS]> = self
-            .frames
+        let parts: Vec<[[f32; PRINT]; PARTS]> = self.frames[from..]
             .iter()
+            .take(AT_A_TIME + LENGTHS[LENGTHS.len() - 1])
             .map(|frame| {
                 std::array::from_fn(|part| {
                     let mut print = [0.0; PRINT];
@@ -292,7 +297,7 @@ impl Heard {
             .collect();
         let count = parts.len();
         let mut windows = Vec::new();
-        for first in 0..count {
+        for first in 0..count.min(AT_A_TIME) {
             for length in LENGTHS {
                 if first + length > count + 1 {
                     break;
@@ -306,7 +311,7 @@ impl Heard {
                     add(&mut print, &parts[before + 1][part], at.fract());
                 }
                 windows.push(Window {
-                    first,
+                    first: from + first,
                     length,
                     print: finished(print),
                 });
@@ -572,6 +577,13 @@ pub(super) mod tests {
         // Neither of them.
         let frames = sound(5, 120);
         assert_eq!(Heard { frames }.find(&words, 0.7), []);
+        // In a long recording, where one search ends and the next starts.
+        let frames = [sound(3, AT_A_TIME - 6), one.clone(), sound(4, 40)].concat();
+        let found = Heard { frames }.find(&words, 0.7);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let place = seconds(AT_A_TIME - 6..AT_A_TIME + 10);
+        assert!((found[0].start - place.start).abs() < 0.05, "{found:?}");
+        assert!((found[0].end - place.end).abs() < 0.05, "{found:?}");
         // Too short for any word, and nothing at all.
         assert_eq!(
             Heard {

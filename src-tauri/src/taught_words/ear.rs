@@ -37,6 +37,12 @@ const WINDOW: usize = 400;
 const HOP: usize = 160;
 const FFT: usize = 512;
 const BANDS: usize = 128;
+/// Samples in one of the frames that come out.
+const FRAME: usize = 4 * HOP;
+/// Frames it hears at once, as many as MedASR is ever given, and how many of
+/// them it hears again together with the next ones.
+const AT_ONCE: usize = 1000;
+const AGAIN: usize = 100;
 
 /// The settings this file is written for. A model with others is refused.
 const SETTINGS: [(&str, f32); 11] = [
@@ -112,6 +118,10 @@ impl Ear {
     /// The output of the last loaded block for 16 kHz mono audio: a row of
     /// `WIDTH` values for every 40 ms. Under 145 ms is too short to give one.
     pub fn listen(&self, audio: &[f32]) -> Vec<f32> {
+        in_pieces(audio, |audio| self.listen_at_once(audio))
+    }
+
+    fn listen_at_once(&self, audio: &[f32]) -> Vec<f32> {
         let mut x = self.log_mel(audio);
         let mut width = BANDS;
         for layer in ["dense_0", "conv_0", "conv_1", "dense_1"] {
@@ -245,6 +255,23 @@ impl Ear {
             x.copy_from_slice(&normalize(x, tensor("norm_post.weight")));
         });
     }
+}
+
+/// What `listen` hears in `audio`, given to it `AT_ONCE`.
+fn in_pieces(audio: &[f32], listen: impl Fn(&[f32]) -> Vec<f32>) -> Vec<f32> {
+    let piece = |first: usize| {
+        let end = audio.len().min((first + AT_ONCE) * FRAME);
+        listen(&audio[first * FRAME..end])
+    };
+    let mut heard = piece(0);
+    let mut first = 0;
+    while audio.len() > (first + AT_ONCE) * FRAME {
+        first += AT_ONCE - AGAIN;
+        // It hears less well where a piece starts and ends.
+        heard.truncate((first + AGAIN / 2) * WIDTH);
+        heard.extend(&piece(first)[AGAIN / 2 * WIDTH..]);
+    }
+    heard
 }
 
 /// Does `work` on each of `pieces`, on up to 4 threads.
@@ -733,6 +760,19 @@ mod tests {
         for (samples, frames) in [(0, 0), (2_319, 0), (2_320, 1)] {
             let heard = ear.listen(&vec![0.1; samples]);
             assert_eq!(heard, vec![0.0; frames * Ear::WIDTH], "{samples}");
+        }
+    }
+
+    #[test]
+    fn a_long_recording_is_heard_in_pieces() {
+        // Every sample is its own number, and a frame is the first of its own.
+        let listen = |audio: &[f32]| {
+            let frames = audio.windows(2_320).step_by(FRAME);
+            frames.flat_map(|frame| [frame[0]; WIDTH]).collect()
+        };
+        for samples in [0, 640_000, 640_001, 1_216_000, 1_216_001, 3_000_000] {
+            let audio: Vec<f32> = (0..samples).map(|n| n as f32).collect();
+            assert!(in_pieces(&audio, listen) == listen(&audio), "{samples}");
         }
     }
 

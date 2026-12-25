@@ -219,6 +219,16 @@ impl Taught {
         alike: impl Fn(usize, Range<f32>) -> f32,
     ) -> usize {
         let pieces = pieces(written);
+        let letters = |text: &str| {
+            text.replace("</s>", "")
+                .split_whitespace()
+                .collect::<String>()
+        };
+        if letters(&joined(&pieces)) != letters(&written.text) {
+            // Nothing that was dictated may go missing.
+            warn!("The model didn't say when it heard each word");
+            return 0;
+        }
         let is_real = |word: &str| self.real.is_real(word);
         let words = words(&pieces, is_real);
         found.retain_mut(|place| {
@@ -407,6 +417,7 @@ mod tests {
             ..Default::default()
         };
         Transcript {
+            text: pieces.concat().replace('\u{2581}', " "),
             tokens: pieces.iter().enumerate().map(token).collect(),
             ..Default::default()
         }
@@ -518,6 +529,19 @@ mod tests {
             1
         );
         assert_eq!(written.text, format!("Dr. {}, please call.", stand_in(0)));
+    }
+
+    #[test]
+    fn words_without_a_time_do_not_go_missing() {
+        // The model said when it heard two of the three.
+        let mut written = transcript(&["▁saw", "▁zedni"]);
+        written.text = "saw zedni today".to_string();
+        let found = vec![found(0, 0.2, 0.4, 0.9)];
+        assert_eq!(
+            taught(&["Zednik"]).put_in(&mut written, found, |_, _| 0.0),
+            0
+        );
+        assert_eq!(written.text, "saw zedni today");
     }
 
     #[test]
