@@ -21,6 +21,7 @@
 //!   dismissed, for `KEEP_FOR` at most, and goes on Delete all history. No
 //!   word of it is logged.
 
+use std::cmp::Reverse;
 use std::fs::File;
 use std::io;
 use std::ops::Range;
@@ -356,6 +357,7 @@ fn windows(
 
 // --- The list of what to check ------------------------------------------------
 
+/// Each with when its dictation began.
 static LIST: Mutex<Vec<(Instant, Check)>> = Mutex::new(Vec::new());
 
 fn listed() -> MutexGuard<'static, Vec<(Instant, Check)>> {
@@ -367,13 +369,16 @@ fn list(app: &AppHandle, found: Vec<Check>, since: Instant) {
     if found.is_empty() || crate::paste_last::was_forgotten(since) {
         return;
     }
-    let now = Instant::now();
-    listed().extend(found.into_iter().map(|check| (now, check)));
+    let mut list = listed();
+    list.extend(found.into_iter().map(|check| (since, check)));
+    // The newest dictation comes first: its text is the one on the screen.
+    list.sort_by_key(|(since, _)| Reverse(*since));
+    drop(list);
     show(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(KEEP_FOR).await;
-        keep(&app, |at, _| at.elapsed() < KEEP_FOR);
+        keep(&app, |since, _| since.elapsed() < KEEP_FOR);
     });
 }
 
@@ -382,7 +387,7 @@ fn keep(app: &AppHandle, wanted: impl Fn(&Instant, &Check) -> bool) {
     let dropped = {
         let mut list = listed();
         let before = list.len();
-        list.retain(|(at, check)| wanted(at, check));
+        list.retain(|(since, check)| wanted(since, check));
         list.len() < before
     };
     if dropped {

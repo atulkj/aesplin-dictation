@@ -59,9 +59,11 @@ impl RealWords {
             || self.has(letters.trim_end_matches(['s', '\'']))
     }
 
-    /// "Heart-related" and "mg/dL" are real because each part is.
+    /// "Heart-related" and "mg/dL" are real because each part is. So are the
+    /// words that went in together (see `fill_in`).
     fn is_garbled(&self, word: &str) -> bool {
-        !self.is_real(word) && word.split(['-', '/']).any(|part| !self.is_real(part))
+        let mut parts = word.split(['-', '/', ' ']);
+        !self.is_real(word) && parts.any(|part| !self.is_real(part))
     }
 }
 
@@ -205,6 +207,16 @@ mod tests {
         ] {
             assert_eq!(filled(typed, heard, &[]), (typed.to_string(), 0));
         }
+    }
+
+    #[test]
+    fn what_went_in_is_not_garbled() {
+        let mut words = ["the", "mildtomoderate", "stenosis"].map(String::from);
+        let heard = "The mild to moderate stenosis.";
+        let real = RealWords::with([]);
+        assert_eq!(fill_in(&mut words, heard, &real).len(), 1);
+        assert_eq!(words, ["the", "mild to moderate", "stenosis"]);
+        assert_eq!(fill_in(&mut words, heard, &real), []);
     }
 
     #[test]
