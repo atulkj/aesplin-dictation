@@ -868,7 +868,10 @@ fn menu_bar_icon(test: &Arc<Test>) -> Outcome {
         .rect()
         .map_err(|e| e.to_string())?
         .ok_or("no icon in the menu bar")?;
-    test.info("menu bar icon", format!("{icon:?}; {:?}", os::menu_bar_icons()));
+    test.info(
+        "menu bar icon",
+        format!("{icon:?}; {:?}", os::menu_bar_icons()),
+    );
     let scale = test
         .app
         .primary_monitor()
@@ -912,6 +915,7 @@ fn watch_menu(test: &Arc<Test>) -> std::thread::JoinHandle<String> {
             let now = vec![
                 format!("menu {}", os::open_menu().is_some()),
                 format!("main thread {}", os::main_thread_mode()),
+                format!("keyboard {:?}", os::keyboard_process()),
                 format!("box key {:?}", state.as_ref().map(|s| s.foreground)),
                 format!("clipboard {}", os::clipboard_sequence()),
                 format!("text {:?}", state.map(|s| s.text)),
@@ -961,7 +965,10 @@ fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Ou
     let pasted = test.arrives(&state, "Seen for the chest pain. ", 5000, |_| {
         os::click(menu.left + 60, menu.top + 50);
     });
-    test.info("after the click in the menu", watched.join().unwrap_or_default());
+    test.info(
+        "after the click in the menu",
+        watched.join().unwrap_or_default(),
+    );
     let pasted = pasted?;
     ensure(os::open_menu().is_none(), "the menu is still open")?;
     Ok(format!(

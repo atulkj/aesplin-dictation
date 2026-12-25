@@ -16,6 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXUIElementCreateApplication(process: i32) -> Option<NonNull<CFType>>;
+    fn AXUIElementCreateSystemWide() -> Option<NonNull<CFType>>;
+    fn AXUIElementGetPid(element: &CFType, process: &mut i32) -> i32;
     fn AXUIElementCopyAttributeValue(
         element: &CFType,
         name: &CFString,
@@ -174,6 +176,14 @@ pub fn open_menu() -> Option<Rect> {
             .find(|window| number(window, "kCGWindowLayer") == Some(101.0))
             .and_then(|window| bounds(&window))
     })
+}
+
+/// The process that the keyboard belongs to, as Accessibility tells it.
+pub fn keyboard_process() -> Option<i32> {
+    let system = unsafe { CFRetained::from_raw(AXUIElementCreateSystemWide()?) };
+    let app = get(&*system, "AXFocusedApplication")?;
+    let mut process = 0;
+    (unsafe { AXUIElementGetPid(&*app, &mut process) } == 0).then_some(process)
 }
 
 /// What the app's main thread is waiting for: a menu makes it wait for that alone.
