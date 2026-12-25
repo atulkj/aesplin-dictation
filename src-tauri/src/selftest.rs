@@ -551,6 +551,11 @@ impl Test {
             40,
             own_window_in_front,
         );
+        self.check(
+            "paste last, Direct: stops when another window comes to the front",
+            40,
+            direct_stops,
+        );
         self.check("delete all: also one still being written", 20, |test| {
             let dictated = Instant::now();
             sleep(Duration::from_millis(20));
@@ -1015,6 +1020,49 @@ fn own_window_in_front(test: &Arc<Test>) -> Outcome {
     test.box_holds("Seen for")?;
     test.reset()?;
     Ok(format!("nothing was typed; it says {notice:?}"))
+}
+
+/// The window that comes to the front here is Aesplin's own.
+fn direct_stops(test: &Arc<Test>) -> Outcome {
+    let long = "One two three four five. ".repeat(40);
+    test.paste_method("direct")?;
+    let _ = test.fill_box("")?;
+    paste_last::hold(
+        &test.app,
+        long.clone(),
+        DictationMode::Medical,
+        Instant::now(),
+    );
+    paste_last::paste(&test.app, false);
+    let typing = wait(5000, || {
+        test.state().ok().filter(|state| !state.text.is_empty())
+    });
+    crate::show_main_window(&test.app);
+    sleep(Duration::from_millis(1500));
+    let typed = test.fresh_state()?.text;
+    sleep(Duration::from_millis(700));
+    let later = test.fresh_state()?.text;
+    let notice = notices::tray_headline(&test.app).map(|notice| notice.code);
+    if let Some(window) = test.app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+    test.paste_method("ctrl_v")?;
+    test.reset()?;
+    ensure(typing.is_some(), "nothing was typed")?;
+    ensure(
+        typed == later && typed.len() < long.len() && long.starts_with(&typed),
+        format!(
+            "{} then {} of {} characters",
+            typed.len(),
+            later.len(),
+            long.len()
+        ),
+    )?;
+    Ok(format!(
+        "{} of {} characters were typed; it says {notice:?}",
+        typed.len(),
+        long.len()
+    ))
 }
 
 fn while_recording(test: &Arc<Test>) -> Outcome {

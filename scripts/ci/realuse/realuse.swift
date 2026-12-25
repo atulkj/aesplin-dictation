@@ -115,6 +115,14 @@ func windows() -> [String: CGRect] {
     return found
 }
 func dot() -> CGRect? { windows()["dot"] }
+/// Whether a menu of Aesplin's is open: its window is on the layer for those.
+func menuOpen() -> Bool {
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let ours = running()
+    return list.contains {
+        $0[kCGWindowLayer as String] as? Int == 101 && ours.contains($0[kCGWindowOwnerPID as String] as? pid_t ?? 0)
+    }
+}
 
 /// Where the text cursor is: right of the character before it. Not known in an
 /// empty box, or after a line break.
@@ -308,6 +316,19 @@ let all: [(String, () -> Void)] = [
         let moved = windows()["microphone"] ?? .zero
         report(abs(moved.minX - there.minX + 200) < 12 && abs(moved.minY - there.minY + 160) < 12, "mouse: dragged by its grip", "from \(there) to \(moved)")
         shot("mouse-dragged")
+        // The menu is opened just before the text is ready.
+        openText("Seen for"); before = text()
+        let there2 = CGPoint(x: moved.minX + 13, y: moved.midY)
+        press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical)
+        let letGoAt = Date()
+        mouse(.mouseMoved, there2, .right); mouse(.rightMouseDown, there2, .right); mouse(.rightMouseUp, there2, .right)
+        let opened = wait(1) { menuOpen() }
+        let early = text() == before
+        shot("mouse-menu-while-writing")
+        after = wait(12) { text() != before }.map { _ in Date().timeIntervalSince(letGoAt) }
+        pause(0.8)
+        report(seenFor(text()) && !menuOpen(), "mouse: a menu is open when the text is ready", "menu after \(ms(opened)), before the text \(early); text \(text().debugDescription), \(ms(after)) after letting go; menu open now \(menuOpen())")
+        if menuOpen() { key(53, true); key(53, false); pause(1); info("once the menu is closed", text().debugDescription) }
         // Quit from the menu, as a doctor would, and open again.
         mouse(.mouseMoved, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         mouse(.rightMouseDown, CGPoint(x: moved.minX + 13, y: moved.midY), .right); mouse(.rightMouseUp, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
