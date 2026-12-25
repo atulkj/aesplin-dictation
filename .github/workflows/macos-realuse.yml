@@ -20,12 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Only what failed in the round before.
-        include:
-          - { os: macos-26, part: chrome }
-          - { os: macos-26, part: dock }
-          - { os: xcode-27, part: dock }
-          - { os: macos-15, part: dock }
+        os: [macos-26, macos-15, xcode-27]
+        part: [paste, more, setup]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
