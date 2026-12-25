@@ -166,7 +166,12 @@ pub fn front_process() -> Option<i32> {
     })
 }
 
+/// `None` for Aesplin itself. macOS answers an app that asks about its own windows
+/// on the thread that asks, and on macOS 27 that can end the app.
 fn app(process: i32) -> Option<Element> {
+    if is_aesplin(process) {
+        return None;
+    }
     // SAFETY: what it returns is ours to release.
     let app = unsafe { CFRetained::from_raw(AXUIElementCreateApplication(process)?) };
     Some(Element::new(app))
@@ -194,9 +199,13 @@ pub fn ask_to_be_trusted() {
     unsafe { AXIsProcessTrustedWithOptions(ask.as_opaque()) };
 }
 
+fn is_aesplin(process: i32) -> bool {
+    process == std::process::id() as i32
+}
+
 /// Whether an app that isn't Aesplin is in front.
 pub fn another_app_is_in_front() -> bool {
-    front_process().is_some_and(|process| process != std::process::id() as i32)
+    front_process().is_some_and(|process| !is_aesplin(process))
 }
 
 /// Whether Finder is in front, as it is once the Desktop was clicked, and no name
@@ -218,8 +227,9 @@ pub struct FrontWindow {
 }
 
 pub fn front_window() -> Option<FrontWindow> {
-    let (process, app) = front_app()?;
-    let window = app.get("AXFocusedWindow").ok().map(Element::new);
+    let process = front_process()?;
+    let window = app(process).and_then(|app| app.get("AXFocusedWindow").ok());
+    let window = window.map(Element::new);
     Some(FrontWindow { process, window })
 }
 
@@ -228,13 +238,11 @@ impl FrontWindow {
     /// busy to say which of its windows is in front is taken not to have changed
     /// it. One that didn't say at first isn't asked again.
     pub fn is_still_in_front(&self) -> bool {
-        front_app().is_some_and(|(process, app)| {
-            let same = |then: &Element| {
-                let now = app.get("AXFocusedWindow");
-                now.map_or(true, |now| *then == Element(now))
-            };
-            self.process == process && self.window.as_ref().is_none_or(same)
-        })
+        let same = |then: &Element| {
+            let now = app(self.process).and_then(|app| app.get("AXFocusedWindow").ok());
+            now.is_none_or(|now| *then == Element(now))
+        };
+        front_process() == Some(self.process) && self.window.as_ref().is_none_or(same)
     }
 }
 
@@ -255,7 +263,7 @@ pub fn is_in_text_box(process: i32) -> bool {
 
 /// Whether an app answers at all. One that is busy doesn't.
 pub fn answers(process: i32) -> bool {
-    app(process).is_some_and(|app| app.get("AXFocusedUIElement").err() != Some(NO_ANSWER))
+    app(process).is_none_or(|app| app.get("AXFocusedUIElement").err() != Some(NO_ANSWER))
 }
 
 /// Up to `most` characters before the cursor, or before the selection, which a
@@ -366,6 +374,13 @@ impl Places {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aesplin_never_asks_itself() {
+        let aesplin = std::process::id() as i32;
+        assert!(app(aesplin).is_none());
+        assert!(answers(aesplin) && !is_in_text_box(aesplin));
+    }
 
     fn rect([x, y, width, height]: [f64; 4]) -> CGRect {
         CGRect::new(CGPoint::new(x, y), CGSize::new(width, height))
