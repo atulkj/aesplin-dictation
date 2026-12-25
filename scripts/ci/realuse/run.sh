@@ -147,7 +147,7 @@ touch "$folder/stop"
 echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; grep '^display' "$folder/out.txt"
 [ "${START:-}" = first ] && { time "$app/Contents/MacOS/aesplin" --typing-permission; echo "asked just to say whether it may type: $?"; }
 echo "----- connections"; lsof -nP -i 2>/dev/null | grep -i 'aesplin\|webkit' || echo none
-echo '===== LOG ====='; cat "$logs"/*.log | grep -v TRACE | cut -c1-240 > "$folder/log.txt"; head -170 "$folder/log.txt"; echo ...; tail -110 "$folder/log.txt"
+echo '===== LOG ====='; cat "$logs"/*.log | grep -v TRACE | cut -c1-240 > "$folder/log.txt"; if [ "${LOG:-}" = whole ]; then cat "$folder/log.txt"; else head -170 "$folder/log.txt"; echo ...; tail -110 "$folder/log.txt"; fi
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done
 pgrep -x aesplin >/dev/null || echo 'FAIL | Aesplin had ended by itself' | tee -a "$folder/results.txt"
 pkill -x aesplin; sleep 2

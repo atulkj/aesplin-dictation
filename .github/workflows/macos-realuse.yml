@@ -1,8 +1,9 @@
 name: macOS real use
 
 # TEMPORARY, never merged: uses the app on real Mac desktops as a doctor would.
-# The app comes from a run of macos-desktop-test.yml, so that a change to these
-# checks alone needs no new build.
+# APP_RUN is the run of macos-desktop-test.yml that built it, so that a change to
+# these checks alone needs no new build. To run this, push the branch
+# test/macos-desktop to test/macos-realuse.
 
 on:
   push:
@@ -20,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
-        part: [paste, more, setup]
+        os: [macos-26]
+        part: [firefox, firefox-2]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -71,6 +72,14 @@ jobs:
       - name: Chrome again
         if: "!cancelled() && matrix.part == 'chrome'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-chrome ctrl_v chrome
+      - name: Firefox again
+        if: "!cancelled() && startsWith(matrix.part, 'firefox')"
+        env:
+          LOG: whole
+        run: |
+          failed=0
+          for i in 1 2 3; do scripts/ci/realuse/run.sh "$APP" /tmp/realuse-firefox$i ctrl_v firefox || failed=1; done
+          exit $failed
       - name: The Dock again
         if: "!cancelled() && matrix.part == 'dock'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock mouse dock login again

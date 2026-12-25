@@ -1,0 +1,117 @@
+name: macOS installer, tried
+
+# TEMPORARY, never merged: opens the installer as a person would, and dictates.
+# INSTALLER_RUN is the run of macos.yml that built it. To run this, push the branch
+# test/macos-desktop to test/macos-installer.
+
+on:
+  push:
+    branches: [test/macos-installer]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  INSTALLER_RUN: "51769105908"
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-26, macos-15, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-mac-installer
+          path: dmg
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+      - name: Open it as downloaded
+        timeout-minutes: 9
+        run: |
+          set +e
+          shot() { screencapture -x /tmp/$1.png && sips -Z 1024 -s format jpeg -s formatOptions 50 /tmp/$1.png --out /tmp/$1.jpg >/dev/null; base64 -i /tmp/$1.jpg | fold -w 4000 | sed "s/^/SHOT $1-$OS /"; }
+          says() { echo "$(date +%T) $*"; }
+          sysctl -n machdep.cpu.brand_string; sw_vers; ls -l dmg
+          dmg=$(ls dmg/*.dmg)
+          # The mark a browser leaves on a download.
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$dmg"
+          says 'open the disk image'; open "$dmg" & sleep 8; shot dmg
+          ls -la /Volumes/*esplin*/ || { hdiutil attach "$dmg"; ls -la /Volumes/*esplin*/; }
+          says 'copy the app'; cp -R /Volumes/*esplin*/*.app /Applications/
+          app="/Applications/Aesplin Dictation.app"
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"
+          lipo -info "$app/Contents/MacOS/"*; codesign -dvv "$app" 2>&1 | head -20; codesign --verify --deep --strict "$app" && echo 'signature is whole'
+          says 'ask Gatekeeper'; spctl -a -vv "$app" 2>&1
+          du -sh "$app"; plutil -p "$app/Contents/Info.plist"
+          # Ends once macOS shows its message about the app, or once that is gone.
+          cat > /tmp/message.swift <<'X'
+          import CoreGraphics
+          import Foundation
+          for _ in 0..<180 {
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+              let there = windows.contains { $0["kCGWindowOwnerName"] as? String == "CoreServicesUIAgent" }
+              if there == (CommandLine.arguments[1] == "there") { exit(0) }
+              usleep(500_000)
+          }
+          exit(1)
+          X
+          swiftc /tmp/message.swift -o /tmp/message
+          says 'open the app'; open "$app" &
+          opened=$!
+          if /tmp/message there; then says 'macOS shows its message'; else says 'no message'; fi; sleep 1; shot first-open
+          pgrep -xl aesplin || says 'not running, as expected'
+          # Left on the screen, it would keep TextEdit from opening its window.
+          for i in 1 2 3; do kill $opened; pkill -x aesplin; pkill -x CoreServicesUIAgent; sleep 2; /tmp/message gone && says 'the message is closed'; done
+          says 'open the settings page'; open 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security' & sleep 7; shot privacy-page
+          pkill -x 'System Settings'; pkill -x aesplin; kill $(jobs -p) 2>/dev/null
+          true
+      - name: Dictate with it
+        if: "!cancelled()"
+        run: |
+          app="/Applications/Aesplin Dictation.app"
+          # What Open Anyway does.
+          xattr -dr com.apple.quarantine "$app"
+          hdiutil detach /Volumes/*esplin* || true
+          scripts/ci/realuse/run.sh "$app" /tmp/realuse-dmg ctrl_v textedit handsfree safari
+      - name: Speed
+        if: "!cancelled()"
+        run: |
+          app="/Applications/Aesplin Dictation.app"; sysctl -n machdep.cpu.brand_string
+          for clip in note pain; do afconvert -f WAVE -d LEI16@16000 -c 1 /tmp/realuse-dmg/speech/$clip.aiff /tmp/$clip.wav; "$app/Contents/MacOS/aesplin" --transcribe-file /tmp/$clip.wav --model handy-computer/medasr-gguf/medasr-Q8_0.gguf --json --repeat 5 2>/dev/null | head -60; done
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/realuse-*/shots/*.png; do
+            n=$(basename "$f" .png)-$(basename "$(dirname "$(dirname "$f")")"); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
+          done
+
+  # So that the person gets this very file: printed in three parts, and put
+  # together again where their files are.
+  print:
+    strategy:
+      matrix:
+        part: [0, 1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-mac-installer
+          path: dmg
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+      - run: |
+          cd dmg && ls -l && sha256sum *.dmg
+          split -n 3 -d -a 1 *.dmg part && sha256sum part*
+          base64 -w 8000 "part${{ matrix.part }}" | sed 's/^/DMG /'

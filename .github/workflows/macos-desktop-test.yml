@@ -1,7 +1,8 @@
 name: macOS desktop test
 
 # TEMPORARY, never merged: runs the app on real Mac desktops, as
-# windows-desktop-test.yml does on Windows.
+# windows-desktop-test.yml does on Windows. This branch is Aesplin with the checks
+# added: merge main into it and push it to test them again.
 
 on:
   push:
