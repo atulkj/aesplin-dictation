@@ -56,17 +56,19 @@ For macOS 15 or later, on Macs with an Apple or an Intel chip.
 1. Download `Aesplin-Dictation_x.y.z_mac.dmg` from the [Releases](../../releases)
    page (or from a build's artifacts), open it, and drag Aesplin Dictation into
    **Applications**.
-2. Open it from Applications. The first time, macOS says it can't check the app
-   (it is not signed with Apple yet). Choose **Done**, then go to **System
-   Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
+2. Open it from Applications and choose **Open**. If macOS says that it can't
+   check the app, that build is not signed with Apple yet: choose **Done**, then
+   go to **System Settings → Privacy & Security**, scroll down and choose **Open
+   Anyway**.
 3. Aesplin walks you through the same three steps as on Windows, and asks you to
    allow two things: typing into other apps, and the microphone. macOS words the
    first as controlling your Mac, and may ask for an administrator's password.
    Without it a Mac lets no app hear a shortcut or type for you.
 
 To update, choose **Quit** in the menu of Aesplin's icon in the menu bar, then do
-steps 1 and 2 again and choose **Replace**. macOS then wants the permission to type
-once more. Aesplin's window says so and leads you there.
+steps 1 and 2 again and choose **Replace**. After a build that is not signed, macOS
+wants the permission to type once more. Aesplin's window says so and leads you
+there.
 
 ### Dictating
 
