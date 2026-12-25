@@ -919,8 +919,10 @@ let all: [(String, () -> Void)] = [
 ]
 // The app that is tested is the one in front of the others for `open -a`.
 info("start", "screen \(NSScreen.main?.frame.size ?? .zero), windows \(windows()), trusted \(AXIsProcessTrusted()), in front \(front()?.localizedName ?? "?")")
-for (name, scenario) in all where scenarios.contains(name) {
-    info("scenario", name)
-    scenario()
+for wanted in scenarios {
+    for (name, scenario) in all where name == wanted {
+        info("scenario", name)
+        scenario()
+    }
 }
 line("SUMMARY", scenarios.joined(separator: " "), "done")
