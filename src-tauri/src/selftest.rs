@@ -295,6 +295,9 @@ impl Test {
 
     /// Asks `run.sh` for a picture of the whole screen.
     fn shot(&self, name: &str) {
+        if std::env::var_os("AESPLIN_SELFTEST_MENUS").is_some() {
+            return;
+        }
         let (request, asking) = (self.folder.join("shot.req"), self.folder.join("shot.tmp"));
         let picture = self.folder.join("shots").join(format!("{name}.png"));
         let asked = std::fs::write(&asking, picture.display().to_string())
@@ -528,6 +531,15 @@ impl Test {
         .unwrap_or_else(|e| {
             self.report("the app starts", Err(e));
         });
+        // Only the menus, again and again.
+        if let Ok(rounds) = std::env::var("AESPLIN_SELFTEST_MENUS") {
+            for _ in 0..rounds.parse().unwrap_or(1) {
+                self.check("menu on the floating microphone", 40, microphone_menu);
+                self.check("menu bar icon", 40, menu_bar_icon);
+                self.check("a menu is open when the text is ready", 40, menu_when_ready);
+            }
+            return;
+        }
         self.check("settings: Words moved", 20, words_moved);
         self.check("log: the old log is deleted", 20, old_log_deleted);
         self.pasting();

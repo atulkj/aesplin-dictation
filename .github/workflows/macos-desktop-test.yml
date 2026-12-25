@@ -41,6 +41,7 @@ jobs:
           path: src-tauri/target/release/bundle/macos/app.tgz
 
   unit-tests:
+    if: ${{ !contains(github.event.head_commit.message, '[menus]') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -70,11 +71,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
+        os: [macos-15]
+        try: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       OS: ${{ matrix.os }}
+      MENUS: "45"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

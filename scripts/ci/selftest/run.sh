@@ -58,13 +58,20 @@ done) &
 # Through `open`, so that macOS asks what the app itself is allowed, not this
 # shell. As at sign-in: the main window stays closed.
 started=$(date +%s)
-open -n -W --env "AESPLIN_SELFTEST=$folder" --env "AESPLIN_SELFTEST_LOGS=$logs" \
+open -n -W --env "AESPLIN_SELFTEST=$folder" --env "AESPLIN_SELFTEST_LOGS=$logs" ${MENUS:+--env "AESPLIN_SELFTEST_MENUS=$MENUS"} \
   --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" --args --start-hidden &
 opened=$!
 for i in $(seq 1 1080); do kill -0 $opened 2>/dev/null || break; sleep 1; done
 kill -0 $opened 2>/dev/null && { echo 'still running after 18 minutes'; pkill -x aesplin; }
+# macOS takes a while to write a crash report.
+ended_at=$(date +%s)
+if ! grep -q '^SUMMARY |' "$results"; then
+  for i in $(seq 1 60); do ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -qi aesplin && break; sleep 1; done
+  sleep 2
+  sudo log show --last 3m --style compact --predicate '(process == "launchd" OR process == "ReportCrash" OR process == "runningboardd" OR process == "osanalyticshelper") AND eventMessage CONTAINS[c] "aesplin"' 2>/dev/null | cut -c1-400 | tail -60 > "$folder/end.txt"
+fi
 crashes=$(ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i aesplin)
-[ -z "$crashes" ]; result $? 'the app ends without crashing' "after $(($(date +%s) - started)) s; crash reports: ${crashes:-none}"
+[ -z "$crashes" ]; result $? 'the app ends without crashing' "after $((ended_at - started)) s; crash reports: ${crashes:-none}"
 ended=$(grep -c '^SUMMARY |' "$results")
 [ "$ended" = 1 ]; result $? 'the self-test ran to its end' "$(grep '^SUMMARY |' "$results")"
 touch "$folder/stop"; sleep 1; kill $box 2>/dev/null
@@ -103,7 +110,8 @@ typed=$(grep -hE '\[enigo[^]]*\]\[(DEBUG|INFO|TRACE)\]' "$logs"/* | head -1)
 echo '===== RESULTS ====='; cat "$results"
 echo '===== OUTPUT ====='; tail -5 "$folder/box-out.txt"; tail -40 "$folder/app-out.txt" | cut -c1-300; tail -40 "$folder/app-err.txt" | cut -c1-300
 echo '===== LOG ====='; tail -c 60000 "$logs/aesplin.log" | cut -c1-260
-for f in "$HOME/Library/Logs/DiagnosticReports"/*esplin*; do [ -e "$f" ] && { echo "===== CRASH $f"; head -c 6000 "$f"; }; done
+[ -e "$folder/end.txt" ] && { echo '===== WHY IT ENDED ====='; cat "$folder/end.txt"; }
+for f in "$HOME/Library/Logs/DiagnosticReports"/*esplin*; do [ -e "$f" ] && { echo "===== CRASH $f"; python3 "$here/crash.py" "$f"; }; done
 passed=$(grep -c '^PASS |' "$results"); failed=$(grep -c '^FAIL |' "$results")
 echo "===== $passed passed, $failed failed ====="
 [ "$ended" = 1 ] && [ "$failed" = 0 ] && [ "$passed" -gt 0 ]
