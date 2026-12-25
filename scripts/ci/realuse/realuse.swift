@@ -284,7 +284,8 @@ func check(_ name: String, _ d: Dictation, dotIsOn: Bool = true, _ expected: (St
 let page = { (name: String) in "file://" + folder + "/pages/" + name.replacingOccurrences(of: "#", with: ".html#") + (name.contains("#") ? "" : ".html") }
 func openPage(_ app: String, _ name: String) {
     run("/usr/bin/open", ["-a", app, page(name)], wait: false)
-    wait(15) { front()?.localizedName == app && focused().flatMap { get($0, "AXRole") as? String } == "AXTextArea" }
+    // The page before it has more text by then.
+    wait(15) { front()?.localizedName == app && focused().flatMap { get($0, "AXRole") as? String } == "AXTextArea" && text() == "Seen for" }
     pause(1)
 }
 func quit(_ app: String) { run("/usr/bin/pkill", ["-x", app]); pause(1) }
