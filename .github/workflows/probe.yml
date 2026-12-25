@@ -28,31 +28,7 @@ jobs:
           <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.probe</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NSMicrophoneUsageDescription</key><string>test</string></dict></plist>
           X
           codesign --force -s - /tmp/Probe.app
-      - name: An update that is signed differently
-        timeout-minutes: 3
-        run: |
-          source run.sh
-          DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, auth_reason, length(csreq) from access where client like '%aesplin%'" | sed 's/^/request row /'; echo "request rows listed"; }
-          req() { codesign -d -r- $APP 2>&1 | sed -n 's/^#* *designated => //p'; }
-          echo "request 1: $(req)"
-          req | csreq -r- -b /tmp/req.bin && HEX=$(xxd -p /tmp/req.bin | tr -d '\n')
-          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.probe',0,2,4,1,X'$HEX',0,'UNUSED',0,$(date +%s));"
-          rows; probe "allowed, first version" perms
-          echo 'let changed = "a newer version"' >> probe.swift; echo 'print(changed)' >> probe.swift
-          swiftc -O probe.swift -o $APP/Contents/MacOS/probe && codesign --force -s - $APP
-          echo "request 2: $(req)"
-          probe "newer version" perms; rows
-          probe "newer version asks" prompt & sleep 5; shot stale; wait; rows
-          pkill -x universalAccessAuthWarn || true
-          echo "request reset:"; tccutil reset Accessibility com.aesplin.probe 2>&1 | sed 's/^/request /'; rows
-          probe "asks after a reset" prompt & sleep 5; shot fresh; wait; rows
-          pkill -x universalAccessAuthWarn || true
-          tccutil reset PostEvent com.aesplin.probe 2>&1 | sed 's/^/request /'; tccutil reset Microphone com.aesplin.probe 2>&1 | sed 's/^/request /'
-          sudo find / -name 'TCC*.db' -not -path '/System/Volumes/*' 2>/dev/null | sed 's/^/request db /'
-          grant system kTCCServiceAccessibility
       - name: Firefox
-        if: always()
         timeout-minutes: 3
         run: |
           source run.sh
@@ -71,3 +47,39 @@ jobs:
             [ $p = text ] && { sleep 1; probe "Firefox $p again" places "Firefox $p"; probe "Firefox enhanced" enhance AXEnhancedUserInterface on; probe "Firefox $p, enhanced" places "Firefox $p"; }
             pkill -x firefox || true; sleep 2
           done
+      - name: An update that is signed differently, through System Settings
+        if: always()
+        timeout-minutes: 6
+        run: |
+          source run.sh
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          NEW=/Applications/Updated.app; ID=com.aesplin.updated
+          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, auth_reason, hex(csreq) from access where client = '$ID'" | sed 's/^/request row /'; }
+          build() { # version
+            cp probe.swift /tmp/updated.swift; echo "print(\"version $1\")" >> /tmp/updated.swift
+            mkdir -p $NEW/Contents/MacOS; sed "s/com.aesplin.probe/$ID/; s/<string>Probe</<string>Updated</" /tmp/Probe.app/Contents/Info.plist > $NEW/Contents/Info.plist
+            swiftc /tmp/updated.swift -o $NEW/Contents/MacOS/probe && codesign --force -s - $NEW
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $NEW
+            echo "request version $1: $(codesign -d -r- $NEW 2>&1 | sed -n 's/^#* *designated => //p')"
+          }
+          updated() { APP=$NEW probe "$@"; }
+          mkdir -p /tmp/Hands.app/Contents/MacOS; swiftc hands.swift -o /tmp/Hands.app/Contents/MacOS/hands
+          sed "s/com.aesplin.probe/com.aesplin.hands/; s/<string>probe</<string>hands</; s/<string>Probe</<string>Hands</" /tmp/Probe.app/Contents/Info.plist > /tmp/Hands.app/Contents/Info.plist
+          codesign --force -s - /tmp/Hands.app
+          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.hands',0,2,4,1,0,'UNUSED',0,$(date +%s));"
+          hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; sed "s/^/request hands: /" /tmp/hands.txt | cut -c1-200; }
+          sudo dscl . -passwd /Users/runner 'Aes-plin-1' 2>&1 | sed 's/^/request password: /'
+          through_settings() { # name
+            updated "$1 asks" prompt & sleep 3
+            hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
+            [ "$1" = first ] && hands list com.apple.systempreferences | grep -v running | head -60
+            hands switch Updated; sleep 1; shot "$1-switched"
+            hands type 'Aes-plin-1' | grep typed; sleep 3; shot "$1-typed"
+            rows; updated "$1 after the switch" perms | head -4
+            pkill -x 'System Settings'; pkill -x universalAccessAuthWarn; sleep 1
+          }
+          build 1; through_settings first
+          build 2; updated "newer version" perms | head -4; rows; through_settings newer
+          build 3; updated "newest version" perms | head -4; rows
+          echo "request reset: $(tccutil reset Accessibility $ID 2>&1)"; rows; through_settings reset
+          log show --last 5m --predicate 'process == "authd" OR process == "SecurityAgent"' --style compact 2>/dev/null | grep -i 'right\|agent' | tail -20 | cut -c1-240 | sed 's/^/request log /'
