@@ -253,9 +253,9 @@ impl Dictation {
         }
     }
 
-    /// The text is in: lists what was found, then hears what is left.
+    /// The text has gone in: lists what was found, then hears what is left.
     /// Returns at once.
-    pub fn text_is_in(self, app: &AppHandle) {
+    pub fn finish(self, app: &AppHandle) {
         let (since, real) = (self.since, self.real);
         list(app, self.found, since);
         let app = app.clone();
@@ -390,8 +390,9 @@ fn keep(app: &AppHandle, wanted: impl Fn(&Instant, &Check) -> bool) {
     }
 }
 
-/// Shows the card for as long as there is something to check.
-fn show(app: &AppHandle) {
+/// Shows the card for as long as there is something to check. It waits while
+/// another is shown, such as when the text didn't go in (`card::close_if`).
+pub fn show(app: &AppHandle) {
     let text = CardText::Message(Message::CheckWords);
     let (none, only_changes) = {
         let list = listed();
@@ -399,7 +400,7 @@ fn show(app: &AppHandle) {
     };
     if none {
         card::close_if(app, |shown| shown == text);
-    } else {
+    } else if card::current_card().is_none_or(|shown| shown.text == text) {
         let card = Card { text, button: None };
         card::show(app, card, only_changes.then_some(CHANGES_FOR));
     }

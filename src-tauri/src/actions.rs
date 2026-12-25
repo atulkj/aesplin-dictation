@@ -1066,12 +1066,6 @@ impl ShortcutAction for TranscribeAction {
                                                 )
                                             }
                                         };
-                                        // Aesplin: what to check in it.
-                                        if notice.is_none() {
-                                            if let Some(second_typist) = second_typist {
-                                                second_typist.text_is_in(&ah_clone);
-                                            }
-                                        }
                                         match (owns_ui(), notice) {
                                             (true, Some(notice)) => {
                                                 notices::raise(&ah_clone, notice)
@@ -1083,6 +1077,10 @@ impl ShortcutAction for TranscribeAction {
                                                 notices::raise_without_overlay(&ah_clone, notice)
                                             }
                                             (false, None) => {}
+                                        }
+                                        // Aesplin: what to check in the text.
+                                        if let Some(second_typist) = second_typist {
+                                            second_typist.finish(&ah_clone);
                                         }
                                         if owns_ui() {
                                             set_tray_state(&ah_clone, TrayIconState::Idle);
