@@ -1,69 +1,65 @@
 name: macOS probe
 on:
   push:
-    branches: [test/macos-probe]
+    branches: [test/macos-cert]
 permissions:
   contents: read
 jobs:
-  probe:
+  cert:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, xcode-27]
+        os: [macos-26, macos-15, xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+    timeout-minutes: 8
     env:
       OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Build the probe
-        run: |
-          sw_vers; csrutil status || true; xcrun --show-sdk-version
-          mkdir -p /tmp/Probe.app/Contents/MacOS
-          swiftc -O probe.swift -o /tmp/Probe.app/Contents/MacOS/probe
-          cat > /tmp/Probe.app/Contents/Info.plist <<'X'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.probe</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NSMicrophoneUsageDescription</key><string>test</string></dict></plist>
-          X
-          codesign --force -s - /tmp/Probe.app
-      - name: An update that is signed differently, through System Settings
-        if: always()
-        timeout-minutes: 6
+      - name: An update signed with the same certificate, which nobody vouches for
         run: |
           source run.sh
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          NEW=/Applications/Updated.app; ID=com.aesplin.updated
-          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, auth_reason, hex(csreq) from access where client = '$ID'" | sed 's/^/request row /'; }
-          build() { # version
-            cp probe.swift /tmp/updated.swift; echo "print(\"version $1\")" >> /tmp/updated.swift
-            mkdir -p $NEW/Contents/MacOS; sed "s/com.aesplin.probe/$ID/; s/<string>Probe</<string>Updated</" /tmp/Probe.app/Contents/Info.plist > $NEW/Contents/Info.plist
-            swiftc /tmp/updated.swift -o $NEW/Contents/MacOS/probe && codesign --force -s - $NEW
+          NEW=/Applications/Signed.app; ID=com.aesplin.signed
+          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, hex(csreq) from access where client = '$ID'" | sed 's/^/request row /'; }
+          cat > /tmp/cert.cnf <<'X'
+          [req]
+          distinguished_name = name
+          x509_extensions = signing
+          prompt = no
+          [name]
+          CN = Aesplin test signing
+          [signing]
+          basicConstraints = critical, CA:false
+          keyUsage = critical, digitalSignature
+          extendedKeyUsage = critical, codeSigning
+          X
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config /tmp/cert.cnf -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
+          /usr/bin/openssl pkcs12 -export -inkey /tmp/key.pem -in /tmp/cert.pem -out /tmp/id.p12 -passout pass:aes
+          security create-keychain -p aes sign.keychain; security set-keychain-settings sign.keychain; security unlock-keychain -p aes sign.keychain
+          security list-keychains -d user -s sign.keychain login.keychain
+          security import /tmp/id.p12 -k sign.keychain -P aes -T /usr/bin/codesign | sed 's/^/request import: /'
+          security set-key-partition-list -S apple-tool:,apple: -s -k aes sign.keychain >/dev/null
+          security find-identity -p codesigning sign.keychain | sed 's/^/request identity: /'
+          build() { # version signer
+            cp probe.swift /tmp/signed.swift; echo "print(\"version $1\")" >> /tmp/signed.swift
+            mkdir -p $NEW/Contents/MacOS
+            cat > $NEW/Contents/Info.plist <<X
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$ID</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Signed</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
+          X
+            swiftc /tmp/signed.swift -o $NEW/Contents/MacOS/probe && codesign --force --options runtime -s "$2" $NEW 2>&1 | sed 's/^/request codesign: /'
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $NEW
             echo "request version $1: $(codesign -d -r- $NEW 2>&1 | sed -n 's/^#* *designated => //p')"
           }
-          updated() { APP=$NEW probe "$@"; }
-          mkdir -p /tmp/Hands.app/Contents/MacOS; swiftc hands.swift -o /tmp/Hands.app/Contents/MacOS/hands
-          sed "s/com.aesplin.probe/com.aesplin.hands/; s/<string>probe</<string>hands</; s/<string>Probe</<string>Hands</" /tmp/Probe.app/Contents/Info.plist > /tmp/Hands.app/Contents/Info.plist
-          codesign --force -s - /tmp/Hands.app
-          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.hands',0,2,4,1,0,'UNUSED',0,$(date +%s));"
-          hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; grep -v ^running /tmp/hands.txt | sed "s/^/request hands: /" | cut -c1-200; }
-          # An administrator of its own, on this machine that is thrown away after the run.
-          sudo sysadminctl -addUser tester -fullName Tester -password 'Aes-plin-1' -admin 2>&1 | tail -2 | sed 's/^/request user: /'
-          sudo sysadminctl -resetPasswordFor "$USER" -newPassword 'Aes-plin-1' -adminUser tester -adminPassword 'Aes-plin-1' 2>&1 | tail -2 | sed 's/^/request reset user: /'
-          name=tester; dscl . -authonly "$USER" 'Aes-plin-1' && name=-; echo "request signs in as $name"
-          through_settings() { # name
-            updated "$1 asks" prompt & sleep 3
-            hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
-            hands list com.apple.systempreferences | grep -i 'updated\|=1\|=0' | grep -v running | tail -6
-            hands switch Updated; sleep 1; shot "$1-switched"
-            hands sign $name 'Aes-plin-1' only-fill; shot "$1-filled"; hands sign $name 'Aes-plin-1'; sleep 3; shot "$1-signed"
-            rows; updated "$1 after the switch" perms | head -4
-            pkill -x 'System Settings'; pkill -x universalAccessAuthWarn; sleep 1
-          }
-          build 1; through_settings first
-          build 2; updated "newer version" perms | head -4; rows; through_settings newer
-          build 3; updated "newest version" perms | head -4; rows
-          echo "request reset: $(tccutil reset Accessibility $ID 2>&1)"; rows; through_settings reset
-          log show --last 5m --predicate 'process == "authd" OR process == "SecurityAgent"' --style compact 2>/dev/null | grep -i 'right\|agent' | tail -20 | cut -c1-240 | sed 's/^/request log /'
+          signed() { APP=$NEW probe "$@" | sed 's/^/request /'; }
+          build 1 'Aesplin test signing'
+          signed "1 asks" prompt; rows; pkill -x universalAccessAuthWarn
+          sudo sqlite3 "$DB" "update access set auth_value = 2 where client = '$ID'"; echo "request switched on"
+          signed "1, allowed" perms
+          build 2 'Aesplin test signing'; signed "2, the same certificate" perms; rows
+          build 3 -; signed "3, no certificate" perms; rows
+          build 4 'Aesplin test signing'; signed "4, the certificate again" perms; rows
+          spctl -a -vv $NEW 2>&1 | sed 's/^/request gatekeeper: /'
