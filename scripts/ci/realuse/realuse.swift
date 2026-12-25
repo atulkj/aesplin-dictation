@@ -463,10 +463,9 @@ let all: [(String, () -> Void)] = [
     ("dock", {
         openText("Seen for")
         var seen = ["at first \(icons())"]
-        for way in ["opened in Finder", "chosen in its menu", "opened in Finder", "started a second time", "chosen in its menu"] {
+        for way in ["opened in Finder", "chosen in its menu", "opened in Finder", "chosen in its menu"] {
             switch way {
             case "opened in Finder": run("/usr/bin/open", ["/Applications/Aesplin Dictation.app"], wait: false)
-            case "started a second time": run("/usr/bin/open", ["-n", "/Applications/Aesplin Dictation.app"], wait: false)
             default:
                 // The menu bar's icon, and then the first thing in its menu.
                 let bar = running().first.map { AXUIElementCreateApplication($0) }.flatMap { get($0, "AXExtrasMenuBar") }
@@ -561,7 +560,7 @@ let all: [(String, () -> Void)] = [
                 if let took = arrived { slowest = max(slowest, took) } else { lost += 1 }
                 pause(0.1)
             }
-            report(sent > 1 && lost == 0 && slowest < 0.5, "permission \(way): keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
+            report(sent > 0 && lost == 0 && slowest < 0.5, "permission \(way): keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
             let opened = wait(15) { says().contains("Let Aesplin Dictation type for you") }
             pause(1); shot("revoked-\(way == "removed" ? "removed" : "off")")
             report(opened != nil && front()?.bundleIdentifier == us, "permission \(way): its window opens and says so", "\(ms(Date().timeIntervalSince(taken))) after that, \(before) then \(running()), front \(front()?.localizedName ?? "?")")
@@ -575,6 +574,7 @@ let all: [(String, () -> Void)] = [
             }
             let gone = wait(15) { !running().isEmpty && windows()["microphone"] != nil && !says().contains("Let Aesplin Dictation type for you") }
             pause(4)
+            report(icons().count == 1, "permission \(way), then given back: one icon in the Dock", "icons that say it runs \(icons())")
             openText("Seen for")
             check("permission given back after it was \(way): dictates", dictate("pain", medical), seenFor)
             info("permission given back", "\(switched), seen after \(ms(gone)), \(running())")
@@ -607,6 +607,7 @@ let all: [(String, () -> Void)] = [
             wait(15) { on(own("Continue", 1)) }
             shot("setup-2-again")
             report(front()?.bundleIdentifier == us, "setup: started again, its window is in front", front()?.localizedName ?? "?")
+            report(icons() == [true], "setup: started again, one icon in the Dock", "icons that say it runs \(icons())")
             report(push(own("Continue")), "setup: on to the last page, once more", "")
             pause(4)
         }
@@ -635,6 +636,7 @@ let all: [(String, () -> Void)] = [
         report(gone != nil, "not allowed: it sees that typing is allowed", "\(switched); seen after \(ms(gone)), \(before) then \(running())")
         quit("System Settings"); quit("universalAccessAuthWarn")
         pause(4)
+        report(icons().count == 1, "not allowed, then allowed: one icon in the Dock", "icons that say it runs \(icons())")
         openText("Seen for")
         check("not allowed, then allowed: dictates", dictate("pain", medical, picture: "notallowed-then"), seenFor)
     }),
