@@ -26,6 +26,10 @@ env:
 
 jobs:
   standin:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -58,7 +62,13 @@ jobs:
           hdiutil detach -quiet /tmp/mounted; lipo -info src-tauri/target/universal-apple-darwin/release/aesplin
       - name: Make the installer, unsigned
         run: |
-          bash -e /tmp/unsigned.sh
+          set +e
+          for try in 1 2 3 4; do
+            bash -e /tmp/unsigned.sh > /tmp/unsigned.log 2>&1 && { echo "installer $try: made"; continue; }
+            echo "installer $try: FAILED"; tail -5 /tmp/unsigned.log; hdiutil info | head -40
+            bun run tauri bundle --verbose --target universal-apple-darwin --bundles dmg 2>&1 | tail -60
+          done
+          set -e
           cat > /tmp/look.sh <<'X'
           dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
           echo "== $1: $(basename "$dmg"), $(stat -f %z "$dmg") bytes"
