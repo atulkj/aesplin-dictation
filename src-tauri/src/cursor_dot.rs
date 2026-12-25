@@ -1,6 +1,7 @@
-//! Aesplin: a small dot beside the text cursor while dictating (Windows only,
-//! off by default). It has the floating microphone's colours: grey until sound
-//! arrives, red while listening, amber while writing. Gone otherwise.
+//! Aesplin: a small dot beside the text cursor while dictating (off by default).
+//! It has the floating microphone's colours: grey until sound arrives, red while
+//! listening, amber while writing. Gone otherwise. This is its Windows half and
+//! what both share; `mac_dot` is the Mac's.
 //!
 //! Rules:
 //! - It sits just above and to the right of the text cursor, never over the
@@ -32,17 +33,17 @@ use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 /// How often the dot catches up with the cursor.
-const FOLLOW_EVERY: Duration = Duration::from_millis(75);
+pub(crate) const FOLLOW_EVERY: Duration = Duration::from_millis(75);
 /// How often an app is asked through UI Automation.
 const ASK_EVERY: Duration = Duration::from_millis(300);
-const TOO_SLOW: Duration = Duration::from_millis(150);
+pub(crate) const TOO_SLOW: Duration = Duration::from_millis(150);
 /// How long letting go of the shortcut's keys may take.
-const LETTING_GO: Duration = Duration::from_millis(300);
+pub(crate) const LETTING_GO: Duration = Duration::from_millis(300);
 
 /// Sizes at 100% scaling: the dot with its white ring, the ring, the gap to
 /// the right of the cursor, and how far the dot reaches below the cursor's top.
-const SIZE: i32 = 17;
-const RING: i32 = 2;
+pub(crate) const SIZE: i32 = 17;
+pub(crate) const RING: i32 = 2;
 const GAP: i32 = 2;
 const OVERLAP: i32 = 5;
 
@@ -55,7 +56,9 @@ pub fn sync(app: &AppHandle) {
     let on = get_settings(app).cursor_dot;
     #[cfg(windows)]
     win::switch(on);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    crate::mac_dot::switch(app, on);
+    #[cfg(target_os = "linux")]
     let _ = on;
 }
 
@@ -64,7 +67,9 @@ pub fn sync(app: &AppHandle) {
 pub fn show(state: Light) {
     #[cfg(windows)]
     win::show(state);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    crate::mac_dot::show(state);
+    #[cfg(target_os = "linux")]
     let _ = state;
 }
 
@@ -81,23 +86,23 @@ pub fn change_cursor_dot_setting(app: AppHandle, enabled: bool) {
 /// A rectangle in physical screen pixels. Screens left of or above the main
 /// one have negative positions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Rect {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
+pub(crate) struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
 }
 
 /// Where the dot goes: the top-left corner and size of its square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Spot {
-    x: i32,
-    y: i32,
-    size: i32,
+pub(crate) struct Spot {
+    pub x: i32,
+    pub y: i32,
+    pub size: i32,
 }
 
 /// The same as in `floating-mic.css`.
-fn colour(state: Light) -> Option<[u8; 3]> {
+pub(crate) fn colour(state: Light) -> Option<[u8; 3]> {
     match state {
         Light::Ready => None,
         Light::GettingReady | Light::NoSound => Some([0x7b, 0x86, 0x94]),
@@ -108,7 +113,7 @@ fn colour(state: Light) -> Option<[u8; 3]> {
 
 /// Where the dot goes for a text cursor. `None` when the cursor isn't inside
 /// the window in front, such as one scrolled out of view.
-fn place(caret: Rect, window: Rect, monitor: Rect, dpi: u32) -> Option<Spot> {
+pub(crate) fn place(caret: Rect, window: Rect, monitor: Rect, dpi: u32) -> Option<Spot> {
     let x = (caret.left + caret.right) / 2;
     let y = (caret.top + caret.bottom) / 2;
     if x < window.left || x >= window.right || y < window.top || y >= window.bottom {

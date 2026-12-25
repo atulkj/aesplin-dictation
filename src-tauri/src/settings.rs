@@ -529,7 +529,7 @@ pub struct AppSettings {
     /// Debug-gated ("beta") receipt-sequenced paste: restore the clipboard only
     /// after the target app actually reads the transcript, instead of after a
     /// fixed delay. See `paste_tx`. macOS and Windows only.
-    #[serde(default)]
+    #[serde(default = "default_reliable_paste")]
     pub reliable_paste: bool,
     #[serde(default = "default_typing_tool")]
     pub typing_tool: TypingTool,
@@ -589,8 +589,8 @@ pub struct AppSettings {
     pub floating_mic: bool,
     #[serde(default)]
     pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
-    /// Aesplin: a dot beside the text cursor while dictating (Windows only;
-    /// see `cursor_dot`). Off by default.
+    /// Aesplin: a dot beside the text cursor while dictating (see
+    /// `cursor_dot`). Off by default.
     #[serde(default)]
     pub cursor_dot: bool,
     /// Aesplin: what an Everyday dictation keeps in History (see `privacy`).
@@ -622,7 +622,7 @@ pub struct AppSettings {
     #[serde(default)]
     pub medical_auto_punctuation: bool,
     /// Aesplin: pause media that is playing while dictating, and resume it
-    /// after (Windows only; see `media_pause`). Off by default.
+    /// after (see `media_pause`). Off by default.
     #[serde(default)]
     pub pause_media_while_dictating: bool,
     /// Aesplin: the doctor's own "when it writes" -> "change it to" pairs,
@@ -748,6 +748,13 @@ fn default_word_correction_threshold() -> f64 {
 
 fn default_paste_delay_ms() -> u64 {
     60
+}
+
+/// Aesplin: on for a Mac. Its apps read the clipboard when they get to it, and
+/// one that was busy put in what had been copied before, which could be about
+/// another patient.
+fn default_reliable_paste() -> bool {
+    cfg!(target_os = "macos")
 }
 
 fn default_paste_delay_after_ms() -> u64 {
@@ -1040,7 +1047,7 @@ pub fn get_default_settings() -> AppSettings {
     #[cfg(target_os = "windows")]
     let default_shortcut = "ctrl+win";
     #[cfg(target_os = "macos")]
-    let default_shortcut = "option+space";
+    let default_shortcut = "ctrl+command"; // The same two keys on a Mac.
     #[cfg(target_os = "linux")]
     let default_shortcut = "ctrl+alt+space";
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
@@ -1078,9 +1085,9 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     // Aesplin: Everyday Dictation (see `dictation_modes`).
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let default_everyday_shortcut = crate::dictation_modes::EVERYDAY_SHORTCUT;
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
     let default_everyday_shortcut = "ctrl+alt+e";
     bindings.insert(
         crate::dictation_modes::EVERYDAY_BINDING.to_string(),
@@ -1165,7 +1172,7 @@ pub fn get_default_settings() -> AppSettings {
         show_tray_icon: default_show_tray_icon(),
         paste_delay_ms: default_paste_delay_ms(),
         paste_delay_after_ms: default_paste_delay_after_ms(),
-        reliable_paste: false,
+        reliable_paste: default_reliable_paste(),
         typing_tool: default_typing_tool(),
         external_script_path: None,
         filler_word_removal_enabled: default_filler_word_removal_enabled(),

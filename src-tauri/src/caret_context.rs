@@ -17,8 +17,9 @@
 //!
 //! Classic Windows text boxes, in many desktop EMRs, don't offer their text to
 //! UI Automation, so they are asked themselves (`edit_box`). Everything else is
-//! read through UI Automation. A browser needs longer than `READ_TIMEOUT` for
-//! its first answer, so `wake` asks once when a dictation starts.
+//! read through UI Automation, and on a Mac through Accessibility (`mac_ax`). A
+//! browser needs longer than `READ_TIMEOUT` for its first answer, so `wake` asks
+//! once when a dictation starts.
 //!
 //! When the text can't be read (Citrix, Remote Desktop, many Java programs,
 //! password boxes, apps run as administrator, or no answer within
@@ -31,7 +32,7 @@
 
 /// How many characters before the cursor are read: enough to skip a couple of
 /// spaces and still see an abbreviation such as "b.i.d.".
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const MAX_CHARS: i32 = 10;
 
 /// Spaces that don't count as text before the cursor.
@@ -188,12 +189,12 @@ pub fn fit_to_caret(text: String) -> String {
 /// Asks the app in front for the text before the cursor and ignores the answer,
 /// so that a browser is ready to give it when the dictation is pasted.
 pub fn wake() {
-    #[cfg(target_os = "windows")]
+    #[cfg(not(target_os = "linux"))]
     let _ = start_reading();
 }
 
 /// The text just before the cursor, or `None` when it can't be read in time.
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "linux"))]
 pub(crate) fn read_before_caret() -> Option<String> {
     /// Long enough for a busy app, short enough not to delay the paste.
     const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(150);
@@ -201,7 +202,7 @@ pub(crate) fn read_before_caret() -> Option<String> {
 }
 
 /// Reads on a thread of its own, which sends what it found.
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "linux"))]
 fn start_reading() -> Option<std::sync::mpsc::Receiver<Option<String>>> {
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -218,9 +219,12 @@ fn start_reading() -> Option<std::sync::mpsc::Receiver<Option<String>>> {
         .spawn(move || {
             // SAFETY: COM is set up and torn down on this thread only, and
             // every interface is released before it is torn down.
+            #[cfg(target_os = "windows")]
             let before = unsafe {
                 edit_box::text_before_caret().or_else(|| uia::text_before_caret().ok().flatten())
             };
+            #[cfg(target_os = "macos")]
+            let before = crate::mac_ax::text_before_cursor(MAX_CHARS as isize);
             READING.store(false, Ordering::SeqCst);
             let _ = sender.send(before);
         });
@@ -231,7 +235,7 @@ fn start_reading() -> Option<std::sync::mpsc::Receiver<Option<String>>> {
     Some(receiver)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
 fn read_before_caret() -> Option<String> {
     None
 }

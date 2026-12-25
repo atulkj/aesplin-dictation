@@ -107,8 +107,12 @@
   content: "!";
 }
 
-.fm-button:hover {
-  background: #1a62bb;
+/* Not on a Mac, which tells a window over other apps where it was clicked, but
+   not that the pointer left again. */
+@supports not (font: -apple-system-body) {
+  .fm-button:hover {
+    background: #1a62bb;
+  }
 }
 .fm-button:active {
   transform: scale(0.94);

@@ -1,6 +1,6 @@
 [package]
 name = "handy"
-version = "0.5.0"
+version = "0.6.0"
 description = "Aesplin medical dictation (based on Handy)"
 authors = ["Aesplin contributors", "cjpais (Handy)"]
 edition = "2021"
@@ -86,11 +86,12 @@ libc = "0.2"
 transcribe-cpp = { version = "0.6.0", default-features = false, features = [
   "serde",
 ] }
-handy-keys = "0.3.5"
+handy-keys = "0.3.6"
 ferrous-opencc = "0.2.3"
 clap = { version = "4", features = ["derive"] }
 # Dictation microphone buttons (PowerMic, SpeechMike) read as USB HID reports.
-hidapi = "2.6.7"
+# macos-shared-device: opens the microphone without taking it from other apps.
+hidapi = { version = "2.6.7", features = ["macos-shared-device"] }
 specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
@@ -188,6 +189,8 @@ tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.
 objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
 objc2-service-management = "0.3.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]

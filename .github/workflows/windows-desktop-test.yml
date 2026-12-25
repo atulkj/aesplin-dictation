@@ -5,7 +5,7 @@ name: Windows desktop test
 
 on:
   push:
-    branches: [test/windows-desktop]
+    branches: [test/windows-after-mac]
 
 permissions:
   contents: read

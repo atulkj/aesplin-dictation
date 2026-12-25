@@ -21,9 +21,12 @@
 //!   hidden icons, a notice says to click where the text goes and use the
 //!   shortcut. The same goes for a dictation that ends while a menu's window is
 //!   still in front, which would otherwise swallow the text (`leave_menu`).
+//!   On a Mac a menu leaves the app being typed in at the front, so only
+//!   Aesplin's own window being there brings that notice. A menu that is open
+//!   has the keyboard there, and is closed first.
 //! - Ctrl+V, Ctrl+Shift+V, Shift+Insert and the start of them can't be the
-//!   shortcut: Aesplin presses those keys to paste, which would set it off
-//!   again.
+//!   shortcut (Command on a Mac): Aesplin presses those keys to paste, which
+//!   would set it off again.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -41,7 +44,11 @@ use crate::tray_i18n::TrayStrings;
 
 /// The shortcut's id, and the menu item's.
 pub const BINDING: &str = "paste_last_dictation";
-pub const DEFAULT_SHORTCUT: &str = "alt+shift+v";
+pub const DEFAULT_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "option+shift+v"
+} else {
+    "alt+shift+v"
+};
 
 /// How long a dictation is held.
 const HOLD_FOR: Duration = Duration::from_secs(10 * 60);
@@ -151,9 +158,14 @@ pub fn check_shortcut(shortcut: &str) -> Result<(), String> {
     let Ok(hotkey) = shortcut.parse::<Hotkey>() else {
         return Ok(()); // The caller says what is wrong with it.
     };
+    let paste_key = if cfg!(target_os = "macos") {
+        Modifiers::CMD
+    } else {
+        Modifiers::CTRL
+    };
     let pressed_to_paste = [
-        (Modifiers::CTRL, Key::V),
-        (Modifiers::CTRL | Modifiers::SHIFT, Key::V),
+        (paste_key, Key::V),
+        (paste_key | Modifiers::SHIFT, Key::V),
         (Modifiers::SHIFT, Key::Insert),
     ]
     .into_iter()
@@ -405,7 +417,61 @@ mod desktop {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+mod desktop {
+    use std::time::Duration;
+
+    use objc2_core_foundation::CFRunLoop;
+    use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID};
+    use tauri::AppHandle;
+
+    /// How long an app gets to come to the front, or a menu to close.
+    const FRONT_WAIT: Duration = Duration::from_millis(500);
+    /// The keys that type something are numbered up to this.
+    const LAST_KEY: u16 = 50;
+    const ESCAPE: u16 = 53;
+
+    pub fn before_menu(_app: &AppHandle) {}
+
+    /// Before a dictation is pasted: closes Aesplin's menu if it is open, since
+    /// it has the keyboard. Pasting waits for one that stays open.
+    pub fn leave_menu(_app: &AppHandle) -> bool {
+        if menu_is_open() {
+            for down in [true, false] {
+                let key = CGEvent::new_keyboard_event(None, ESCAPE, down);
+                CGEvent::post_to_pid(std::process::id() as i32, key.as_deref());
+            }
+            super::wait_until(FRONT_WAIT, || !menu_is_open());
+        }
+        true
+    }
+
+    /// Aesplin's main thread then does nothing else.
+    fn menu_is_open() -> bool {
+        CFRunLoop::main()
+            .and_then(|main| main.current_mode())
+            .is_some_and(|mode| mode.to_string() == "NSEventTrackingRunLoopMode")
+    }
+
+    /// Whether an app is in front to paste into.
+    pub fn return_to_app(_app: &AppHandle) -> bool {
+        super::wait_until(FRONT_WAIT, crate::mac_ax::another_app_is_in_front)
+    }
+
+    /// Whether Shift, Control, Option, Command and the typing keys are up.
+    pub(super) fn keys_up() -> bool {
+        let keys = CGEventSourceStateID::CombinedSessionState;
+        let held = CGEventSource::flags_state(keys);
+        !held.intersects(
+            CGEventFlags::MaskShift
+                | CGEventFlags::MaskControl
+                | CGEventFlags::MaskAlternate
+                | CGEventFlags::MaskCommand,
+        ) && !(0..=LAST_KEY).any(|key| CGEventSource::key_state(keys, key))
+    }
+}
+
+#[cfg(target_os = "linux")]
 mod desktop {
     use tauri::AppHandle;
 
@@ -476,6 +542,11 @@ mod tests {
 
     #[test]
     fn refuses_the_keys_aesplin_presses_to_paste() {
+        // A Mac pastes with Command instead.
+        let here = |shortcut: &str| match cfg!(target_os = "macos") {
+            true => shortcut.to_lowercase().replace("ctrl", "command"),
+            false => shortcut.to_string(),
+        };
         for shortcut in [
             "ctrl+v",
             "ctrl_left+v",
@@ -488,7 +559,7 @@ mod tests {
             "shift",
             "ctrl+shift",
         ] {
-            assert!(check_shortcut(shortcut).is_err(), "{shortcut}");
+            assert!(check_shortcut(&here(shortcut)).is_err(), "{shortcut}");
         }
         for shortcut in [
             DEFAULT_SHORTCUT,
@@ -499,7 +570,7 @@ mod tests {
             "f9",
             "ctrl+alt",
         ] {
-            assert_eq!(check_shortcut(shortcut), Ok(()), "{shortcut}");
+            assert_eq!(check_shortcut(&here(shortcut)), Ok(()), "{shortcut}");
         }
     }
 

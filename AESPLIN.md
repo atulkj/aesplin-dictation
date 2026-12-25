@@ -30,7 +30,15 @@ must leave the code as simple as it found it.
   (`EVERYDAY_MODELS` in `dictation_modes.rs` and `strings.ts`). There is no
   model picker; Whisper and the picker in `AGENTS.md` describe Handy.
 - **Updates and releases:** no updater (`AESPLIN_UPDATES_DISABLED` in
-  `settings.rs`). Windows only, built by `.github/workflows/windows.yml`.
+  `settings.rs`). Windows and Mac, built by `windows.yml` and `macos.yml` in
+  `.github/workflows/`. No Linux builds.
+
+## Windows and Mac
+
+Every feature works on both, with the same words, rules and tests. Only the
+part that asks the computer for something differs: it goes in a `mac_*.rs` file
+or a small module beside its Windows twin, and the decisions stay shared. A Mac
+does without Shift+Insert, which its apps don't know, and the portable copy.
 
 ## Where things are
 
@@ -45,16 +53,21 @@ must leave the code as simple as it found it.
 | `src-tauri/src/floating_mic.rs`, `src/floating-mic/` | The always-on-top microphone. It shows what `mic_light.rs` sends it, and replaces Handy's recording pill (now off by default). The app's close handler hides windows, so it is shown and hidden, never closed.                                                                            |
 | `src-tauri/src/mic_light.rs`                         | What the floating microphone shows: grey from the key press until the first sample that isn't zero, then red with a ring that follows the voice. `no_sound_changed` is where 4 seconds without sound is raised. It only watches a recording.                                              |
 | `src-tauri/src/card.rs`, `src/floating-card/`        | The card beside the floating microphone: a title, a sentence, at most one button. It and the red "!" follow the dictation notice in `notices.rs`, the one source of failures. Its words are `CARDS` in `strings.ts`; its button is decided, and tested, in `card.rs`.                     |
-| `src-tauri/src/cursor_dot.rs`                        | The dot beside the text cursor while dictating (Windows, off by default). `mic_light.rs` passes it each colour. Its window and its UI Automation calls have a thread each, so it never holds up a dictation or `caret_context`.                                                           |
+| `src-tauri/src/cursor_dot.rs`                        | The dot beside the text cursor while dictating (off by default). `mic_light.rs` passes it each colour. `mac_dot.rs` is the Mac's. Its window and its UI Automation calls have a thread each, so it never holds up a dictation or `caret_context`.                                         |
 | `src/App.tsx`, `src/aesplin/`                        | The whole interface: setup and one main window. All text in `strings.ts`.                                                                                                                                                                                                                 |
 | `src-tauri/src/settings.rs`                          | Medical-dictation defaults, each marked `Aesplin:`.                                                                                                                                                                                                                                       |
 | `src-tauri/src/dictation_modes.rs`                   | Medical and Everyday Dictation: which shortcut uses which model, loading the right one, and the record button's choice.                                                                                                                                                                   |
 | `src-tauri/src/privacy.rs`                           | What each dictation mode keeps (text and audio, text only, or nothing; Medical keeps nothing by default), Delete all history, keeping pasted text out of Windows clipboard history, and keeping dictated text away from cloud services and other programs.                                |
 | `src-tauri/src/replacements.rs`                      | The doctor's own "when it writes" -> "change it to" pairs from the Auto Text tab (`src/aesplin/AutoTextTab.tsx`). Whole words only, run last on every dictation. The only word list: Handy's fuzzy Words are moved here, switched off, whenever settings are read.                        |
-| `src-tauri/src/media_pause.rs`                       | Pause media while dictating (Windows, off by default): pauses apps that tell Windows they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                           |
+| `src-tauri/src/media_pause.rs`                       | Pause media while dictating (off by default): pauses apps that tell the computer they are playing when recording starts, and resumes only those afterwards. Called from `set_state` in `managers/audio.rs`.                                                                               |
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Asks the text box, or UI Automation, never logs it, and changes nothing when it can't. |
 | `src-tauri/src/paste_last.rs`                        | Paste Last Dictation: holds the last dictation in memory for 10 minutes and puts it in again at the cursor, from its shortcut or the tray icon's and floating microphone's menu.                                                                                                          |
 | `src-tauri/src/bring_back.rs`                        | Bring back a dictation: holds the recording of one that was discarded or couldn't be written in memory for 10 minutes, and writes it through `TranscribeAction::stop` as if it had just been dictated. Asked for from the card or the menu. Also takes Esc away as the discard shortcut.  |
+| `src-tauri/src/mac_ax.rs`                            | Mac only: everything Aesplin asks other apps through Accessibility: the text before the cursor, where the cursor is, the window in front, whether that is Finder, which makes files of text. Its rules for the cursor's place are tested with what TextEdit, Safari and Chrome answered.  |
+| `mac_dot.rs`, `mac_panel.rs`, `mac_typing.rs`        | Mac only: the dot's window and thread; floating windows that never take the keyboard; the keys that Direct presses.                                                                                                                                                                       |
+| `src-tauri/src/mac_login.rs`                         | Mac only: tells a start at log-in, which waits in the menu bar, from one by the doctor, which shows the window. On Windows `--start-hidden` says so.                                                                                                                                      |
+| `src-tauri/src/mac_shortcuts.rs`                     | Mac only: keeps a shortcut such as Option + Shift + V from the app in front. It hears one of modifier keys alone, such as Control + Command, itself: the app in front gets those keys too, and the Command that Aesplin presses to paste doesn't count.                                   |
+| `src-tauri/src/permissions.rs`                       | Mac only: the permission to type and to hear shortcuts, how to give it on each macOS, and starting typing and the shortcuts once it is given. macOS never tells a running app of a change, so Aesplin starts itself for a moment to ask. Its card is `src/aesplin/TypingPermission.tsx`.  |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -76,7 +89,8 @@ keep merging. Don't edit or delete them.
    before the cursor and capitalises the first word, or doesn't, and adds a
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
    the text is pasted unchanged. Pasting adds a trailing space (not after a
-   line break) and uses CRLF on Windows.
+   line break) and uses CRLF on Windows. On a Mac what was copied before comes
+   back once the app has read the text (`paste_tx`), not after a fixed time.
 4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
    minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
    same way. The text goes nowhere else.
@@ -189,7 +203,8 @@ commits are in and the next update conflicts all over again.
 ## Checks
 
 The `Checks` workflow runs on every PR: `cargo test --lib`, the frontend build
-and `bun run lint`. Before pushing, also run `bun run format:check`.
+and `bun run lint`. The `macOS installer` workflow runs `cargo test --lib` on a
+Mac. Before pushing, also run `bun run format:check`.
 
 The full Rust crate needs GTK and other system libraries that cloud containers
 lack. The formatter is pure, so test it alone by copying `medical_format.rs`

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { commands } from "@/bindings";
+import { commands, type TypingPermission } from "@/bindings";
 import { useModelStore } from "@/stores/modelStore";
 import { isMedasrModel } from "./strings";
+import { useTypingPermission } from "./TypingPermission";
 
 export type DictationState = "idle" | "recording" | "transcribing";
 
 export type Status =
   | "ready"
+  | "not_allowed"
   | "recording"
   | "transcribing"
   | "loading"
@@ -27,7 +29,9 @@ const LOAD_POLL_MS = 2000;
 export function useDictationStatus(): {
   status: Status;
   modelDownloaded: boolean;
+  typing: TypingPermission | undefined;
 } {
+  const typing = useTypingPermission();
   const [dictation, setDictation] = useState<DictationState>("idle");
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -114,6 +118,7 @@ export function useDictationStatus(): {
   let status: Status;
   if (dictation === "recording") status = "recording";
   else if (dictation === "transcribing") status = "transcribing";
+  else if (typing && typing !== "allowed") status = "not_allowed";
   else if (modelsLoading) status = "loading";
   else if (!modelDownloaded) status = "not_downloaded";
   else if (loaded) status = "ready";
@@ -122,5 +127,5 @@ export function useDictationStatus(): {
   // Not in memory yet, but it loads on the first dictation.
   else status = "ready";
 
-  return { status, modelDownloaded };
+  return { status, modelDownloaded, typing };
 }
