@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 30
     env:
       OS: ${{ matrix.os }}
-      APP: /tmp/app/Aesplin Dictation.app
+      APP: /Applications/Aesplin Dictation.app
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -36,7 +36,7 @@ jobs:
           name: app
           run-id: ${{ env.APP_RUN }}
           github-token: ${{ github.token }}
-      - run: mkdir -p /tmp/app && tar xzf app.tgz -C /tmp/app
+      - run: tar xzf app.tgz -C /Applications
 
       - name: No microphone
         if: matrix.part == 'setup'
@@ -53,9 +53,12 @@ jobs:
         env:
           START: notallowed
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-notallowed ctrl_v notallowed
-      - name: Record button, sharp second screen, mouse, opened again
+      - name: Record button, sharp second screen
         if: always() && matrix.part == 'setup'
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-more ctrl_v micbutton sharp mouse again
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-more ctrl_v micbutton sharp
+      - name: Mouse, opened again, started at log-in
+        if: always() && matrix.part == 'setup'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again login
       - name: Everyday
         if: always() && matrix.part == 'setup'
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday

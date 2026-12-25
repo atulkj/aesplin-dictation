@@ -269,6 +269,20 @@ func mouse(_ kind: CGEventType, _ at: CGPoint, _ button: CGMouseButton = .left) 
     CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: button)?.post(tap: .cghidEventTap)
     pause(0.02)
 }
+/// The middle of something on screen.
+func middle(_ e: AXUIElement) -> CGPoint? {
+    guard let position = get(e, "AXPosition"), let size = get(e, "AXSize") else { return nil }
+    var at = CGPoint.zero, sides = CGSize.zero
+    AXValueGetValue(position as! AXValue, .cgPoint, &at)
+    AXValueGetValue(size as! AXValue, .cgSize, &sides)
+    return CGPoint(x: at.x + sides.width / 2, y: at.y + sides.height / 2)
+}
+/// The end of Aesplin's own log.
+func lastLines(_ count: Int) -> String {
+    let log = NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log"
+    let all = (try? String(contentsOfFile: log, encoding: .utf8)) ?? "no log"
+    return all.split(separator: "\n").suffix(count).joined(separator: "\n")
+}
 func running() -> [pid_t] { NSRunningApplication.runningApplications(withBundleIdentifier: us).map(\.processIdentifier) }
 
 let all: [(String, () -> Void)] = [
@@ -298,11 +312,11 @@ let all: [(String, () -> Void)] = [
         mouse(.mouseMoved, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         mouse(.rightMouseDown, CGPoint(x: moved.minX + 13, y: moved.midY), .right); mouse(.rightMouseUp, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         pause(0.8); shot("mouse-menu")
-        let leave = find(us, ["AXMenuItem"], 3) { label($0).hasPrefix("Quit") }
-        report(push(leave), "mouse: Quit in its menu", leave.map(label) ?? "not found")
+        let leave = find(us, ["AXMenuItem"], 3) { label($0) == "Quit" }.flatMap(middle)
+        if let at = leave { mouse(.mouseMoved, at); pause(0.2); mouse(.leftMouseDown, at); pause(0.06); mouse(.leftMouseUp, at) }
         let gone = wait(8) { running().isEmpty }
-        report(gone != nil, "mouse: it quits", ms(gone))
-        if gone == nil { key(53, true); key(53, false); quit("aesplin") }
+        report(gone != nil, "mouse: Quit in its menu", "at \(leave.map { "\($0)" } ?? "no such item"), gone after \(ms(gone))")
+        if gone == nil { info("its log", lastLines(12)); key(53, true); key(53, false); quit("aesplin") }
         run("/usr/bin/open", ["-a", "Aesplin Dictation", "--args", "--start-hidden"], wait: false)
         wait(20) { windows()["microphone"] != nil }
         pause(4)
@@ -331,6 +345,45 @@ let all: [(String, () -> Void)] = [
         pause(1.5); shot("again")
         report(before == running() && opened != nil && front()?.bundleIdentifier == us, "opened again: still one, with its window in front", "\(before) then \(running()), \(ms(opened)), front \(front()?.localizedName ?? "?")")
         openText("Seen for")
+    }),
+    // Started by macOS at log-in, with the event that it does that with, since
+    // this machine can't log out. Then opened by the doctor.
+    ("login", {
+        let app = URL(fileURLWithPath: "/Applications/Aesplin Dictation.app")
+        quit("aesplin")
+        // As Settings leave it once "Start when I log in" is on.
+        let store = NSHomeDirectory() + "/Library/Application Support/com.aesplin.dictation/settings_store.json"
+        if let settings = try? String(contentsOfFile: store, encoding: .utf8) {
+            try? settings.replacingOccurrences(of: "\"autostart_enabled\": false", with: "\"autostart_enabled\": true")
+                .write(toFile: store, atomically: true, encoding: .utf8)
+        }
+        openText("Seen for")
+        let code = { (letters: String) in letters.utf8.reduce(OSType(0)) { $0 << 8 | OSType($1) } }
+        let event = NSAppleEventDescriptor(eventClass: code("aevt"), eventID: code("oapp"), targetDescriptor: nil, returnID: -1, transactionID: 0)
+        event.setParam(NSAppleEventDescriptor(enumCode: code("lgit")), forKeyword: code("prdt"))
+        let how = NSWorkspace.OpenConfiguration()
+        how.appleEvent = event; how.activates = false
+        NSWorkspace.shared.openApplication(at: app, configuration: how)
+        var fronts: [String] = []
+        let ready = wait(20) {
+            let name = front()?.localizedName ?? "?"
+            if fronts.last != name { fronts.append(name) }
+            return windows()["microphone"] != nil
+        }
+        pause(4); shot("login")
+        let icon = running().first.flatMap { NSRunningApplication(processIdentifier: $0) }?.activationPolicy == .regular
+        report(ready != nil && windows()["main"] == nil && !icon, "started at log-in: waits in the menu bar", "microphone after \(ms(ready)), windows \(windows().keys.sorted()), icon in the Dock \(icon)")
+        report(front()?.localizedName == "TextEdit", "started at log-in: the app in front stays there", "in front \(fronts), then \(front()?.localizedName ?? "?")")
+        openText("Seen for")
+        check("started at log-in: dictates", dictate("pain", medical), seenFor)
+        quit("aesplin")
+        run("/usr/bin/open", ["-a", app.path], wait: false)
+        let opened = wait(20) { windows()["main"] != nil }
+        pause(3); shot("login-opened")
+        let dock = running().first.flatMap { NSRunningApplication(processIdentifier: $0) }?.activationPolicy == .regular
+        report(opened != nil && dock && front()?.bundleIdentifier == us, "opened by the doctor: its window is in front", "after \(ms(opened)), icon in the Dock \(dock), front \(front()?.localizedName ?? "?")")
+        info("log-in item", output("/usr/bin/sudo", ["-n", "/usr/bin/sfltool", "dumpbtm"]).components(separatedBy: "\n").filter { $0.contains("esplin") }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "; "))
+        info("its log", (try? String(contentsOfFile: NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log", encoding: .utf8))?.split(separator: "\n").filter { $0.contains("login item") || $0.contains("hidden") }.joined(separator: "\n") ?? "none")
     }),
     // Left alone for a while, as between patients. macOS slows down what it
     // takes for an idle app.
@@ -379,10 +432,7 @@ let all: [(String, () -> Void)] = [
     ("setup", {
         let opened = wait(20) { windows()["main"] != nil }
         report(opened != nil, "setup: its window opens", ms(opened))
-        let microphone = find("UserNotificationCenter", ["AXButton"], 12) { ["Allow", "OK"].contains(label($0)) }
-        shot("setup-microphone")
-        report(push(microphone), "setup: macOS asks about the microphone", microphone.map(label) ?? "no question")
-        pause(1.5)
+        pause(3)
         report(!on(own("Continue")), "setup: no going on before typing is allowed", "")
         shot("setup-2")
         report(push(own("Allow typing")), "setup: the button for the permission", "")

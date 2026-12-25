@@ -1,7 +1,8 @@
 #!/bin/bash
 # Uses the app as a doctor would (realuse.swift) and prints what happened.
 #   run.sh "path/to/Aesplin Dictation.app" folder paste_method scenario...
-# START=first: the app was never opened before, and nothing is allowed.
+# START=first: the app was never opened before, and typing isn't allowed yet. It
+#   may use the microphone: macOS takes the answer to that from a person alone.
 # START=notallowed: set up before, but the permission to type is gone.
 # START=nomicrophone: set up before, and no microphone is plugged in.
 set -u
@@ -26,14 +27,13 @@ allow() { # database service client
 # This machine is thrown away afterwards, so its settings may change without a password.
 for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | grep -v '^YES'; done
 case "${START:-}" in first|notallowed) tccutil reset Accessibility $id;; esac
-[ "${START:-}" = first ] && tccutil reset Microphone $id
 [ "${START:-}" = notallowed ] && {
   # Allowed once, for a version before this one, as after an update.
   echo 'cdhash H"1111111111111111111111111111111111111111"' | csreq -r- -b /tmp/old.csreq
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,X'$(xxd -p /tmp/old.csreq | tr -d '\n')',0,'UNUSED',0,$(date +%s));" && echo 'allowed for an older version'
 }
 case "${START:-}" in ''|nomicrophone) allow system kTCCServiceAccessibility $id;; esac
-[ "${START:-}" = first ] || allow user kTCCServiceMicrophone $id || {
+allow user kTCCServiceMicrophone $id || {
   # macOS 27 keeps the user's answers in one of these.
   sudo find /private/var/containers/Data/ProtectedSystem -name TCC.db 2>/dev/null | while read -r db; do
     sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceMicrophone','$id',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed the microphone in $db"
@@ -129,7 +129,7 @@ opened=$!
 for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done
 kill -0 $opened 2>/dev/null && { echo 'the hands never finished'; pkill -f RealUse.app; }
 touch "$folder/stop"
-echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
+echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; grep '^display' "$folder/out.txt"; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
 echo "----- connections"; lsof -nP -i 2>/dev/null | grep -i 'aesplin\|webkit' || echo none
 echo '===== LOG ====='; cat "$logs"/*.log | grep -v TRACE | cut -c1-240 > "$folder/log.txt"; head -170 "$folder/log.txt"; echo ...; tail -110 "$folder/log.txt"
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done
