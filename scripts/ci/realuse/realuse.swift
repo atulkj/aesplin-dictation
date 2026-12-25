@@ -311,6 +311,18 @@ let all: [(String, () -> Void)] = [
         openText("Seen for")
         check("mouse: and dictates", dictate("pain", medical), seenFor)
     }),
+    // A Mac mini has no microphone of its own.
+    ("nomicrophone", {
+        openText("Seen for")
+        press(medical); pause(1.5); letGo(medical); pause(1)
+        shot("nomicrophone")
+        report(says().contains("No microphone found"), "no microphone: the card says so", windows().keys.sorted().joined(separator: ", "))
+        report(text() == "Seen for", "no microphone: nothing typed", text().debugDescription)
+        run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false)
+        wait(10) { windows()["main"] != nil }
+        pause(1); shot("nomicrophone-window")
+        info("its window", says())
+    }),
     // Opened a second time while it runs in the menu bar.
     ("again", {
         let before = running()
@@ -330,6 +342,7 @@ let all: [(String, () -> Void)] = [
         let usual = [quick(), quick(), quick()]
         pause(200)
         let after = [quick(), quick()]
+        info("what idling costs", "processor % / kilobytes: " + output("/bin/ps", ["-o", "%cpu=,rss=", "-p", "\(running().first ?? 0)"]))
         report((after[0] ?? 9) < (usual[2] ?? 0) + 0.25, "idle for 200 s: as quick to start as before", "before \(usual.map(ms).joined(separator: ", ")); after \(after.map(ms).joined(separator: ", "))")
         check("idle for 200 s: dictates", dictate("pain", medical), seenFor)
     }),

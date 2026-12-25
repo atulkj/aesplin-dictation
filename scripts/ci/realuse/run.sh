@@ -3,6 +3,7 @@
 #   run.sh "path/to/Aesplin Dictation.app" folder paste_method scenario...
 # START=first: the app was never opened before, and nothing is allowed.
 # START=notallowed: set up before, but the permission to type is gone.
+# START=nomicrophone: set up before, and no microphone is plugged in.
 set -u
 app=$1; folder=$2; method=$3; shift 3
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,14 +25,14 @@ allow() { # database service client
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ] && defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false
 # This machine is thrown away afterwards, so its settings may change without a password.
 for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | grep -v '^YES'; done
-[ -n "${START:-}" ] && tccutil reset Accessibility $id
+case "${START:-}" in first|notallowed) tccutil reset Accessibility $id;; esac
 [ "${START:-}" = first ] && tccutil reset Microphone $id
 [ "${START:-}" = notallowed ] && {
   # Allowed once, for a version before this one, as after an update.
   echo 'cdhash H"1111111111111111111111111111111111111111"' | csreq -r- -b /tmp/old.csreq
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,X'$(xxd -p /tmp/old.csreq | tr -d '\n')',0,'UNUSED',0,$(date +%s));" && echo 'allowed for an older version'
 }
-[ -z "${START:-}" ] && allow system kTCCServiceAccessibility $id
+case "${START:-}" in ''|nomicrophone) allow system kTCCServiceAccessibility $id;; esac
 [ "${START:-}" = first ] || allow user kTCCServiceMicrophone $id || {
   # macOS 27 keeps the user's answers in one of these.
   sudo find /private/var/containers/Data/ProtectedSystem -name TCC.db 2>/dev/null | while read -r db; do
@@ -42,12 +43,14 @@ for right in system.preferences system.preferences.security; do sudo security au
 allow system kTCCServiceAccessibility com.aesplin.realuse
 
 # --- The virtual microphone, and what is said into it ---------------------------
-if [ ! -e /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ]; then
+if [ "${START:-}" = nomicrophone ]; then
+  echo "input devices: $(system_profiler SPAudioDataType 2>/dev/null | grep -B8 'Input Channels' | grep ':$' | tr -s ' ' | tr '\n' ' ')"
+elif [ ! -e /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ]; then
   HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask blackhole-2ch >/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
   HOMEBREW_NO_AUTO_UPDATE=1 brew install switchaudio-osx >>/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
   sudo killall -9 coreaudiod; sleep 4
 fi
-for way in input output system; do SwitchAudioSource -t $way -s 'BlackHole 2ch'; done
+[ "${START:-}" = nomicrophone ] || for way in input output system; do SwitchAudioSource -t $way -s 'BlackHole 2ch'; done
 speak() { # name words
   [ -e "$folder/speech/$1.wav" ] && return
   say -v Samantha -r 165 -o "$folder/speech/$1.aiff" "$2" && afconvert -f WAVE -d LEI16@44100 -c 1 "$folder/speech/$1.aiff" "$folder/speech/$1.wav"
@@ -120,7 +123,7 @@ hidden=(--args --start-hidden)
 rm -f "$logs"/*
 open -n --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" ${hidden[@]+"${hidden[@]}"}
 for i in $(seq 1 40); do grep -q 'aesplin\|handy' "$logs"/*.log 2>/dev/null && break; sleep 0.5; done
-[ -n "${START:-}" ] || sleep 6
+case "${START:-}" in first|notallowed) ;; *) sleep 6;; esac
 open -n -W --stdout "$folder/out.txt" --stderr "$folder/err.txt" "$hands" --args "$folder" "$@" &
 opened=$!
 for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done

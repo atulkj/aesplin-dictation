@@ -38,8 +38,13 @@ jobs:
           github-token: ${{ github.token }}
       - run: mkdir -p /tmp/app && tar xzf app.tgz -C /tmp/app
 
-      - name: First run
+      - name: No microphone
         if: matrix.part == 'setup'
+        env:
+          START: nomicrophone
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nomicrophone ctrl_v nomicrophone
+      - name: First run
+        if: always() && matrix.part == 'setup'
         env:
           START: first
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-first ctrl_v setup
