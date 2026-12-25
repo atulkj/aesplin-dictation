@@ -28,10 +28,23 @@ jobs:
           <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.probe</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NSMicrophoneUsageDescription</key><string>test</string></dict></plist>
           X
           codesign --force -s - /tmp/Probe.app
+      - name: Web views
+        timeout-minutes: 2
+        run: |
+          source run.sh
+          mkdir -p /tmp/Web.app/Contents/MacOS; swiftc webview.swift -o /tmp/Web.app/Contents/MacOS/webview
+          sed "s/com.aesplin.probe/com.aesplin.web/; s/<string>probe</<string>webview</" /tmp/Probe.app/Contents/Info.plist > /tmp/Web.app/Contents/Info.plist
+          codesign --force -s - /tmp/Web.app
+          open -n -W --stdout /tmp/web.txt --stderr /tmp/web-err.txt /tmp/Web.app & sleep 9; shot webviews; wait
+          sed 's/^/request /' /tmp/web.txt | sort | uniq -c | head -20; tail -5 /tmp/web-err.txt | cut -c1-300 | sed 's/^/request err /'
+          open -a Safari "file://$PWD/pages/text.html"; sleep 8; shot safari; pkill -x Safari || true
+          plutil -p "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist" 2>&1 | sed 's/^/request approvals /'
+          ls -la "$HOME/Library/Group Containers/group.com.apple.replayd/" 2>&1 | sed 's/^/request replayd /'
       - name: Firefox
         timeout-minutes: 3
         run: |
           source run.sh
+          grant system kTCCServiceAccessibility
           sudo xattr -dr com.apple.quarantine /Applications/Firefox.app 2>/dev/null || true
           mkdir -p /tmp/ff; cat > /tmp/ff/user.js <<'X'
           user_pref("browser.preonboarding.enabled", false);
@@ -67,14 +80,15 @@ jobs:
           sed "s/com.aesplin.probe/com.aesplin.hands/; s/<string>probe</<string>hands</; s/<string>Probe</<string>Hands</" /tmp/Probe.app/Contents/Info.plist > /tmp/Hands.app/Contents/Info.plist
           codesign --force -s - /tmp/Hands.app
           sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.hands',0,2,4,1,0,'UNUSED',0,$(date +%s));"
-          hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; sed "s/^/request hands: /" /tmp/hands.txt | cut -c1-200; }
-          sudo dscl . -passwd /Users/runner 'Aes-plin-1' 2>&1 | sed 's/^/request password: /'
+          hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; grep -v ^running /tmp/hands.txt | sed "s/^/request hands: /" | cut -c1-200; }
+          # This machine is thrown away after the run: let its settings change without a password.
+          for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | sed "s/^/request $right: /"; done
           through_settings() { # name
             updated "$1 asks" prompt & sleep 3
             hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
-            [ "$1" = first ] && hands list com.apple.systempreferences | grep -v running | head -60
+            hands list com.apple.systempreferences | grep -i 'updated\|=1\|=0' | grep -v running | tail -6
             hands switch Updated; sleep 1; shot "$1-switched"
-            hands type 'Aes-plin-1' | grep typed; sleep 3; shot "$1-typed"
+            sleep 2
             rows; updated "$1 after the switch" perms | head -4
             pkill -x 'System Settings'; pkill -x universalAccessAuthWarn; sleep 1
           }
