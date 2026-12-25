@@ -1,0 +1,159 @@
+name: macOS signing, tried
+
+# TEMPORARY, never merged: tries the signing step of macos.yml without an Apple
+# certificate. To run this, change this file and push the branch
+# test/macos-desktop to test/macos-installer.
+#
+# standin: the step word for word, with certificates made up for this test and no
+# key for Apple. Everything but Apple's own check should work, and the step has to
+# fail, because Apple's answer is missing.
+# first-open: what macOS says when an app that is signed and checked by Apple is
+# opened for the first time as downloaded. It uses Handy's own release, which
+# Tauri signed in the same way.
+
+on:
+  push:
+    branches: [test/macos-installer]
+    paths: [.github/workflows/macos-signing-try.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  standin:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-universal
+          cache-on-failure: true
+      - name: Take the steps out of macos.yml
+        run: |
+          cat > /tmp/step.rb <<'X'
+          require "yaml"
+          step = YAML.load_file(".github/workflows/macos.yml")["jobs"]["build"]["steps"].find { |s| s["name"] == ARGV[0] }
+          puts step["run"]
+          X
+          ruby /tmp/step.rb "Build the app" > /tmp/build.sh
+          ruby /tmp/step.rb "Make the installer" > /tmp/unsigned.sh
+          ruby /tmp/step.rb "Make the installer, signed and checked by Apple" > /tmp/signed.sh
+          tail -n +1 /tmp/build.sh /tmp/unsigned.sh /tmp/signed.sh
+      - run: bun install --frozen-lockfile
+      - name: Build the app
+        run: bash -e /tmp/build.sh
+      - name: Make the installer, unsigned
+        run: |
+          bash -e /tmp/unsigned.sh
+          cat > /tmp/look.sh <<'X'
+          dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          echo "== $1: $(basename "$dmg"), $(stat -f %z "$dmg") bytes"
+          codesign -dvv "$dmg" 2>&1 | sed 's/^/disk image: /'
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/mounted "$dmg"
+          app=$(ls -d /tmp/mounted/*.app)
+          codesign -dvv "$app" 2>&1 | sed 's/^/app: /'
+          codesign --verify --deep --strict "$app" && echo 'app: signature is whole'
+          codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -p - | sed 's/^/may use: /'
+          codesign -d -r- "$app" 2>&1 | sed 's/^/known by: /'
+          lipo -info "$app/Contents/MacOS/"*
+          (cd "$app" && find . -type f | sort | sed 's/^/file: /')
+          hdiutil detach -quiet /tmp/mounted
+          X
+          bash /tmp/look.sh unsigned
+      - name: Make up certificates
+        run: |
+          make_up() { # file, name
+            cat > /tmp/cert.cnf <<X
+          [req]
+          distinguished_name = name
+          x509_extensions = signing
+          prompt = no
+          [name]
+          CN = $2: Aesplin test (AESPLINTST)
+          OU = AESPLINTST
+          O = Aesplin test
+          [signing]
+          basicConstraints = critical, CA:false
+          keyUsage = critical, digitalSignature
+          extendedKeyUsage = critical, codeSigning
+          X
+            /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config /tmp/cert.cnf -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
+            /usr/bin/openssl pkcs12 -export -inkey /tmp/key.pem -in /tmp/cert.pem -out "/tmp/$1.p12" -passout pass:made-up
+          }
+          make_up right "Developer ID Application"
+          make_up wrong "Apple Development"
+          ls -l /tmp/*.p12
+      # Without APPLE_API_KEY and APPLE_API_ISSUER, Tauri sends nothing to Apple.
+      - name: The signing step
+        run: |
+          set +e
+          export APPLE_SIGNING_IDENTITY="Developer ID Application" APPLE_API_KEY_PATH="$RUNNER_TEMP/apple-api-key.p8" KEY=made-up
+          try() { # what, certificate, password
+            echo; echo "=== $1"
+            APPLE_CERTIFICATE=$(base64 -i "/tmp/$2.p12") APPLE_CERTIFICATE_PASSWORD=$3 bash -e /tmp/signed.sh 2>&1 | tail -25
+            echo "=== $1: the step ends with ${PIPESTATUS[0]}"
+          }
+          try "wrong password" right not-this-one
+          try "wrong kind of certificate" wrong made-up
+          try "right certificate, no answer from Apple" right made-up
+          bash /tmp/look.sh "signed with a certificate made up for this test"
+          security list-keychains; ls ~/Library/Keychains
+
+  first-open:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - name: Open Handy's release as downloaded
+        run: |
+          set +e
+          mkdir -p /tmp/shots; cd /tmp; sw_vers
+          version=$(curl -fsSL https://github.com/cjpais/Handy/releases/latest/download/latest.json | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"].lstrip("v"))')
+          curl -fsSL -o handy.dmg "https://github.com/cjpais/Handy/releases/download/v$version/Handy_${version}_aarch64.dmg" || exit 1
+          echo "Handy $version, $(stat -f %z handy.dmg) bytes"
+          # The mark a browser leaves on a download.
+          mark() { xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$1"; }
+          echo "== the disk image"
+          codesign -dvv handy.dmg 2>&1; xcrun stapler validate handy.dmg
+          mark handy.dmg
+          spctl -a -vv -t open --context context:primary-signature handy.dmg 2>&1
+          open handy.dmg & sleep 10; screencapture -x shots/dmg.png
+          ls -d /Volumes/*
+          echo "== the app"
+          cp -R /Volumes/Handy*/*.app /Applications/; app=$(ls -d /Applications/Handy*.app); mark "$app"
+          codesign -dvv "$app" 2>&1; codesign -d -r- "$app" 2>&1; xcrun stapler validate "$app"
+          spctl -a -vv "$app" 2>&1
+          cat > message.swift <<'X'
+          import CoreGraphics
+          import Foundation
+          for _ in 0..<120 {
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+              if windows.contains(where: { $0["kCGWindowOwnerName"] as? String == "CoreServicesUIAgent" }) { print("macOS shows its message"); exit(0) }
+              usleep(500_000)
+          }
+          print("no message"); exit(1)
+          X
+          swiftc message.swift -o message
+          open "$app" & ./message; sleep 2; screencapture -x shots/first-open.png
+          pgrep -l -i handy || echo "Handy waits for the answer"
+          kill $(jobs -p) 2>/dev/null; exit 0
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/shots/*.png; do
+            n=$(basename "$f" .png); sips -Z 1280 -s format jpeg -s formatOptions 60 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
+          done
