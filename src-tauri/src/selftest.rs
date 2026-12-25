@@ -547,6 +547,11 @@ impl Test {
         );
         self.check("menu bar icon: the app stays in front", 40, menu_bar_icon);
         self.check(
+            "a menu is open when the text is ready: closed first",
+            40,
+            menu_when_ready,
+        );
+        self.check(
             "own window in front: nothing typed into it",
             40,
             own_window_in_front,
@@ -879,6 +884,46 @@ fn microphone_menu(test: &Arc<Test>) -> Outcome {
     })
 }
 
+/// A dictation ends while the microphone's menu is open, as in `actions`.
+fn menu_when_ready(test: &Arc<Test>) -> Outcome {
+    os::write_clipboard(OLD_CLIPBOARD)?;
+    let _ = test.fill_box("Seen for")?;
+    let corner = os::rect(os::visible_window(MIC_TITLE).ok_or("no floating microphone")?);
+    os::right_click(corner.left + 30, corner.top + 26);
+    wait(3000, os::open_menu).ok_or("no menu after 3 s")?;
+    sleep(Duration::from_millis(400));
+    let state = test.fresh_state()?;
+    let watched = watch_menu(test);
+    let left = Arc::new(Mutex::new(None));
+    let told = left.clone();
+    let pasted = test.arrives(&state, "Seen for the chest pain. ", 5000, |app| {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let start = Instant::now();
+            let closed = paste_last::leave_menu(&app);
+            *told.lock().unwrap() = Some((closed, start.elapsed()));
+            if closed {
+                let text = crate::caret_context::fit_to_caret(CHEST_PAIN.into());
+                let _ = crate::utils::paste(text, app);
+            }
+        });
+    });
+    test.info(
+        "after the text was ready",
+        watched.join().unwrap_or_default(),
+    );
+    let open = os::open_menu().is_some();
+    if open {
+        os::key(os::ESCAPE, true);
+        os::key(os::ESCAPE, false);
+        sleep(Duration::from_millis(500));
+    }
+    let left = left.lock().unwrap().take();
+    let pasted = pasted.map_err(|e| format!("{e}; closing the menu: {left:?}"))?;
+    ensure(!open, "the menu is still open")?;
+    Ok(format!("closing the menu: {left:?}; {pasted}"))
+}
+
 /// The same from the icon in the menu bar, which has the same menu.
 fn menu_bar_icon(test: &Arc<Test>) -> Outcome {
     let icon = test
@@ -960,6 +1005,8 @@ fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Ou
         DictationMode::Medical,
         Instant::now(),
     );
+    // As when a dictation ends.
+    tray::update_tray_menu(&test.app);
     sleep(Duration::from_millis(300));
     open();
     let (menu, took) = wait(3000, os::open_menu).ok_or_else(|| {
