@@ -502,10 +502,16 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
             }))
             .has_shadow(false)
             .transparent(true)
-            .no_activate(true)
             .corner_radius(0.0)
             .style_mask(StyleMask::empty().borderless().nonactivating_panel())
-            .with_window(|w| w.decorations(false).transparent(true).focusable(false))
+            // Aesplin: hidden from the start, in place of `no_activate`, which puts
+            // Aesplin's own window behind the others.
+            .with_window(|w| {
+                w.decorations(false)
+                    .transparent(true)
+                    .focusable(false)
+                    .visible(false)
+            })
             .collection_behavior(
                 CollectionBehavior::new()
                     .can_join_all_spaces()

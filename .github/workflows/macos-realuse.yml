@@ -1,0 +1,115 @@
+name: macOS real use
+
+# TEMPORARY, never merged: uses the app on real Mac desktops as a doctor would.
+# APP_RUN is the run of macos-desktop-test.yml that built it, so that a change to
+# these checks alone needs no new build. To run this, push the branch
+# test/macos-desktop to test/macos-realuse.
+
+on:
+  push:
+    branches: [test/macos-realuse]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  APP_RUN: "51772913411"
+
+jobs:
+  realuse:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, xcode-27]
+        part: [nowhere]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      OS: ${{ matrix.os }}
+      APP: /Applications/Aesplin Dictation.app
+      PICTURES: ${{ matrix.os == 'macos-15' && 'no' || 'yes' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app
+          run-id: ${{ env.APP_RUN }}
+          github-token: ${{ github.token }}
+      - run: tar xzf app.tgz -C /Applications
+
+      - name: No microphone
+        if: matrix.part == 'setup'
+        env:
+          START: nomicrophone
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nomicrophone ctrl_v nomicrophone
+      - name: First run
+        if: "!cancelled() && (matrix.part == 'setup' || matrix.part == 'again')"
+        env:
+          START: first
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-first ctrl_v setup
+      - name: Typing not allowed
+        if: "!cancelled() && (matrix.part == 'setup' || matrix.part == 'again')"
+        env:
+          START: notallowed
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-notallowed ctrl_v notallowed
+      - name: Sharp second screen
+        if: "!cancelled() && matrix.part == 'setup'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-sharp ctrl_v sharp
+      - name: Mouse, opened again, started at log-in
+        if: "!cancelled() && matrix.part == 'setup'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse dock login again
+      - name: Everyday
+        if: "!cancelled() && matrix.part == 'setup'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday
+
+      - name: Locked screen
+        if: "!cancelled() && matrix.part == 'setup'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-lock ctrl_v lock
+
+      - name: Chrome again
+        if: "!cancelled() && matrix.part == 'chrome'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-chrome ctrl_v chrome
+      - name: Firefox again
+        if: "!cancelled() && startsWith(matrix.part, 'firefox')"
+        env:
+          LOG: whole
+          HOW: ${{ matrix.part == 'firefox-direct' && 'direct' || 'ctrl_v' }}
+        run: |
+          failed=0
+          for i in 1 2 3; do scripts/ci/realuse/run.sh "$APP" /tmp/realuse-firefox$i $HOW firefox || failed=1; done
+          exit $failed
+      - name: The Dock again
+        if: "!cancelled() && matrix.part == 'dock'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock mouse dock login again
+      - name: Its icon in the Dock
+        if: "!cancelled() && matrix.part == 'again'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock revoked
+
+      - name: Command-V
+        if: matrix.part == 'paste'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree through nobox safari chrome firefox password fullscreen
+      - name: Nowhere for the text to go
+        if: matrix.part == 'more' || matrix.part == 'nowhere'
+        env:
+          LOG: whole
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nowhere ctrl_v nowhere
+      - name: Direct
+        if: "!cancelled() && matrix.part == 'more'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit through safari chrome firefox
+      - name: Idle, and the permission taken back
+        if: "!cancelled() && matrix.part == 'more'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-idle ctrl_v idle revoked
+      - name: Music
+        if: "!cancelled() && matrix.part == 'more'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-media ctrl_v media
+
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/realuse-*/shots/*.png; do
+            n=$(basename "$f" .png)-$(basename "$(dirname "$(dirname "$f")")"); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
+          done

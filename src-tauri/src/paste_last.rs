@@ -22,7 +22,8 @@
 //!   shortcut. The same goes for a dictation that ends while a menu's window is
 //!   still in front, which would otherwise swallow the text (`leave_menu`).
 //!   On a Mac a menu leaves the app being typed in at the front, so only
-//!   Aesplin's own window being there brings that notice.
+//!   Aesplin's own window being there brings that notice. A menu that is open
+//!   has the keyboard there, and is closed first.
 //! - Ctrl+V, Ctrl+Shift+V, Shift+Insert and the start of them can't be the
 //!   shortcut (Command on a Mac): Aesplin presses those keys to paste, which
 //!   would set it off again.
@@ -420,22 +421,44 @@ mod desktop {
 mod desktop {
     use std::time::Duration;
 
-    use objc2_core_graphics::{CGEventFlags, CGEventSource, CGEventSourceStateID};
+    use objc2_core_foundation::CFRunLoop;
+    use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID};
     use tauri::AppHandle;
 
     /// How long an app gets to come to the front.
     const FRONT_WAIT: Duration = Duration::from_millis(500);
+    /// How long Aesplin's menu gets to close.
+    const MENU_WAIT: Duration = Duration::from_secs(2);
     /// The keys that type something are numbered up to this.
     const LAST_KEY: u16 = 50;
+    const ESCAPE: u16 = 53;
 
     pub fn before_menu(_app: &AppHandle) {}
 
+    /// Before a dictation is pasted: closes Aesplin's menu if it is open, since
+    /// it has the keyboard. Pasting waits for one that stays open.
     pub fn leave_menu(_app: &AppHandle) -> bool {
+        if menu_is_open() {
+            for down in [true, false] {
+                let key = CGEvent::new_keyboard_event(None, ESCAPE, down);
+                CGEvent::post_to_pid(std::process::id() as i32, key.as_deref());
+            }
+            super::wait_until(MENU_WAIT, || !menu_is_open());
+        }
         true
     }
 
-    /// Whether an app is in front to paste into.
+    /// Aesplin's main thread then does nothing else.
+    fn menu_is_open() -> bool {
+        CFRunLoop::main()
+            .and_then(|main| main.current_mode())
+            .is_some_and(|mode| mode.to_string() == "NSEventTrackingRunLoopMode")
+    }
+
+    /// Whether an app is in front to paste into. A menu whose item was clicked may
+    /// still be closing, and the app says where its cursor is only after that.
     pub fn return_to_app(_app: &AppHandle) -> bool {
+        super::wait_until(MENU_WAIT, || !menu_is_open());
         super::wait_until(FRONT_WAIT, crate::mac_ax::another_app_is_in_front)
     }
 

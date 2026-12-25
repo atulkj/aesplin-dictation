@@ -4,6 +4,7 @@
 //! windows, on every desktop and over full-screen apps.
 
 use log::warn;
+use objc2::sel;
 use tauri::{Manager, WebviewWindow};
 use tauri_nspanel::{
     tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, WebviewWindowExt,
@@ -25,6 +26,18 @@ pub fn never_take_the_keyboard(window: &WebviewWindow) {
         Ok(panel) => {
             let style = StyleMask::empty().borderless().nonactivating_panel();
             panel.set_style_mask(style.into());
+            // On a window that exists already, macOS draws that style but still
+            // brings Aesplin to the front at a click unless it is told this too.
+            let prevents = sel!(_setPreventsActivation:);
+            if panel.as_panel().respondsToSelector(prevents) {
+                // SAFETY: it takes one yes or no, and this is the main thread.
+                let _: () = unsafe { msg_send![panel.as_panel(), _setPreventsActivation: true] };
+            } else {
+                warn!(
+                    "A click on {} may bring Aesplin to the front",
+                    panel_of.label()
+                );
+            }
             panel.set_level(PanelLevel::Status.value());
             panel.set_hides_on_deactivate(false);
             panel.set_collection_behavior(

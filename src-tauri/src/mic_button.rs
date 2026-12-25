@@ -83,7 +83,22 @@ pub fn activation(settings: &crate::settings::AppSettings) -> crate::settings::S
 /// Generic desktop keyboards and mice are never dictation buttons, and
 /// learning from them would pick up ordinary typing.
 fn is_ordinary_input_device(usage_page: u16, usage: u16) -> bool {
-    usage_page == 0x01 && matches!(usage, 0x02 | 0x06)
+    usage_page == 0x01 && matches!(usage, 0x01 | 0x02 | 0x06)
+}
+
+/// Philips and Nuance. Some of their microphones are also a mouse.
+const DICTATION_MICROPHONE_MAKERS: [u16; 2] = [0x0911, 0x0554];
+
+/// Which of a device's uses (usage page and usage) to open while learning, if any.
+/// To Windows each use is a device of its own. A Mac lists one device once for each
+/// use, and opening any of them hears the whole device. So a mouse there is left
+/// out altogether, or a click would be learned.
+pub fn use_to_open(vendor_id: u16, uses: &[(u16, u16)]) -> Option<(u16, u16)> {
+    let is_ordinary = |&(page, usage): &(u16, u16)| is_ordinary_input_device(page, usage);
+    if uses.iter().any(is_ordinary) && !DICTATION_MICROPHONE_MAKERS.contains(&vendor_id) {
+        return None;
+    }
+    uses.iter().copied().find(|this| !is_ordinary(this))
 }
 
 /// How long learning waits for a press and release.
@@ -402,7 +417,12 @@ fn learn_inner(cancel: &AtomicBool) -> Result<Option<MicButtonBinding>, String> 
         if devices.len() >= LEARN_MAX_DEVICES {
             break;
         }
-        if is_ordinary_input_device(info.usage_page(), info.usage()) {
+        let uses: Vec<_> = api
+            .device_list()
+            .filter(|other| other.path() == info.path())
+            .map(|other| (other.usage_page(), other.usage()))
+            .collect();
+        if use_to_open(info.vendor_id(), &uses) != Some((info.usage_page(), info.usage())) {
             continue;
         }
         // Keyboards and mice the OS holds exclusively fail to open; skip them.
@@ -561,6 +581,33 @@ mod tests {
             mask,
             device_name: "PowerMic".into(),
             slider: false,
+        }
+    }
+
+    #[test]
+    fn a_mouse_or_keyboard_is_not_learned_from() {
+        const LOGITECH: u16 = 0x046d;
+        const PHILIPS: u16 = 0x0911;
+        const NUANCE: u16 = 0x0554;
+        let (mouse, pointer, keyboard) = ((1, 2), (1, 1), (1, 6));
+        let (media_keys, own) = ((0x0c, 1), (0xffa0, 1));
+        for (maker, uses, expected) in [
+            // On Windows, each on its own.
+            (LOGITECH, vec![mouse], None),
+            (LOGITECH, vec![keyboard], None),
+            (PHILIPS, vec![mouse], None),
+            (PHILIPS, vec![own], Some(own)),
+            // On a Mac, one device with all of its uses.
+            (LOGITECH, vec![mouse, pointer], None),
+            (LOGITECH, vec![mouse, pointer, media_keys, own], None),
+            (LOGITECH, vec![keyboard, media_keys], None),
+            (PHILIPS, vec![mouse, pointer], None),
+            (PHILIPS, vec![mouse, pointer, own], Some(own)),
+            (NUANCE, vec![(1, 0)], Some((1, 0))),
+            // Another maker's microphone.
+            (0x07b4, vec![media_keys, own], Some(media_keys)),
+        ] {
+            assert_eq!(use_to_open(maker, &uses), expected, "{maker:04x} {uses:?}");
         }
     }
 

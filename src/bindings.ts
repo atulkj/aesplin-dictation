@@ -682,13 +682,15 @@ async typingPermission() : Promise<TypingPermission> {
     return await TAURI_INVOKE("typing_permission");
 },
 /**
- * Puts Aesplin on the list in System Settings and opens that page.
+ * Puts Aesplin on the list in System Settings and leads there. Up to 27.2 macOS
+ * does so with a question that has a button for it. From 27.3 it no longer asks
+ * that, and the only way onto the list is the narrower question.
  */
 async askTypingPermission() : Promise<void> {
     await TAURI_INVOKE("ask_typing_permission");
 },
 /**
- * Starts typing and the shortcuts, or waits until macOS allows them.
+ * Starts typing and the shortcuts, on a Mac once it allows them.
  */
 async startInput() : Promise<void> {
     await TAURI_INVOKE("start_input");
@@ -1378,8 +1380,8 @@ mic_button_activation?: ShortcutActivation;
  */
 floating_mic?: boolean; floating_mic_position?: FloatingMicPosition | null; 
 /**
- * Aesplin: a dot beside the text cursor while dictating (Windows only;
- * see `cursor_dot`). Off by default.
+ * Aesplin: a dot beside the text cursor while dictating (see
+ * `cursor_dot`). Off by default.
  */
 cursor_dot?: boolean; 
 /**
@@ -1419,7 +1421,7 @@ everyday_spoken_punctuation?: boolean;
 medical_auto_punctuation?: boolean; 
 /**
  * Aesplin: pause media that is playing while dictating, and resume it
- * after (Windows only; see `media_pause`). Off by default.
+ * after (see `media_pause`). Off by default.
  */
 pause_media_while_dictating?: boolean; 
 /**
@@ -1930,6 +1932,9 @@ export type TranscriptionOutcome =
  * Transcribing or pasting failed.
  */
 "failed"
+/**
+ * The numbers are what an Aesplin that was started just to ask ends with.
+ */
 export type TypingPermission = "allowed" | 
 /**
  * Only in the apps that a person chose.

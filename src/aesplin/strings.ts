@@ -107,7 +107,7 @@ export const S = {
     title: `Let ${APP_NAME} type for you`,
     why: "Your Mac asks for your permission before an app may type into other apps, or hear its shortcut while you use them. It calls this controlling your Mac.",
     steps: `Click the button, then “Open System Settings” when your Mac asks, and turn on the switch beside ${APP_NAME}.`,
-    stepsChoosingApps: `Click the button, then go to System & App Protection Override. Click +, choose ${APP_NAME}, then “Override System Protections”. With “Choose Apps” the shortcut doesn't work.`,
+    stepsChoosingApps: `Click the button, then go to Privacy & Security, System & App Protection Override. If ${APP_NAME} is in the list already, remove it with −. Click +, choose ${APP_NAME}, then “Override System Protections”. With “Choose Apps” the shortcut doesn't work.`,
     someApps: `${APP_NAME} is allowed only in the apps you chose, so its shortcut doesn't work. In System & App Protection Override, change it to “Override System Protections”.`,
     allow: "Allow typing",
     allowed: "Allowed",
@@ -241,8 +241,7 @@ export const S = {
         "Fastest, and works in most apps. Undo removes the whole dictation at once.",
       shift_insert:
         "Another paste shortcut. Try it when an app ignores Ctrl+V, which some older programs do.",
-      direct:
-        "Types your words letter by letter, as if on the keyboard. Use it for apps where pasting isn't possible. Slower for longer text, and undo may remove it a few letters at a time.",
+      direct: `Types your words letter by letter, as if on the keyboard. Use it for apps where pasting isn't possible${ON_A_MAC ? ", and for Citrix and Remote Desktop, where pasting may bring in what you copied before" : ""}. Slower for longer text, and undo may remove it a few letters at a time.`,
     },
     recommended: "Recommended",
   },
@@ -452,9 +451,7 @@ const CARDS: Record<
   },
   PasteBlockedElevated: {
     title: "Your text didn't go in",
-    sentence: ON_A_MAC
-      ? `Your Mac isn't letting ${APP_NAME} type. Open ${APP_NAME} to allow it, then paste it again.`
-      : `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
+    sentence: `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
   },
   TypingStopped: {
     title: "Only part went in",

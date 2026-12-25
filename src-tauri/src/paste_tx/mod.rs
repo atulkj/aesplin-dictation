@@ -44,6 +44,8 @@ mod windows;
 
 #[cfg(target_os = "macos")]
 use macos as platform;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::{wait_for_last, CONCEALMENT_TYPES}; // Aesplin
 #[cfg(target_os = "windows")]
 use windows as platform;
 

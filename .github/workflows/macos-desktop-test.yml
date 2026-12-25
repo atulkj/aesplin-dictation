@@ -1,0 +1,104 @@
+name: macOS desktop test
+
+# TEMPORARY, never merged: runs the app on real Mac desktops, as
+# windows-desktop-test.yml does on Windows. This branch is Aesplin with the checks
+# added: merge main into it and push it to test them again.
+
+on:
+  push:
+    branches: [test/macos-desktop]
+
+permissions:
+  contents: read
+
+env:
+  # Quicker to build than a release, and the same code.
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-arm64-quick
+          cache-on-failure: true
+      - name: Build the app
+        run: |
+          bun install --frozen-lockfile
+          time bun run tauri build --bundles app
+          cd src-tauri/target/release/bundle/macos && tar czf app.tgz "Aesplin Dictation.app" && ls -l
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app
+          path: src-tauri/target/release/bundle/macos/app.tgz
+
+  unit-tests:
+    if: ${{ !contains(github.event.head_commit.message, '[menus]') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-arm64-tests
+          cache-on-failure: true
+      - run: bun install --frozen-lockfile && bun run build
+      - name: Run the unit tests
+        working-directory: src-tauri
+        run: time cargo test --lib
+      - name: Compare the generated bindings with the ones in the repository
+        if: always()
+        run: |
+          mkdir -p src-tauri/resources/models
+          (cd src-tauri && cargo build 2>&1 | tail -1; ls target/debug | head; ./target/debug/handy --list-models | head -3)
+          bunx prettier --write src/bindings.ts >/dev/null; git diff --stat; git diff src/bindings.ts | head -150
+
+  desktop:
+    name: desktop (${{ matrix.os }}${{ matrix.again }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+        again: [""]
+        include:
+          - os: macos-15
+            again: " again"
+          - os: macos-15
+            again: " once more"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app
+      - name: Self-test
+        run: |
+          mkdir -p /tmp/app && tar xzf app.tgz -C /tmp/app
+          scripts/ci/selftest/run.sh "/tmp/app/Aesplin Dictation.app" /tmp/selftest
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/selftest/shots/*.png; do
+            n=$(basename "$f" .png); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
+          done

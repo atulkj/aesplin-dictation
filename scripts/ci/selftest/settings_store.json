@@ -1,0 +1,43 @@
+{
+  "settings": {
+    "settings_schema_version": 3,
+    "bindings": {
+      "transcribe": {
+        "id": "transcribe",
+        "name": "Transcribe",
+        "description": "Converts your speech into text.",
+        "default_binding": "ctrl+command",
+        "current_binding": "ctrl+command"
+      },
+      "cancel": {
+        "id": "cancel",
+        "name": "Cancel",
+        "description": "Cancels the current recording.",
+        "default_binding": "escape",
+        "current_binding": "escape"
+      }
+    },
+    "onboarding_completed": true,
+    "selected_model": "",
+    "start_hidden": false,
+    "autostart_enabled": false,
+    "update_checks_enabled": false,
+    "show_whats_new_on_update": false,
+    "whats_new_last_seen_version": "0.5.0",
+    "spoken_languages": [
+      "en"
+    ],
+    "selected_language": "en",
+    "app_language": "en",
+    "chinese_script": "as_transcribed",
+    "custom_words": [
+      "dapagliflozin",
+      "hypertension"
+    ],
+    "model_unload_timeout": "never",
+    "append_trailing_space": true,
+    "overlay_style": "none",
+    "floating_mic": true,
+    "cursor_dot": true
+  }
+}

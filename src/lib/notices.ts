@@ -8,6 +8,11 @@ interface NoticeDisplay {
   explanation?: (t: TFunction) => string;
 }
 
+// Aesplin: the Paste Last Dictation shortcut, unless the user changed it.
+const PASTE_LAST = {
+  shortcut: `${platform() === "macos" ? "Option" : "Alt"} + Shift + V`,
+};
+
 // See "Error notices" in AGENTS.md for how to add a code.
 const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
   TranscriptionFailed: {
@@ -15,7 +20,7 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
   },
   PasteFailed: {
     title: "errors.pasteFailedTitle",
-    explanation: (t) => t("errors.pasteFailed"),
+    explanation: (t) => t("errors.pasteFailed", PASTE_LAST),
   },
   PasteBlockedElevated: {
     title: "errors.pasteBlockedElevatedTitle",
@@ -66,12 +71,12 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
   // Aesplin: Direct typing stopped because another window came to the front.
   TypingStopped: {
     title: "errors.typingStoppedTitle",
-    explanation: (t) => t("errors.typingStopped"),
+    explanation: (t) => t("errors.typingStopped", PASTE_LAST),
   },
   // Aesplin: Paste Last Dictation, from the tray icon's menu.
   PasteLastNeedsClick: {
     title: "errors.pasteLastNeedsClickTitle",
-    explanation: (t) => t("errors.pasteLastNeedsClick"),
+    explanation: (t) => t("errors.pasteLastNeedsClick", PASTE_LAST),
   },
   // Aesplin: see `card.rs`, whose card has shorter words for all of these.
   NoWordsHeard: {
