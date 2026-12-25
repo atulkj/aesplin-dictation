@@ -189,6 +189,18 @@ pub fn another_app_is_in_front() -> bool {
     front_app().is_some_and(|(process, _)| process != std::process::id() as i32)
 }
 
+/// Whether Finder is in front, as it is once the Desktop was clicked, and no name
+/// or search is being typed there. On macOS 27 it makes a file of text that is
+/// pasted, and typed letters and line breaks would choose and rename files.
+pub fn finder_has_no_place_for_text() -> bool {
+    let finder = autoreleasepool(|_| {
+        let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+        Some(app.bundleIdentifier()?.to_string() == "com.apple.finder")
+    });
+    let typing_in = || text_box(&front_app()?.1)?.text("AXRole");
+    finder == Some(true) && !matches!(typing_in().as_deref(), Some("AXTextField" | "AXTextArea"))
+}
+
 /// Whether macOS keeps Aesplin from controlling the app in front.
 pub fn front_app_is_off_limits() -> bool {
     front_app().is_some_and(|(_, app)| app.get("AXRole").err() == Some(NOT_ALLOWED))
@@ -207,12 +219,16 @@ pub fn front_window() -> Option<FrontWindow> {
 }
 
 impl FrontWindow {
-    /// Whether it still is. An app too busy to say which of its windows is in
-    /// front is taken not to have changed it.
+    /// Whether it still is, asked for every key that Direct presses. An app too
+    /// busy to say which of its windows is in front is taken not to have changed
+    /// it. One that didn't say at first isn't asked again.
     pub fn is_still_in_front(&self) -> bool {
-        front_window().is_some_and(|now| {
-            let known = self.window.as_ref().zip(now.window.as_ref());
-            self.process == now.process && known.is_none_or(|(then, now)| then == now)
+        front_app().is_some_and(|(process, app)| {
+            let same = |then: &Element| {
+                let now = app.get("AXFocusedWindow");
+                now.map_or(true, |now| *then == Element(now))
+            };
+            self.process == process && self.window.as_ref().is_none_or(same)
         })
     }
 }
