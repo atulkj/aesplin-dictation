@@ -11,6 +11,9 @@
 //! - Typing and the shortcuts start only once it is allowed. Handy's shortcuts
 //!   fail when they start before that, and are then swapped for good for ones
 //!   that can't use two modifier keys alone.
+//! - When it is taken back, Aesplin starts again. The shortcuts see every key and
+//!   click before other apps do, and a Mac waits for an answer that it no longer
+//!   accepts: nothing on it can be typed or clicked until Aesplin is gone.
 //! - macOS asks about the microphone by itself, once. After a no, only System
 //!   Settings can change it.
 
@@ -47,9 +50,13 @@ pub fn typing_permission() -> TypingPermission {
 /// that, and the only way onto the list is the narrower question.
 #[tauri::command]
 #[specta::specta]
-pub fn ask_typing_permission() {
+pub fn ask_typing_permission(app: AppHandle) {
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
     #[cfg(target_os = "macos")]
     {
+        use std::process::Command;
+
         const PAGE: &str =
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
         let chooses_apps = objc2_foundation::NSOperatingSystemVersion {
@@ -57,19 +64,26 @@ pub fn ask_typing_permission() {
             minorVersion: 3,
             patchVersion: 0,
         };
+        // After an update the list still has the version before it, whose switch
+        // does nothing for this one. Without it, macOS adds the one that asks.
+        if typing_permission() == TypingPermission::NotAllowed {
+            let _ = Command::new("tccutil")
+                .args(["reset", "Accessibility", &app.config().identifier])
+                .status();
+        }
         let system = objc2_foundation::NSProcessInfo::processInfo();
         if !system.isOperatingSystemAtLeastVersion(chooses_apps) {
             crate::mac_ax::ask_to_be_trusted();
             return;
         }
         objc2_core_graphics::CGRequestPostEventAccess();
-        if let Err(e) = std::process::Command::new("open").arg(PAGE).spawn() {
+        if let Err(e) = Command::new("open").arg(PAGE).spawn() {
             warn!("Couldn't open System Settings: {e}");
         }
     }
 }
 
-/// Starts typing and the shortcuts, or waits until macOS allows them.
+/// Starts typing and the shortcuts, on a Mac once it allows them.
 #[tauri::command]
 #[specta::specta]
 pub fn start_input(app: AppHandle) {
@@ -82,29 +96,36 @@ pub fn start_input(app: AppHandle) {
                 warn!("Failed to start typing or the shortcuts: {e}");
             }
         }
-        return;
     }
     #[cfg(target_os = "macos")]
-    wait_until_allowed(app);
+    watch(app);
 }
 
-/// On a thread of its own, since the window that asks for it may be closed.
+/// Waits until typing is allowed, and then for as long as it is. A thread of its
+/// own, since the window that asks for it may be closed.
 #[cfg(target_os = "macos")]
-fn wait_until_allowed(app: AppHandle) {
+fn watch(app: AppHandle) {
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    static WAITING: AtomicBool = AtomicBool::new(false);
+    static WATCHING: AtomicBool = AtomicBool::new(false);
 
-    if WAITING.swap(true, Ordering::SeqCst) {
+    if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
+    let check = || {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        typing_permission() == TypingPermission::Allowed
+    };
     std::thread::spawn(move || {
-        while typing_permission() != TypingPermission::Allowed {
-            std::thread::sleep(std::time::Duration::from_secs(1));
+        if typing_permission() != TypingPermission::Allowed {
+            while !check() {}
+            let start = app.clone();
+            let _ = app.run_on_main_thread(move || start_input(start));
         }
-        WAITING.store(false, Ordering::SeqCst);
-        let start = app.clone();
-        let _ = app.run_on_main_thread(move || start_input(start));
+        // More than once, in case macOS was too busy to say.
+        while check() || check() || check() {}
+        warn!("macOS no longer lets Aesplin type; starting again");
+        app.restart();
     });
 }
 
