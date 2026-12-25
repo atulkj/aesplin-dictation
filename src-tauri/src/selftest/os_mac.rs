@@ -5,7 +5,7 @@
 use super::Rect;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::AnyObject;
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSRunningApplication, NSWorkspace};
+use objc2_app_kit::{NSRunningApplication, NSWorkspace};
 use objc2_core_foundation::{CFRange, CFRetained, CFRunLoop, CFString, CFType, CGPoint};
 use objc2_core_graphics::*;
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
@@ -272,25 +272,41 @@ pub fn pixel(x: i32, y: i32) -> [u8; 3] {
     [0, 0, 0]
 }
 
+/// The clipboard, through `clip.swift`: in this process it is for the main
+/// thread only, and reading it from the test's threads as well once ended the app.
+fn clip(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(&std::env::var_os(super::FOLDER).unwrap_or_default()).join(name)
+}
+
+fn ask_clip(request: &str, text: &str) -> Result<(), String> {
+    let (file, unfinished) = (clip(request), clip("clip.tmp"));
+    std::fs::write(&unfinished, text)
+        .and_then(|()| std::fs::rename(&unfinished, &file))
+        .map_err(|e| e.to_string())?;
+    for _ in 0..5000 {
+        if !file.exists() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    Err("the clipboard's program doesn't answer".into())
+}
+
 /// Goes up whenever anything changes the clipboard.
 pub fn clipboard_sequence() -> isize {
-    NSPasteboard::generalPasteboard().changeCount()
+    std::fs::read_to_string(clip("clip.txt"))
+        .ok()
+        .and_then(|count| count.trim().parse().ok())
+        .unwrap_or(-1)
 }
 
 pub fn read_clipboard() -> Result<String, String> {
-    NSPasteboard::generalPasteboard()
-        .stringForType(unsafe { NSPasteboardTypeString })
-        .map(|text| text.to_string())
-        .ok_or_else(|| "the clipboard has no text".into())
+    ask_clip("clip.read", "")?;
+    std::fs::read_to_string(clip("clip.out")).map_err(|_| "the clipboard has no text".into())
 }
 
 pub fn write_clipboard(text: &str) -> Result<(), String> {
-    let board = NSPasteboard::generalPasteboard();
-    board.clearContents();
-    board
-        .setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
-        .then_some(())
-        .ok_or_else(|| "the test couldn't write the clipboard".into())
+    ask_clip("clip.write", text)
 }
 
 pub const ALT: u16 = 58;

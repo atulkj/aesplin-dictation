@@ -45,6 +45,8 @@ for voice in Samantha Daniel Karen Alex; do
 done
 ls -l "$folder/speech"
 swiftc -O "$here/box.swift" -o "$folder/box"
+swiftc -O "$here/clip.swift" -o "$folder/clip"
+"$folder/clip" "$folder" > "$folder/clip-out.txt" 2>&1 &
 "$folder/box" "$folder" > "$folder/box-out.txt" 2>&1 &
 box=$!
 for i in $(seq 1 60); do [ -e "$folder/box.json" ] && break; sleep 0.5; done
