@@ -1,0 +1,18 @@
+      # macOS keeps the permission to type over an update with the same signature.
+      # The certificate is Aesplin's own, so the first opening still warns. Without
+      # the secret, as in a fork, the app is signed with no name.
+      - name: Get the signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+        run: |
+          [ -n "$CERTIFICATE" ] || exit 0
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          echo "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p signing "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p signing "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P signing -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k signing "$keychain" > /dev/null
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "APPLE_SIGNING_IDENTITY=Aesplin Dictation" >> "$GITHUB_ENV"
