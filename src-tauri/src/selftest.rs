@@ -879,8 +879,22 @@ fn menu_bar_icon(test: &Arc<Test>) -> Outcome {
 }
 
 fn paste_from_menu(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Outcome {
+    let outcome = choose_paste(test, name, open);
+    // A menu left open would hold up the whole app, and every later check.
+    for _ in 0..3 {
+        if os::open_menu().is_none() {
+            break;
+        }
+        os::key(os::ESCAPE, true);
+        os::key(os::ESCAPE, false);
+        sleep(Duration::from_millis(300));
+    }
+    outcome
+}
+
+fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Outcome {
     os::write_clipboard(OLD_CLIPBOARD)?;
-    let state = test.fill_box("Seen for")?;
+    let _ = test.fill_box("Seen for")?;
     paste_last::hold(
         &test.app,
         CHEST_PAIN.into(),
@@ -897,7 +911,14 @@ fn paste_from_menu(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) ->
     })?;
     sleep(Duration::from_millis(400));
     test.shot(name);
-    test.front_kept(&state)?;
+    // Any open menu has the keyboard on a Mac, so the app stays in front but its
+    // window isn't the key one until the menu closes.
+    let state = test.fresh_state()?;
+    let front = os::foreground();
+    ensure(
+        front == state.form,
+        format!("another app is in front: {}", os::describe(front)),
+    )?;
     // The first item that can be chosen, below the version and a line.
     let pasted = test.arrives(&state, "Seen for the chest pain. ", 5000, |_| {
         os::click(menu.left + 60, menu.top + 50);

@@ -65,6 +65,34 @@ final class Box: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
+/// Reads the colour at a point when the self-test asks for one: "x y" in
+/// pixel.req, "red green blue" in pixel.txt.
+typealias Capture = @convention(c) (UInt32, CGRect) -> Unmanaged<CGImage>?
+func answerColours() {
+    let capture = unsafeBitCast(
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGDisplayCreateImageForRect"), to: Capture?.self)
+    let request = folder + "/pixel.req"
+    var said = false
+    while true {
+        usleep(2000)
+        guard let asked = try? String(contentsOfFile: request, encoding: .utf8) else { continue }
+        try? FileManager.default.removeItem(atPath: request)
+        let spot = asked.split(separator: " ").compactMap { Double($0) }
+        guard spot.count == 2 else { continue }
+        let image = capture?(CGMainDisplayID(), CGRect(x: spot[0], y: spot[1], width: 1, height: 1))?.takeRetainedValue()
+        var answer = "0 0 0"
+        // Blue comes first, as little-endian ARGB.
+        if let bytes = image?.dataProvider?.data as Data?, bytes.count >= 3 {
+            answer = "\(bytes[2]) \(bytes[1]) \(bytes[0])"
+        } else if !said {
+            said = true
+            print("no picture of the screen: function \(capture != nil), image \(image != nil)")
+        }
+        try? answer.write(toFile: folder + "/pixel.txt", atomically: true, encoding: .utf8)
+    }
+}
+Thread.detachNewThread(answerColours)
+
 let app = NSApplication.shared
 let box = Box()
 app.delegate = box

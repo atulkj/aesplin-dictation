@@ -6,7 +6,7 @@ use super::Rect;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSRunningApplication, NSWorkspace};
-use objc2_core_foundation::{CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFRange, CFRetained, CFString, CFType, CGPoint};
 use objc2_core_graphics::*;
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
 use std::ffi::c_void;
@@ -233,20 +233,26 @@ pub fn rect(window: isize) -> Rect {
     })
 }
 
-/// The colour on the screen itself.
-#[allow(deprecated)]
+/// The colour on the screen itself, read by the text box's process: macOS 27
+/// asks a person about an app that looks at the screen by itself.
 pub fn pixel(x: i32, y: i32) -> [u8; 3] {
-    let spot = CGRect::new(CGPoint::new(x.into(), y.into()), CGSize::new(1.0, 1.0));
-    let bytes = CGDisplayCreateImageForRect(CGMainDisplayID(), spot)
-        .and_then(|image| CGImage::data_provider(Some(&image)))
-        .and_then(|provider| CGDataProvider::data(Some(&provider)))
-        .map(|data| data.to_vec())
-        .unwrap_or_default();
-    // Blue comes first, as little-endian ARGB.
-    match bytes[..] {
-        [blue, green, red, ..] => [red, green, blue],
-        _ => [0, 0, 0],
+    let folder = std::path::PathBuf::from(std::env::var("AESPLIN_SELFTEST").unwrap_or_default());
+    let (asking, request) = (folder.join("pixel.tmp"), folder.join("pixel.req"));
+    let answer = folder.join("pixel.txt");
+    let _ = std::fs::remove_file(&answer);
+    let asked = std::fs::write(&asking, format!("{x} {y}"))
+        .and_then(|()| std::fs::rename(&asking, &request));
+    let from = std::time::Instant::now();
+    while asked.is_ok() && from.elapsed() < std::time::Duration::from_secs(3) {
+        if let Ok(text) = std::fs::read_to_string(&answer) {
+            let parts: Vec<u8> = text.split(' ').filter_map(|n| n.parse().ok()).collect();
+            if let [red, green, blue] = parts[..] {
+                return [red, green, blue];
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
     }
+    [0, 0, 0]
 }
 
 /// Goes up whenever anything changes the clipboard.
@@ -275,7 +281,6 @@ pub const SHIFT: u16 = 56;
 pub const CONTROL: u16 = 59;
 pub const COMMAND: u16 = 55;
 pub const V: u16 = 9;
-#[allow(dead_code)]
 pub const ESCAPE: u16 = 53;
 
 /// The modifier keys held down by `key`, as a keyboard reports them.

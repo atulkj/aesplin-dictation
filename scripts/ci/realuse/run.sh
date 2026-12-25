@@ -1,6 +1,8 @@
 #!/bin/bash
 # Uses the app as a doctor would (realuse.swift) and prints what happened.
 #   run.sh "path/to/Aesplin Dictation.app" folder paste_method scenario...
+# START=first: the app was never opened before, and nothing is allowed.
+# START=notallowed: set up before, but the permission to type is gone.
 set -u
 app=$1; folder=$2; method=$3; shift 3
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,9 +18,20 @@ allow() { # database service client
   local db="/Library/Application Support/com.apple.TCC/TCC.db"; [ "$1" = user ] && db="$HOME$db"
   sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$2','$3',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed $2 for $3"
 }
-allow system kTCCServiceAccessibility $id
-allow user kTCCServiceMicrophone $id || { sudo find / -name 'TCC*.db' -not -path '/System/Volumes/*' 2>/dev/null; allow system kTCCServiceMicrophone $id; }
-for s in kTCCServiceAccessibility kTCCServiceScreenCapture; do allow system $s com.aesplin.realuse; done
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+# This machine is thrown away afterwards, so its settings may change without a password.
+for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | grep -v '^YES'; done
+[ -n "${START:-}" ] && tccutil reset Accessibility $id
+[ "${START:-}" = first ] && tccutil reset Microphone $id
+[ -z "${START:-}" ] && allow system kTCCServiceAccessibility $id
+[ "${START:-}" = first ] || allow user kTCCServiceMicrophone $id || {
+  # macOS 27 keeps the user's answers in one of these.
+  sudo find /private/var/containers/Data/ProtectedSystem -name TCC.db 2>/dev/null | while read -r db; do
+    sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceMicrophone','$id',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed the microphone in $db"
+  done
+  sudo pkill -x tccd; pkill -x tccd; sleep 1
+}
+allow system kTCCServiceAccessibility com.aesplin.realuse
 
 # --- The virtual microphone, and what is said into it ---------------------------
 if [ ! -e /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ]; then
@@ -31,9 +44,14 @@ speak() { # name words
   [ -e "$folder/speech/$1.wav" ] && return
   say -v Samantha -r 165 -o "$folder/speech/$1.aiff" "$2" && afconvert -f WAVE -d LEI16@44100 -c 1 "$folder/speech/$1.aiff" "$folder/speech/$1.wav"
 }
-speak pain 'chest pain at rest period'
+speak pain 'the chest pain is typical period'
 speak note 'Impression colon no acute ischemic changes period next line the patient was started on apixaban five milligrams twice daily period'
-speak letter 'Dear colleague comma thank you for seeing this patient period'
+speak letter 'Dear colleague [[slnc 400]] comma [[slnc 300]] thank you for seeing this patient [[slnc 600]] period'
+python3 - "$folder/pages/tone.wav" <<'X'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1], "wb"); w.setparams((1, 2, 44100, 0, "NONE", ""))
+w.writeframes(b"".join(struct.pack("<h", int(300 * math.sin(i * 0.0627))) for i in range(44100 * 30)))
+X
 
 # --- The models ------------------------------------------------------------------------
 model() { [ -s "$settings/models/$2" ] || curl -sSfL -o "$settings/models/$2" "https://huggingface.co/handy-computer/$1/resolve/main/$2"; ls -l "$settings/models/$2"; }
@@ -51,6 +69,12 @@ if [ ! -e "$hands" ]; then
 X
   codesign --force -s - "$hands"
 fi
+case " $* " in *' micbutton '*)
+  swiftc -O "$here/vhid.swift" -o /tmp/vhid; : > "$folder/vhid.txt"
+  sudo /tmp/vhid "$folder/vhid.txt" > "$folder/vhid-out.txt" 2>&1 & sleep 2; cat "$folder/vhid-out.txt"
+  hidutil list 2>/dev/null | grep -i 'speechmike\|0x911' | head -4;;
+esac
+case " $* " in *' sharp '*) swiftc -O "$here/display.swift" -o /tmp/display;; esac
 for browser in 'Google Chrome' Firefox 'Microsoft Edge'; do sudo xattr -dr com.apple.quarantine "/Applications/$browser.app" 2>/dev/null; done
 cat > "$folder/firefox/user.js" <<'X'
 user_pref("browser.preonboarding.enabled", false);
@@ -60,21 +84,35 @@ user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
 X
 
+# --- Pictures ------------------------------------------------------------------------------
+rm -f "$folder/stop"
+(while [ ! -e "$folder/stop" ]; do
+  if [ -e "$folder/shot.req" ]; then
+    name=$(cat "$folder/shot.req")
+    screencapture -x "$folder/shots/$name.png" "$folder/shots/$name-screen2.png" 2>/dev/null
+    rm -f "$folder/shot.req"
+  fi
+  sleep 0.05
+done) &
+
 # --- The app ---------------------------------------------------------------------------------
 python3 - "$here/settings_store.json" "$settings/settings_store.json" "$method" <<'X'
 import json, sys
 s = json.load(open(sys.argv[1])); s["settings"]["paste_method"] = sys.argv[3]
 json.dump(s, open(sys.argv[2], "w"))
 X
+hidden=(--args --start-hidden)
+[ "${START:-}" = first ] && { rm -f "$settings/settings_store.json"; hidden=(); }
 rm -f "$logs"/*
-open -n --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" --args --start-hidden
+open -n --stdout "$folder/app-out.txt" --stderr "$folder/app-err.txt" "$app" ${hidden[@]+"${hidden[@]}"}
 for i in $(seq 1 40); do grep -q 'aesplin\|handy' "$logs"/*.log 2>/dev/null && break; sleep 0.5; done
-sleep 6
+[ -n "${START:-}" ] || sleep 6
 open -n -W --stdout "$folder/out.txt" --stderr "$folder/err.txt" "$hands" --args "$folder" "$@" &
 opened=$!
 for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done
 kill -0 $opened 2>/dev/null && { echo 'the hands never finished'; pkill -f RealUse.app; }
-echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300
+touch "$folder/stop"
+echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
 echo '===== LOG ====='; tail -c 40000 "$logs"/*.log | grep -v TRACE | cut -c1-240 | tail -150
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done
 pkill -x aesplin; sleep 2

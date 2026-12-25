@@ -18,7 +18,9 @@ const STEPS: Step[] = ["welcome", "download", "try"];
 
 /** First run: agree to Google's terms, download MedASR, pick a microphone, try it. */
 export const Setup: React.FC<{ onDone: () => void }> = ({ onDone }) => {
-  const [step, setStep] = useState<Step>("welcome");
+  // Only in this test branch: opens at the second page. Agreeing to Google's
+  // terms on the first is a person's to do, never a test's.
+  const [step, setStep] = useState<Step>("download");
   const index = STEPS.indexOf(step);
 
   return (

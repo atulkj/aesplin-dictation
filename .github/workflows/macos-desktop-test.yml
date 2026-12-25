@@ -105,9 +105,23 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: app
-      - name: Command-V
+      - name: First run
+        env:
+          START: first
         run: |
           mkdir -p /tmp/app && tar xzf app.tgz -C /tmp/app
+          scripts/ci/realuse/run.sh "/tmp/app/Aesplin Dictation.app" /tmp/realuse-first ctrl_v setup
+      - name: Typing not allowed
+        if: always()
+        env:
+          START: notallowed
+        run: scripts/ci/realuse/run.sh "/tmp/app/Aesplin Dictation.app" /tmp/realuse-notallowed ctrl_v notallowed
+      - name: Record button and a sharp second screen
+        if: always()
+        run: scripts/ci/realuse/run.sh "/tmp/app/Aesplin Dictation.app" /tmp/realuse-more ctrl_v micbutton sharp
+      - name: Command-V
+        if: always()
+        run: |
           scripts/ci/realuse/run.sh "/tmp/app/Aesplin Dictation.app" /tmp/realuse-paste ctrl_v textedit handsfree safari chrome firefox password fullscreen media
       - name: Direct
         if: always()

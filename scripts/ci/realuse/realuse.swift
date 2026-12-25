@@ -51,7 +51,13 @@ func output(_ program: String, _ arguments: [String]) -> String {
     process.waitUntilExit()
     return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
 }
-func shot(_ name: String) { run("/usr/sbin/screencapture", ["-x", "\(folder)/shots/\(name).png"]) }
+/// A picture, taken by run.sh: macOS asks a person about an app that looks at the
+/// screen by itself. One file for each screen.
+func shot(_ name: String) {
+    let request = folder + "/shot.req"
+    try? name.write(toFile: request, atomically: true, encoding: .utf8)
+    wait(6) { !FileManager.default.fileExists(atPath: request) }
+}
 
 // --- Reading other apps ---------------------------------------------------------
 func get(_ e: AXUIElement, _ name: String) -> AnyObject? {
@@ -88,19 +94,79 @@ func label(_ e: AXUIElement) -> String {
     }
     return (get(e, "AXChildren") as? [AXUIElement])?.map(label).filter { !$0.isEmpty }.joined(separator: " ") ?? ""
 }
-/// Aesplin's windows on screen, by title: left, top, width, height.
+/// Aesplin's windows on screen, by their size, since macOS gives other apps'
+/// window titles only to an app that may record the screen.
 func windows() -> [String: CGRect] {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let ours = NSRunningApplication.runningApplications(withBundleIdentifier: "com.aesplin.dictation").first?.processIdentifier
     var found: [String: CGRect] = [:]
-    for window in list {
-        guard let title = window[kCGWindowName as String] as? String, title.hasPrefix("Aesplin"),
-            let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+    for window in list where window[kCGWindowOwnerPID as String] as? pid_t == ours && ours != nil {
+        guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
             let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { continue }
-        found[title] = rect
+        switch (rect.width, rect.height) {
+        case (..<30, ..<30): found["dot"] = rect
+        case (60..<100, 40..<70): found["microphone"] = rect
+        case (500..., 400...): found["main"] = rect
+        default: found["other \(Int(rect.width))x\(Int(rect.height))"] = rect
+        }
     }
     return found
 }
-func dot() -> CGRect? { windows()["Aesplin Dictation cursor dot"] }
+func dot() -> CGRect? { windows()["dot"] }
+
+/// Where the text cursor is: right of the character before it. Not known in an
+/// empty box, or after a line break.
+func cursor() -> CGRect? {
+    guard let box = focused(), let selected = get(box, "AXSelectedTextRange") else { return nil }
+    var range = CFRange()
+    AXValueGetValue(selected as! AXValue, .cfRange, &range)
+    guard range.location > 0, !text().hasSuffix("\n") else { return nil }
+    range = CFRange(location: range.location - 1, length: 1)
+    var bounds: CFTypeRef?
+    AXUIElementCopyParameterizedAttributeValue(box, "AXBoundsForRange" as CFString, AXValueCreate(.cfRange, &range)!, &bounds)
+    guard let found = bounds else { return nil }
+    var rect = CGRect.zero
+    AXValueGetValue(found as! AXValue, .cgRect, &rect)
+    return rect.height > 0 ? CGRect(x: rect.maxX, y: rect.minY, width: 0, height: rect.height) : nil
+}
+
+// --- Windows and questions, by their words ----------------------------------------
+func processes(_ name: String) -> [AXUIElement] {
+    NSWorkspace.shared.runningApplications
+        .filter { $0.localizedName == name || $0.bundleIdentifier == name || $0.executableURL?.lastPathComponent == name }
+        .map { AXUIElementCreateApplication($0.processIdentifier) }
+}
+/// The first thing of that kind in a program that `fits`, looked for that long.
+func find(_ program: String, _ kinds: [String], _ seconds: Double = 8, _ fits: (AXUIElement) -> Bool) -> AXUIElement? {
+    var found: AXUIElement?
+    wait(seconds) {
+        found = processes(program).lazy.flatMap { elements($0) }.first { kinds.contains(get($0, "AXRole") as? String ?? "") && fits($0) }
+        return found != nil
+    }
+    return found
+}
+func push(_ e: AXUIElement?) -> Bool { e.map { AXUIElementPerformAction($0, "AXPress" as CFString) == .success } ?? false }
+let us = "com.aesplin.dictation"
+func own(_ words: String, _ seconds: Double = 8) -> AXUIElement? {
+    find(us, ["AXButton", "AXRadioButton", "AXCheckBox", "AXTab"], seconds) { label($0) == words }
+}
+/// All that Aesplin's main window says.
+func says() -> String {
+    processes(us).flatMap { elements($0) }.filter { get($0, "AXRole") as? String == "AXStaticText" }.map(label).joined(separator: " ")
+}
+func on(_ e: AXUIElement?) -> Bool { e.flatMap { get($0, "AXEnabled") as? Bool } ?? false }
+/// Turns Aesplin on in System Settings, from the question that macOS asked.
+func turnOnTyping(_ picture: String) -> String {
+    let question = find("universalAccessAuthWarn", ["AXButton"], 8) { label($0) == "Open System Settings" }
+    shot(picture + "-question")
+    guard push(question) else { return "macOS asked nothing" }
+    let toggle = find("com.apple.systempreferences", ["AXCheckBox", "AXSwitch"], 12) { (get($0, "AXIdentifier") as? String ?? "").hasPrefix("Aesplin Dictation") }
+    pause(1); shot(picture + "-settings")
+    guard let found = toggle else { return "no switch for Aesplin in System Settings" }
+    let before = get(found, "AXValue") as? Int ?? -1
+    _ = push(found); pause(1); shot(picture + "-switched")
+    return "the switch was \(before) and is \(get(found, "AXValue") as? Int ?? -1)"
+}
 
 // --- Hands ------------------------------------------------------------------------
 var held: CGEventFlags = []
@@ -124,11 +190,12 @@ func clipboard(_ text: String) {
 }
 
 // --- One dictation --------------------------------------------------------------------
-struct Dictation { var text = ""; var after: Double?; var dotSeen: CGRect?; var micColour = "" }
+struct Dictation { var text = ""; var after: Double?; var dotSeen: CGRect?; var cursor: CGRect? }
 /// Holds the shortcut, says the clip, lets go, and waits for the box to change.
 func dictate(_ clip: String, _ keys: [CGKeyCode], picture: String? = nil, doubleTap: Bool = false) -> Dictation {
     var result = Dictation()
     let before = text()
+    result.cursor = cursor()
     clipboard("what was copied before")
     if doubleTap {
         for _ in 0..<2 { press(keys); pause(0.05); letGo(keys); pause(0.08) }
@@ -153,10 +220,20 @@ func dictate(_ clip: String, _ keys: [CGKeyCode], picture: String? = nil, double
     result.text = last
     return result
 }
+/// The question that macOS's own Dictation asks when it is called for.
+func macDictation() -> String? {
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let owners = Set(list.compactMap { $0[kCGWindowOwnerName as String] as? String })
+    return owners.first { $0.contains("Dictation") && !$0.contains("Aesplin") || $0.contains("Siri") || $0.contains("DictationIM") }
+}
 func check(_ name: String, _ d: Dictation, _ expected: (String) -> Bool) {
     let copied = NSPasteboard.general.string(forType: .string) ?? ""
     report(expected(d.text), name, "text \(d.text.debugDescription), \(ms(d.after)) after letting go; dot \(d.dotSeen.map { "\($0)" } ?? "none"); front \(front()?.localizedName ?? "?")")
     if copied != "what was copied before" { report(false, name + ": the clipboard is given back", copied.debugDescription) }
+    if let at = d.cursor {
+        let beside = d.dotSeen.map { abs($0.midX - at.minX) < 26 && $0.midY > at.minY - 12 && $0.midY < at.maxY + 12 } ?? false
+        report(beside, name + ": the dot is beside the cursor", "cursor \(at), dot \(d.dotSeen.map { "\($0)" } ?? "none")")
+    }
 }
 let page = { (name: String) in "file://" + folder + "/pages/" + name + ".html" }
 func openPage(_ app: String, _ name: String) {
@@ -174,9 +251,98 @@ func openText(_ content: String) {
     cursorAtEnd()
     pause(0.2)
 }
-let seenFor = { (text: String) in text.hasPrefix("Seen for chest pain at rest") && text.hasSuffix(". ") }
+let seenFor = { (text: String) in text == "Seen for the chest pain is typical. " }
+
+func button(_ what: String) {
+    if let file = FileHandle(forWritingAtPath: folder + "/vhid.txt") {
+        file.seekToEndOfFile(); file.write((what + "\n").data(using: .utf8)!); file.closeFile()
+    }
+}
 
 let all: [(String, () -> Void)] = [
+    // The first run, as on a doctor's own Mac: nothing is allowed yet. The first
+    // page is only looked at: agreeing to Google's terms is a person's to do, so
+    // the tested copy opens at the second.
+    ("setup", {
+        let opened = wait(20) { windows()["main"] != nil }
+        report(opened != nil, "setup: its window opens", ms(opened))
+        let microphone = find("UserNotificationCenter", ["AXButton"], 12) { ["Allow", "OK"].contains(label($0)) }
+        shot("setup-microphone")
+        report(push(microphone), "setup: macOS asks about the microphone", microphone.map(label) ?? "no question")
+        pause(1.5)
+        report(!on(own("Continue")), "setup: no going on before typing is allowed", "")
+        shot("setup-2")
+        report(push(own("Allow typing")), "setup: the button for the permission", "")
+        let switched = turnOnTyping("setup")
+        let allowed = wait(10) { says().contains("Allowed") }
+        report(allowed != nil, "setup: it sees that typing is allowed", "\(switched); seen after \(ms(allowed))")
+        quit("System Settings"); quit("universalAccessAuthWarn")
+        run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false); pause(1.5)
+        shot("setup-2-done")
+        report(on(own("Continue")) && push(own("Continue")), "setup: on to the last page", "")
+        pause(2)
+        _ = find(us, ["AXTextArea"]) { AXUIElementSetAttributeValue($0, "AXFocused" as CFString, kCFBooleanTrue) == .success }
+        pause(0.5)
+        check("setup: trying it out in its own box", dictate("note", medical, picture: "setup-3")) { $0.contains("ischemic changes.") }
+        report(push(own("Finish")), "setup: Finish", "")
+        let ready = wait(8) { says().contains("Ready to dictate") }
+        pause(1); shot("setup-4")
+        report(ready != nil, "setup: the main window is ready", ms(ready))
+        let items = output("/usr/bin/sudo", ["-n", "/usr/bin/sfltool", "dumpbtm"])
+        report(items.contains("Aesplin"), "setup: starts at log-in", items.components(separatedBy: "\n").filter { $0.contains("esplin") }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "; "))
+        openText("Seen for")
+        check("setup: the first real dictation", dictate("pain", medical, picture: "setup-5"), seenFor)
+    }),
+    // As after an update, or at log-in on a Mac where the permission was taken away.
+    ("notallowed", {
+        let opened = wait(20) { windows()["main"] != nil }
+        shot("notallowed")
+        report(opened != nil && says().contains("Let Aesplin Dictation type for you"), "not allowed: the window opens by itself and says so", ms(opened))
+        report(push(own("Allow typing")), "not allowed: its button", "")
+        let switched = turnOnTyping("notallowed")
+        let gone = wait(10) { !says().contains("Let Aesplin Dictation type for you") }
+        report(gone != nil, "not allowed: it sees that typing is allowed", "\(switched); seen after \(ms(gone))")
+        quit("System Settings"); quit("universalAccessAuthWarn")
+        pause(1.5)
+        openText("Seen for")
+        check("not allowed, then allowed: dictates without a restart", dictate("pain", medical, picture: "notallowed-then"), seenFor)
+    }),
+    // A dictation microphone's record button: set up in Settings, then held.
+    ("micbutton", {
+        run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false)
+        wait(10) { windows()["main"] != nil }
+        _ = push(own("Settings")); pause(1)
+        let setUp = push(own("Set up"))
+        let waiting = wait(5) { says().contains("Press and release the record button") }
+        shot("micbutton-waiting")
+        pause(1); button("press"); pause(0.3); button("release")
+        let learned = wait(6) { says().contains("SpeechMike") }
+        pause(0.5); shot("micbutton-learned")
+        report(setUp && waiting != nil && learned != nil, "record button: it is learned", "learned after \(ms(learned))")
+        openText("Seen for")
+        let before = text()
+        button("press"); pause(0.6); speak("pain"); let seen = dot(); pause(0.15); button("release")
+        let after = wait(20) { text() != before }
+        pause(0.8)
+        report(seenFor(text()), "record button: held to dictate", "text \(text().debugDescription), \(ms(after)) after letting go; dot \(seen.map { "\($0)" } ?? "none")")
+        // Beside a second program that has the microphone open, as Dragon might.
+        button("unplug"); pause(1)
+    }),
+    // A second screen with two pixels to a point, as a MacBook's.
+    ("sharp", {
+        let screen = run("/tmp/display", [], wait: false)
+        let there = wait(10) { NSScreen.screens.contains { $0.backingScaleFactor == 2 } }
+        info("second screen", "\(ms(there)): " + NSScreen.screens.map { "\($0.localizedName) \($0.frame) at \($0.backingScaleFactor)x" }.joined(separator: "; "))
+        openText("Seen for")
+        if there != nil, let app = front(), let window = get(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow") {
+            var at = CGPoint(x: 1024 + 300, y: 200)
+            AXUIElementSetAttributeValue(window as! AXUIElement, "AXPosition" as CFString, AXValueCreate(.cgPoint, &at)!)
+            pause(1)
+            let d = dictate("pain", medical, picture: "sharp")
+            check("second, sharper screen", d, seenFor)
+        }
+        screen.terminate(); pause(2)
+    }),
     ("textedit", {
         openText("Seen for")
         check("TextEdit: mid-sentence", dictate("pain", medical, picture: "textedit"), seenFor)
@@ -185,11 +351,14 @@ let all: [(String, () -> Void)] = [
             $0.lowercased().contains("ischemic changes.\n") && $0.contains("apixaban 5 mg twice daily.")
         }
         openText("FINDINGS: normal.\n\nIMPRESSION: normal.\n")
-        check("TextEdit: at the end", dictate("pain", medical, picture: "textedit-end")) { $0.hasSuffix("normal.\nChest pain at rest. ") }
+        check("TextEdit: at the end", dictate("pain", medical, picture: "textedit-end")) { $0.hasSuffix("normal.\nThe chest pain is typical. ") }
     }),
     ("handsfree", {
         openText("Seen for")
-        check("double-tap: hands-free", dictate("pain", medical, picture: "handsfree", doubleTap: true), seenFor)
+        let d = dictate("pain", medical, picture: "handsfree", doubleTap: true)
+        let others = Set((CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { $0[kCGWindowOwnerName as String] as? String })
+        info("on screen after a double-tap", others.sorted().joined(separator: ", "))
+        check("double-tap: hands-free", d, seenFor)
         // One short tap does nothing.
         let before = text()
         press(medical); pause(0.05); letGo(medical); pause(3)
@@ -246,7 +415,7 @@ let all: [(String, () -> Void)] = [
             cursorAtEnd()
             let d = dictate("pain", medical, picture: "fullscreen")
             check("full screen: mid-sentence", d, seenFor)
-            report(windows()["Aesplin Dictation microphone"] != nil && d.dotSeen != nil, "full screen: the microphone and the dot show", "\(windows())")
+            report(windows()["microphone"] != nil && d.dotSeen != nil, "full screen: the microphone and the dot show", "\(windows())")
             AXUIElementSetAttributeValue(window as! AXUIElement, "AXFullScreen" as CFString, kCFBooleanFalse)
             pause(2)
         }
@@ -255,6 +424,7 @@ let all: [(String, () -> Void)] = [
         let status = { output("/usr/bin/osascript", ["-l", "JavaScript", folder + "/media.js", "status"]) }
         run("/usr/bin/open", ["-a", "Google Chrome", "--args", "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", page("audio")], wait: false)
         let playing = wait(20) { status().contains("playing true") }
+        shot("media")
         info("media", "playing after \(ms(playing)): \(status())")
         openText("Seen for")
         clipboard("what was copied before")
@@ -272,6 +442,7 @@ let all: [(String, () -> Void)] = [
         quit("Google Chrome")
     }),
 ]
+// The app that is tested is the one in front of the others for `open -a`.
 info("start", "screen \(NSScreen.main?.frame.size ?? .zero), windows \(windows()), trusted \(AXIsProcessTrusted()), in front \(front()?.localizedName ?? "?")")
 for (name, scenario) in all where scenarios.contains(name) {
     info("scenario", name)

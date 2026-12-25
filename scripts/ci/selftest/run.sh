@@ -97,7 +97,7 @@ typed=$(grep -hE '\[enigo[^]]*\]\[(DEBUG|INFO|TRACE)\]' "$logs"/* | head -1)
 
 # --- Report ------------------------------------------------------------------------
 echo '===== RESULTS ====='; cat "$results"
-echo '===== OUTPUT ====='; tail -40 "$folder/app-out.txt" | cut -c1-300; tail -40 "$folder/app-err.txt" | cut -c1-300
+echo '===== OUTPUT ====='; tail -5 "$folder/box-out.txt"; tail -40 "$folder/app-out.txt" | cut -c1-300; tail -40 "$folder/app-err.txt" | cut -c1-300
 echo '===== LOG ====='; tail -c 60000 "$logs/aesplin.log" | cut -c1-260
 for f in "$HOME/Library/Logs/DiagnosticReports"/*esplin*; do [ -e "$f" ] && { echo "===== CRASH $f"; head -c 6000 "$f"; }; done
 passed=$(grep -c '^PASS |' "$results"); failed=$(grep -c '^FAIL |' "$results")
