@@ -1,20 +1,21 @@
-//! Aesplin: Pause Media While Dictating (Windows only, off by default).
+//! Aesplin: Pause Media While Dictating (Windows and macOS, off by default).
 //!
 //! Rules:
 //! - When a dictation starts, every app that tells Windows it is playing
 //!   (the apps behind the play/pause controls in Windows' volume pop-up:
-//!   browsers, Spotify, most modern players) is paused, and remembered.
+//!   browsers, Spotify, most modern players) is paused, and remembered. A Mac
+//!   knows of one app at a time: the one under Now Playing in Control Centre.
 //! - When the dictation ends, only those apps are resumed, and only if they
 //!   are still paused: media the doctor stopped during dictation stays
 //!   stopped, and nothing that was already paused starts playing.
 //! - Resuming waits a moment, and a dictation started in that moment cancels
 //!   it, so back-to-back dictations don't make music stutter.
-//! - Apps that don't report to Windows keep playing. Mute While Recording
+//! - Apps that don't report that they play keep playing. Mute While Recording
 //!   covers those.
 //!
 //! It never presses the media play/pause key, which would start music when
 //! nothing is playing. It reads only whether each app is playing, never what
-//! (no titles), and logs no app names. The Windows calls run on one
+//! (no titles), and logs no app names. The asking happens on one
 //! background thread, so a slow player never holds up recording.
 
 use crate::managers::audio::RecordingState;
@@ -201,7 +202,72 @@ mod media {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS tells only Apple's own programs what is playing, so this asks through
+/// one of them, `osascript`.
+#[cfg(target_os = "macos")]
+mod media {
+    use log::debug;
+    use std::process::Command;
+
+    /// Pauses what is playing, or resumes the app named if it is still the one
+    /// that would play, and says which app it told.
+    const SCRIPT: &str = r#"
+function run([command, paused]) {
+  $.NSBundle.bundleWithPath("/System/Library/PrivateFrameworks/MediaRemote.framework").load;
+  ObjC.bindFunction("MRMediaRemoteSendCommand", ["bool", ["int", "id"]]);
+  const media = $.NSClassFromString("MRNowPlayingRequest");
+  const player = media.localNowPlayingPlayerPath;
+  if (player.isNil()) return "";
+  const app = ObjC.unwrap(player.client.bundleIdentifier);
+  const pause = command == "pause";
+  if (media.localIsPlaying != pause || (!pause && app != paused)) return "";
+  $.MRMediaRemoteSendCommand(pause ? 1 : 0, $());
+  delay(0.1); // So that it is sent before this ends.
+  return app;
+}"#;
+
+    fn tell(command: &str, app: &str) -> Option<String> {
+        let told = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", SCRIPT, command, app])
+            .output();
+        match told {
+            Ok(told) if told.status.success() => {
+                let app = String::from_utf8_lossy(&told.stdout).trim().to_string();
+                (!app.is_empty()).then_some(app)
+            }
+            Ok(told) => {
+                debug!(
+                    "Couldn't {command} media: {}",
+                    String::from_utf8_lossy(&told.stderr).trim()
+                );
+                None
+            }
+            Err(e) => {
+                debug!("Couldn't {command} media: {e}");
+                None
+            }
+        }
+    }
+
+    /// Pauses the app that is playing, adding it to `paused`.
+    pub fn pause_playing(paused: &mut Vec<String>) {
+        if let Some(app) = tell("pause", "") {
+            debug!("Media paused for dictation");
+            if !paused.contains(&app) {
+                paused.push(app);
+            }
+        }
+    }
+
+    /// Resumes the apps in `paused` that are still paused, and forgets them.
+    pub fn resume(paused: &mut Vec<String>) {
+        for app in std::mem::take(paused) {
+            tell("resume", &app);
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod media {
     pub fn pause_playing(_paused: &mut Vec<()>) {}
     pub fn resume(_paused: &mut Vec<()>) {}

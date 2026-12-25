@@ -589,8 +589,8 @@ pub struct AppSettings {
     pub floating_mic: bool,
     #[serde(default)]
     pub floating_mic_position: Option<crate::floating_mic::FloatingMicPosition>,
-    /// Aesplin: a dot beside the text cursor while dictating (Windows only;
-    /// see `cursor_dot`). Off by default.
+    /// Aesplin: a dot beside the text cursor while dictating (see
+    /// `cursor_dot`). Off by default.
     #[serde(default)]
     pub cursor_dot: bool,
     /// Aesplin: what an Everyday dictation keeps in History (see `privacy`).
@@ -622,7 +622,7 @@ pub struct AppSettings {
     #[serde(default)]
     pub medical_auto_punctuation: bool,
     /// Aesplin: pause media that is playing while dictating, and resume it
-    /// after (Windows only; see `media_pause`). Off by default.
+    /// after (see `media_pause`). Off by default.
     #[serde(default)]
     pub pause_media_while_dictating: bool,
     /// Aesplin: the doctor's own "when it writes" -> "change it to" pairs,

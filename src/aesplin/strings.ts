@@ -105,11 +105,11 @@ export const S = {
   /** Only on a Mac, which asks before an app may do this. */
   typing: {
     title: `Let ${APP_NAME} type for you`,
-    why: "Your Mac asks for your permission before an app may type into other apps, or hear its shortcut while you use them.",
-    steps: `Open the settings, then turn on the switch beside ${APP_NAME}.`,
-    stepsChoosingApps: `Open the settings and go to System & App Protection Override. Click +, choose ${APP_NAME}, then “Override System Protections”. With “Choose Apps” the shortcut doesn't work.`,
+    why: "Your Mac asks for your permission before an app may type into other apps, or hear its shortcut while you use them. It calls this controlling your Mac.",
+    steps: `Click the button, then “Open System Settings” when your Mac asks, and turn on the switch beside ${APP_NAME}.`,
+    stepsChoosingApps: `Click the button, then go to System & App Protection Override. Click +, choose ${APP_NAME}, then “Override System Protections”. With “Choose Apps” the shortcut doesn't work.`,
     someApps: `${APP_NAME} is allowed only in the apps you chose, so its shortcut doesn't work. In System & App Protection Override, change it to “Override System Protections”.`,
-    open: "Open the settings",
+    allow: "Allow typing",
     allowed: "Allowed",
   },
 
