@@ -270,9 +270,22 @@ use is pinned to an exact commit. Signing does not remove SmartScreen's
 warning on day one: Windows builds reputation for the signed publisher as
 people download and run it.
 
-The Mac app is not signed with an Apple certificate yet, which is why macOS
-asks before opening it the first time and wants its permission again after an
-update.
+The Mac workflow signs the app and has Apple check it (notarization) once these
+secrets are set in the same place. They need an
+[Apple Developer Program](https://developer.apple.com/programs/) membership:
+
+| Secret                       | Value                                                                                                                                                                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`          | A [_Developer ID Application_ certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and its private key, exported as a `.p12` file, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of that file                                                                                                                                                                     |
+| `APPLE_API_KEY`              | The text of an [App Store Connect team key](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/) (the `.p8` file) with the _Developer_ role                 |
+| `APPLE_API_KEY_ID`           | That key's ID                                                                                                                                                                                 |
+| `APPLE_API_ISSUER_ID`        | The issuer ID, shown above the list of keys                                                                                                                                                   |
+
+As on Windows, only builds of `main` and of version tags are signed. Without the
+secrets the build is unsigned: macOS then asks before opening the app the first
+time, and wants its permission again after every update. The certificate lasts a
+year, and a new one from the same membership keeps the permission.
 
 ## Code signing policy
 
