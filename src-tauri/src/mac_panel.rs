@@ -33,7 +33,10 @@ pub fn never_take_the_keyboard(window: &WebviewWindow) {
                 // SAFETY: it takes one yes or no, and this is the main thread.
                 let _: () = unsafe { msg_send![panel.as_panel(), _setPreventsActivation: true] };
             } else {
-                warn!("A click on {} may bring Aesplin to the front", panel_of.label());
+                warn!(
+                    "A click on {} may bring Aesplin to the front",
+                    panel_of.label()
+                );
             }
             panel.set_level(PanelLevel::Status.value());
             panel.set_hides_on_deactivate(false);
