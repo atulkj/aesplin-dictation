@@ -46,10 +46,12 @@ func makeTap() -> Bool {
         }
         return Unmanaged.passUnretained(e)
     }, userInfo: nil)
-    guard let tap else { return false }
-    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
-    CGEvent.tapEnable(tap: tap, enable: true)
-    return true
+    guard let made = tap else { return false }
+    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, made, 0), .commonModes)
+    CGEvent.tapEnable(tap: made, enable: true)
+    if CGEvent.tapIsEnabled(tap: made) { return true }
+    CFMachPortInvalidate(made); tap = nil
+    return false
 }
 // As enigo pastes: Command down, V, Command up a tenth of a second later.
 signal(SIGUSR1, SIG_IGN)
@@ -66,6 +68,9 @@ asked.setEventHandler {
 }
 asked.resume()
 DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: nil) { n in say("NOTIFICATION \(n.name.rawValue) \(n.object ?? "")") }
+for name in ["com.apple.tcc.access.changed", "com.apple.accessibility.api"] {
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, n, _, _ in say("DARWIN NOTIFICATION \(n!.rawValue)") }, name as CFString, nil, .deliverImmediately)
+}
 // A hot key of the system's own, which needs no permission: Option + Shift + V.
 var ref: EventHotKeyRef?
 var spec = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)), EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
