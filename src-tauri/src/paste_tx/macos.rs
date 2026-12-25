@@ -27,6 +27,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use super::{evaluate, send_chord, TxState, WaitDecision};
 use crate::clipboard::send_return_key;
 use crate::input::EnigoState;
+use crate::notices::{self, Notice, NoticeCode, NoticeSource}; // Aesplin
 use crate::settings::{AutoSubmitKey, ClipboardHandling, PasteMethod};
 
 /// Concealment marker types declared alongside the text so that well-behaved
@@ -115,6 +116,31 @@ struct MacPending {
 /// settles it before snapshotting (see `flush_pending`).
 static PENDING: Mutex<Option<Arc<Mutex<MacPending>>>> = Mutex::new(None);
 
+impl MacPending {
+    /// Aesplin: nothing was waiting for text there, or the app is still busy.
+    fn never_read(&self) -> bool {
+        self.state
+            .lock()
+            .is_ok_and(|st| st.receipts.is_empty() && !st.injection_failed)
+    }
+}
+
+/// Aesplin: waits until the last text went in, and fails if it never did. An app
+/// that is busy would paste the next one twice, and the last one not at all. Not
+/// for the main thread.
+pub(crate) fn wait_for_last() -> Result<(), String> {
+    let Some(last) = PENDING.lock().ok().and_then(|last| last.clone()) else {
+        return Ok(());
+    };
+    while last.lock().is_ok_and(|last| !last.settled) {
+        thread::sleep(Duration::from_millis(10));
+    }
+    if last.lock().is_ok_and(|last| last.never_read()) {
+        return Err("the app in front hasn't taken the last text yet".into());
+    }
+    Ok(())
+}
+
 /// Settles a transaction exactly once: sends the owed auto-submit Enter and
 /// restores the previous clipboard, guarded so we never clobber a newer copy.
 /// Must run on the main thread. Uses the already-locked enigo when called
@@ -137,6 +163,11 @@ fn settle(
         Ok(st) => (st.any_receipt_after_injection(), st.ownership_lost),
         Err(_) => (false, true),
     };
+    // Aesplin
+    if p.never_read() {
+        let notice = Notice::new(NoticeCode::PasteFailed, NoticeSource::Dictation);
+        notices::raise_without_overlay(app_handle, notice);
+    }
 
     // Auto-submit only once the target demonstrably read the transcript;
     // pressing Enter after an unconfirmed paste could submit stale content.
@@ -165,6 +196,11 @@ fn settle(
         // it and it survives this app exiting.
         let _ = app_handle.clipboard().write_text(&p.transcript);
         info!("[reliable-paste] left transcript on clipboard as plain text");
+    } else if p.never_read() {
+        // Aesplin: if the app was busy it will paste when it is done, and what
+        // was copied before must not go in then.
+        let _ = app_handle.clipboard().clear();
+        info!("[reliable-paste] cleared the clipboard: nobody read the transcript");
     } else {
         let clipboard = app_handle.clipboard();
         if let Some(text) = &p.saved_text {
@@ -305,7 +341,8 @@ pub(super) fn run(
     if let Ok(mut st) = state.lock() {
         st.injected_at = Some(Instant::now());
     }
-    match send_chord(enigo, paste_method) {
+    let sent = send_chord(enigo, paste_method);
+    match &sent {
         Ok(()) => {
             info!("[reliable-paste] paste chord sent ({paste_method:?})");
         }
@@ -331,6 +368,11 @@ pub(super) fn run(
         transcript: text.to_string(),
         settled: false,
     }));
+    // Aesplin: nothing went in, so give the clipboard back now and say so.
+    if sent.is_err() {
+        settle(&pending, app_handle, Some(enigo));
+        return sent;
+    }
     if let Ok(mut slot) = PENDING.lock() {
         *slot = Some(pending.clone());
     }

@@ -1045,7 +1045,9 @@ fn paste_as_configured(
             // the legacy path untouched.
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             if settings.reliable_paste {
-                // Runs entirely on the main thread, as it requires.
+                #[cfg(target_os = "macos")]
+                crate::paste_tx::wait_for_last()?; // Aesplin
+                                                   // Runs entirely on the main thread, as it requires.
                 let (text, app) = (text.clone(), app_handle.clone());
                 let (auto_submit, auto_submit_key, clipboard_handling) = (
                     settings.auto_submit,
