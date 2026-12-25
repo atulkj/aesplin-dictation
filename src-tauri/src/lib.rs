@@ -20,6 +20,7 @@ mod dictation_modes;
 mod direct_typing;
 pub mod engine_supervisor;
 mod floating_mic;
+mod garbled_words;
 mod helpers;
 mod input;
 mod language_detection;
@@ -41,6 +42,7 @@ pub mod portable;
 mod primary_selection;
 mod privacy;
 mod replacements;
+mod second_opinion;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -54,6 +56,7 @@ mod tray;
 mod tray_i18n;
 mod utils;
 pub mod webkit_renderer;
+mod word_diff;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]

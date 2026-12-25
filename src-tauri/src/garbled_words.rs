@@ -1,0 +1,228 @@
+//! Aesplin: puts the second typist's words where MedASR wrote one that
+//! doesn't exist, such as "metopralal". `second_typist` decides when.
+//!
+//! - A word is garbled when it is neither in the list of real words
+//!   (`real_words.txt`) nor one of the doctor's own. A word with a digit in
+//!   it is left alone.
+//! - Where the two texts differ around a garbled word, the second typist's
+//!   words go in, if all of them are real.
+//! - Nothing goes in where that would touch a number, or a word that can turn
+//!   the meaning round, such as "no", "new", "left" or "hypotension"
+//!   (`TURNS_MEANING`).
+//! - Nothing goes in where MedASR wrote nothing, and MedASR's words are never
+//!   dropped without others in their place.
+//! - Dictated punctuation, and MedASR's own capitals and brackets, stay.
+
+use std::collections::HashSet;
+use std::ops::Range;
+
+use once_cell::sync::Lazy;
+use regex::Regex;
+
+use crate::word_diff::{differences, heard_words, typed_words, Place, Word};
+
+/// One word a line, in lower case and in order.
+static LIST: Lazy<Vec<&str>> = Lazy::new(|| include_str!("real_words.txt").lines().collect());
+
+/// Words that are never put in or taken out.
+static TURNS_MEANING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"\d|^(no|not|non.*|nil|nor|never|neither|without|with|deny|denie[sd]|negative|positive|new|now|left|right|bilateral|normal|abnormal|increased?|decreased?|hold|stop|stopped|start|started|daily|once|twice|bid|tid|qid|qd|qhs|qam|qpm|prn|hyper.*|hypo.*|brady.*|tachy.*|stable|unstable|controlled|uncontrolled|a?symptomatic|(de)?compensated)$",
+    )
+    .unwrap()
+});
+
+/// The words that exist: the list, and the doctor's own.
+pub struct RealWords {
+    own: HashSet<String>,
+}
+
+impl RealWords {
+    /// `own` is any text whose words all count as real.
+    pub fn with<'a>(own: impl IntoIterator<Item = &'a str>) -> Self {
+        let words = own.into_iter().flat_map(str::split_whitespace);
+        Self {
+            own: words.map(letters).collect(),
+        }
+    }
+
+    fn has(&self, letters: &str) -> bool {
+        LIST.binary_search(&letters).is_ok() || self.own.contains(letters)
+    }
+
+    /// "Stents" and "heart's" are real because "stent" and "heart" are.
+    fn is_real(&self, word: &str) -> bool {
+        let letters = letters(word);
+        letters.is_empty()
+            || word.contains(|c: char| c.is_ascii_digit())
+            || self.has(&letters)
+            || self.has(letters.trim_end_matches(['s', '\'']))
+    }
+
+    /// "Heart-related" and "mg/dL" are real because each part is.
+    fn is_garbled(&self, word: &str) -> bool {
+        !self.is_real(word) && word.split(['-', '/']).any(|part| !self.is_real(part))
+    }
+}
+
+/// Lower case letters and apostrophes only.
+fn letters(word: &str) -> String {
+    let word = word.to_lowercase();
+    word.chars()
+        .filter(|c| c.is_ascii_lowercase() || *c == '\'')
+        .collect()
+}
+
+/// Which words MedASR garbled.
+pub fn garbled(typed: &[String], real: &RealWords) -> Vec<usize> {
+    let words = typed_words(typed.iter().map(String::as_str));
+    let garbled = |word: &Word| !word.command && real.is_garbled(word.text);
+    (0..words.len()).filter(|&i| garbled(&words[i])).collect()
+}
+
+/// Puts words from `heard`, the second typist's text for the same few
+/// seconds, in the place of garbled ones in `typed`. Returns each place, with
+/// what MedASR wrote and what went in. In `typed`, the first word there then
+/// holds all of what went in, and the others are empty.
+pub fn fill_in(typed: &mut [String], heard: &str, real: &RealWords) -> Vec<Place> {
+    let words = typed_words(typed.iter().map(String::as_str));
+    let heard = heard_words(heard);
+    let mut filled = Vec::new();
+    for (place, other) in differences(&words, &heard) {
+        let Some(place) = without_commands(&words, place) else {
+            continue;
+        };
+        let (old, new) = (&words[place.clone()], &heard[other]);
+        if new.is_empty()
+            || !old.iter().any(|word| real.is_garbled(word.text))
+            || new
+                .iter()
+                .any(|word| word.command || real.is_garbled(word.text))
+            || old
+                .iter()
+                .chain(new)
+                .any(|word| TURNS_MEANING.is_match(&word.key))
+        {
+            continue;
+        }
+        let mut spot = Place::new(&words, &place, new);
+        spot.heard = dressed_as(&spot.typed, new);
+        filled.push((place, spot));
+    }
+    for (place, spot) in &filled {
+        typed[place.clone()].fill(String::new());
+        typed[place.start] = spot.heard.clone();
+    }
+    filled.into_iter().map(|(_, spot)| spot).collect()
+}
+
+/// `place` without the dictated punctuation at its ends. `None` when that
+/// leaves nothing, or there is more of it between the words.
+fn without_commands(words: &[Word], place: Range<usize>) -> Option<Range<usize>> {
+    let start = place.clone().find(|&i| !words[i].command)?;
+    let end = place.rev().find(|&i| !words[i].command)? + 1;
+    let any = words[start..end].iter().any(|word| word.command);
+    (!any).then_some(start..end)
+}
+
+/// `new` with the capitals and the outer punctuation of `old`, whose place it
+/// takes. Punctuation the second typist added is left out, since nobody
+/// dictated it.
+fn dressed_as(old: &str, new: &[Word]) -> String {
+    let outer = |c: char| !c.is_alphanumeric();
+    let core = old.trim_matches(outer);
+    let words: Vec<&str> = new
+        .iter()
+        .map(|word| word.text.trim_matches(outer))
+        .collect();
+    let mut text = words.join(" ");
+    let capitals = core.chars().filter(|c| c.is_uppercase()).count();
+    if capitals > 1 && !core.contains(char::is_lowercase) {
+        text = text.to_uppercase();
+    } else if core.starts_with(char::is_uppercase) {
+        let mut chars = text.chars();
+        let first = chars.next().into_iter().flat_map(char::to_uppercase);
+        text = first.chain(chars.clone()).collect();
+    }
+    let (before, after) = old.split_once(core).unwrap_or_default();
+    format!("{before}{text}{after}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filled(typed: &str, heard: &str, own: &[&str]) -> (String, usize) {
+        let mut words: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
+        let real = RealWords::with(own.iter().copied());
+        let filled = fill_in(&mut words, heard, &real);
+        words.retain(|word| !word.is_empty());
+        (words.join(" "), filled.len())
+    }
+
+    #[test]
+    fn only_a_word_that_does_not_exist_is_replaced() {
+        for (typed, heard, expected) in [
+            (
+                "takes metopralal, 25 mg {period}",
+                "Takes metoprolol 25 mg, period.",
+                "takes metoprolol, 25 mg {period}",
+            ),
+            // One word for two, and three for one.
+            (
+                "the myo cardiam {comma} mildtomoderate stenosis",
+                "The myocardium, comma, mild to moderate stenosis.",
+                "the myocardium {comma} mild to moderate stenosis",
+            ),
+            // Headings and dictated punctuation stay.
+            (
+                "[IMPRESION] {colon} Anjina {new paragraph} rest",
+                "Impression colon angina, new paragraph, rest",
+                "[IMPRESSION] {colon} Angina {new paragraph} rest",
+            ),
+        ] {
+            assert_eq!(filled(typed, heard, &[]).0, expected);
+        }
+    }
+
+    #[test]
+    fn the_rest_is_left_alone() {
+        for (typed, heard) in [
+            // Both exist.
+            ("chess pain today", "chest pain today"),
+            // Neither does.
+            ("takes metopralal daily", "takes metoprawlol daily"),
+            // A number, or a word that turns the meaning round, is touched.
+            ("metopralal 25 mg", "metoprolol 50 mg"),
+            ("has nopain today", "has no pain today"),
+            ("hypotensoin at rest", "hypertension at rest"),
+            ("a known intoolerance", "a non-intolerance"),
+            // Only one of them has a word there.
+            ("chest today", "chest pain today"),
+            ("chest paim today", "chest today"),
+            // Dictated punctuation is in the way.
+            ("anjina {comma} fatige", "angina with fatigue"),
+        ] {
+            assert_eq!(filled(typed, heard, &[]), (typed.to_string(), 0));
+        }
+    }
+
+    #[test]
+    fn the_doctors_own_words_are_never_garbled() {
+        let (typed, heard) = ("start Zorvexil today", "start several today");
+        assert_eq!(filled(typed, heard, &[]).0, "start Several today");
+        assert_eq!(filled(typed, heard, &["Zorvexil plus"]).0, typed);
+    }
+
+    #[test]
+    fn garbled_words_are_found() {
+        let typed = "{newline} heart-related STEMIs {comma} the patient's 5mg mg/dL anjina";
+        let typed: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
+        assert_eq!(garbled(&typed, &RealWords::with([])), [8]);
+    }
+
+    #[test]
+    fn the_list_is_in_order() {
+        assert!(LIST.is_sorted());
+    }
+}

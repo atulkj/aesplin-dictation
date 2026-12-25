@@ -17,3 +17,18 @@ https://developers.google.com/health-ai-developer-foundations/terms
 
 MedASR is not a medical device. Its output is preliminary and must be reviewed
 by a qualified person before it is used in patient care or records.
+
+Word list
+---------
+src-tauri/src/real_words.txt, the list of words that the second typist takes to
+exist, was made with scripts/real_words.py from:
+
+- SCOWL (http://wordlist.aspell.net/), Copyright 2000-2018 by Kevin Atkinson and
+  others. Its copyright and permission notices are in licenses/SCOWL.txt.
+- The words used in 28,424 articles of the PubMed Central Open Access Subset that
+  are under CC BY or CC0. No text of theirs is included.
+- The term list of MedWER (https://github.com/Nordis-Tech/medwer), which was made
+  from Health Canada's Drug Product Database, the Canadian Clinical Drug Data Set
+  and ICD-10-CM (United States public domain).
+  Contains information licensed under the Open Government Licence - Canada:
+  https://open.canada.ca/en/open-government-licence-canada
