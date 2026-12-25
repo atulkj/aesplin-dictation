@@ -25,6 +25,7 @@ jobs:
           - { os: macos-26, part: chrome }
           - { os: macos-26, part: dock }
           - { os: xcode-27, part: dock }
+          - { os: macos-15, part: dock }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -76,7 +77,7 @@ jobs:
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-chrome ctrl_v chrome
       - name: The Dock again
         if: "!cancelled() && matrix.part == 'dock'"
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock login again
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v mouse dock login again
       - name: Its icon in the Dock
         if: "!cancelled() && matrix.part == 'again'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock revoked
