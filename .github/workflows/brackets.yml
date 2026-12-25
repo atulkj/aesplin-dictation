@@ -1,0 +1,52 @@
+name: Stray brackets from MedASR
+
+# TEMPORARY, never merged: how often does MedASR add a bracket that nobody said?
+# The same short dictations, with more or less silence around them, on Windows.
+
+on:
+  push:
+    branches: [test/stray-brackets]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  WINDOWS_RUN: "51368220233"
+  PYTHONUTF8: "1"
+
+jobs:
+  speak:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 speak.py clips
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: short-clips
+          path: clips
+
+  write:
+    needs: speak
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: short-clips
+          path: clips
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-windows-portable
+          path: app
+          run-id: ${{ env.WINDOWS_RUN }}
+          github-token: ${{ github.token }}
+      - run: |
+          Remove-Item app/portable
+          python write.py "$PWD/app/aesplin.exe" clips
