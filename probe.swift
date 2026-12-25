@@ -324,6 +324,9 @@ case "places": places(args.count > 1 ? args[1] : "")
 case "ask": ask()
 case "prompt": prompt()
 case "enhance": enhance(args[1], args[2] == "on")
+case "role":
+    let app = AXUIElementCreateApplication(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)
+    say("the app's role \(copy(app, "AXRole").0.map { "\($0)" } ?? "nil") \(copy(app, "AXRole").1.rawValue)")
 case "click":
     let at = CGPoint(x: Double(args[1])!, y: Double(args[2])!)
     for kind in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(40000) }

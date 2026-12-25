@@ -54,7 +54,14 @@ jobs:
           user_pref("browser.startup.homepage_override.mstone", "ignore");
           X
           open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/text.html" & sleep 9
+          defaults read /Applications/Firefox.app/Contents/Info CFBundleShortVersionString | sed 's/^/request Firefox /'
           probe "Firefox at first" places "Firefox"
+          probe "Firefox role" role; sleep 1
+          probe "Firefox, role asked 1 s ago" places "Firefox"; sleep 3
+          probe "Firefox, role asked 5 s ago" places "Firefox"
+          pkill -x firefox || true; sleep 2
+          open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/text.html" & sleep 7
+          probe "Firefox opened again" places "Firefox"
           probe "Firefox enhanced" enhance AXEnhancedUserInterface on
           probe "Firefox, 3 s later" places "Firefox"; sleep 3
           probe "Firefox, 6 s later" places "Firefox"
