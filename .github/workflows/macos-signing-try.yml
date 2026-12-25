@@ -26,6 +26,7 @@ env:
 
 jobs:
   standin:
+    if: contains(github.event.head_commit.message, 'signing step')
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +123,44 @@ jobs:
           try "right certificate, no answer from Apple" right made-up
           bash /tmp/look.sh "signed with a certificate made up for this test"
           security list-keychains; ls ~/Library/Keychains
+
+  image:
+    if: contains(github.event.head_commit.message, 'disk image')
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-mac-installer
+          path: built
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+      - run: bun install --frozen-lockfile
+      - name: Make the installer on a machine that has just started
+        run: |
+          set +e
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/mounted built/*.dmg
+          mkdir -p src-tauri/target/universal-apple-darwin/release dist
+          cp /tmp/mounted/*.app/Contents/MacOS/aesplin src-tauri/target/universal-apple-darwin/release/
+          hdiutil detach -quiet /tmp/mounted
+          uptime
+          for try in 1 2 3 4 5; do
+            bun run tauri bundle --verbose --target universal-apple-darwin --bundles dmg > /tmp/image.log 2>&1
+            ended=$?
+            echo "image $try: ends with $ended after $SECONDS s"
+            [ $ended = 0 ] && continue
+            sed -n '/Creating disk image/,$p' /tmp/image.log | sed 's/^/said: /'
+            ps -Ao pid,pcpu,etime,comm -r | head -12 | sed 's/^/busy: /'
+            mount | grep -v "^devfs\|System" | sed 's/^/mounted: /'
+          done
 
   first-open:
     if: contains(github.event.head_commit.message, 'first opening')
