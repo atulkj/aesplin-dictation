@@ -44,36 +44,36 @@ jobs:
           START: nomicrophone
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nomicrophone ctrl_v nomicrophone
       - name: First run
-        if: always() && matrix.part == 'setup'
+        if: "!cancelled() && matrix.part == 'setup'"
         env:
           START: first
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-first ctrl_v setup
       - name: Typing not allowed
-        if: always() && matrix.part == 'setup'
+        if: "!cancelled() && matrix.part == 'setup'"
         env:
           START: notallowed
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-notallowed ctrl_v notallowed
       - name: Record button, sharp second screen
-        if: always() && matrix.part == 'setup'
+        if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-more ctrl_v micbutton sharp
       - name: Mouse, opened again, started at log-in
-        if: always() && matrix.part == 'setup'
+        if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again login
       - name: Everyday
-        if: always() && matrix.part == 'setup'
+        if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday
 
       - name: Command-V
         if: matrix.part == 'apps'
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree safari chrome firefox password fullscreen
       - name: Direct
-        if: always() && matrix.part == 'apps'
+        if: "!cancelled() && matrix.part == 'apps'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit safari chrome firefox
       - name: Idle, and the permission taken back
-        if: always() && matrix.part == 'apps'
+        if: "!cancelled() && matrix.part == 'apps'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-idle ctrl_v idle revoked
       - name: Music
-        if: always() && matrix.part == 'apps'
+        if: "!cancelled() && matrix.part == 'apps'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-media ctrl_v media
 
       - name: Pictures
