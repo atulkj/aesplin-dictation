@@ -108,6 +108,7 @@ pub fn ask_typing_permission(app: AppHandle) {
 
         const PAGE: &str =
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+        // As in `TypingPermission.tsx`, which says what to do there.
         let chooses_apps = objc2_foundation::NSOperatingSystemVersion {
             majorVersion: 27,
             minorVersion: 3,
@@ -143,7 +144,7 @@ pub fn start_input(app: AppHandle) {
             && !(crate::mac_ax::is_trusted() && crate::mac_shortcuts::may_listen())
         {
             warn!("macOS allows typing to a new Aesplin only; starting again");
-            app.restart();
+            start_again(&app);
         }
         for started in [
             crate::commands::initialize_enigo(app.clone()),
@@ -184,8 +185,15 @@ fn watch(app: AppHandle) {
             news.wait(None);
         }
         warn!("macOS no longer lets Aesplin type; starting again");
-        app.restart();
+        start_again(&app);
     });
+}
+
+/// Out of the Dock first, or macOS 15 keeps this one's icon beside the new one's.
+#[cfg(target_os = "macos")]
+fn start_again(app: &AppHandle) -> ! {
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.restart()
 }
 
 /// Word from macOS that something was allowed to an app, or no longer is.

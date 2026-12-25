@@ -974,7 +974,7 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
 
-    // Aesplin
+    // Aesplin: macOS 27 would make a file of the text.
     #[cfg(target_os = "macos")]
     if sends_keys(settings.paste_method) && crate::mac_ax::finder_has_no_place_for_text() {
         return Err("Finder is in front, which has no place for text".into());
@@ -1051,7 +1051,7 @@ fn paste_as_configured(
             // the legacy path untouched.
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             if settings.reliable_paste {
-                // Aesplin
+                // Aesplin: the last text must have gone in before the next.
                 #[cfg(target_os = "macos")]
                 crate::paste_tx::wait_for_last()?;
                 // Runs entirely on the main thread, as it requires.
