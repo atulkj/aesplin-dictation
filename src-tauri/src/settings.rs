@@ -621,6 +621,10 @@ pub struct AppSettings {
     /// `auto_punctuation`).
     #[serde(default)]
     pub medical_auto_punctuation: bool,
+    /// Aesplin: a second model goes over what MedASR writes (see
+    /// `second_typist`). Off by default: it needs a download and memory.
+    #[serde(default)]
+    pub second_typist: bool,
     /// Aesplin: pause media that is playing while dictating, and resume it
     /// after (Windows only; see `media_pause`). Off by default.
     #[serde(default)]
@@ -1193,6 +1197,7 @@ pub fn get_default_settings() -> AppSettings {
         everyday_shortcut_activation: ShortcutActivation::default(),
         everyday_spoken_punctuation: default_everyday_spoken_punctuation(),
         medical_auto_punctuation: false,
+        second_typist: false,
         pause_media_while_dictating: false,
         replacements: Vec::new(),
         microphones: Vec::new(),

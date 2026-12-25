@@ -43,6 +43,7 @@ mod primary_selection;
 mod privacy;
 mod replacements;
 mod second_opinion;
+mod second_typist;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -856,6 +857,8 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_everyday_shortcut_activation_setting,
             dictation_modes::change_everyday_spoken_punctuation_setting,
             dictation_modes::change_medical_auto_punctuation_setting,
+            second_typist::change_second_typist_setting,
+            second_typist::words_to_check,
             media_pause::change_pause_media_setting,
             dictation_modes::change_replacements_setting,
             dictation_modes::preview_replacements,

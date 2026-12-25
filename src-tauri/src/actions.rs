@@ -893,6 +893,7 @@ impl ShortcutAction for TranscribeAction {
                         Ok(Transcription {
                             text: transcription,
                             language,
+                            second_typist,
                         }) => {
                             debug!(
                                 "Transcription completed in {:?}: '{}'",
@@ -1065,6 +1066,12 @@ impl ShortcutAction for TranscribeAction {
                                                 )
                                             }
                                         };
+                                        // Aesplin: what to check in it.
+                                        if notice.is_none() {
+                                            if let Some(second_typist) = second_typist {
+                                                second_typist.text_is_in(&ah_clone);
+                                            }
+                                        }
                                         match (owns_ui(), notice) {
                                             (true, Some(notice)) => {
                                                 notices::raise(&ah_clone, notice)

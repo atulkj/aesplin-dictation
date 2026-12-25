@@ -27,8 +27,8 @@ must leave the code as simple as it found it.
 - **Models:** MedASR is the medical model (`MODEL_ID` in
   `src/aesplin/strings.ts`, checked by a test in `medical_format.rs`).
   Everyday Dictation adds Cohere Transcribe 2, Light or Better
-  (`EVERYDAY_MODELS` in `dictation_modes.rs` and `strings.ts`). There is no
-  model picker; Whisper and the picker in `AGENTS.md` describe Handy.
+  (`EVERYDAY_MODELS` in `dictation_modes.rs` and `strings.ts`), and Light is
+  also the second typist. There is no model picker; Whisper and the picker in `AGENTS.md` describe Handy.
 - **Updates and releases:** no updater (`AESPLIN_UPDATES_DISABLED` in
   `settings.rs`). Windows only, built by `.github/workflows/windows.yml`.
 
@@ -55,6 +55,10 @@ must leave the code as simple as it found it.
 | `src-tauri/src/caret_context.rs`                     | Fits a dictation to the text before the cursor: capitalised at a sentence start, common words such as "The" lower-cased mid-sentence (names keep their capital), with a space before it if needed. Asks the text box, or UI Automation, never logs it, and changes nothing when it can't. |
 | `src-tauri/src/paste_last.rs`                        | Paste Last Dictation: holds the last dictation in memory for 10 minutes and puts it in again at the cursor, from its shortcut or the tray icon's and floating microphone's menu.                                                                                                          |
 | `src-tauri/src/bring_back.rs`                        | Bring back a dictation: holds the recording of one that was discarded or couldn't be written in memory for 10 minutes, and writes it through `TranscribeAction::stop` as if it had just been dictated. Asked for from the card or the menu. Also takes Esc away as the discard shortcut.  |
+| `src-tauri/src/second_typist.rs`                     | The second typist (off by default): Cohere Transcribe 2 Light listens to Medical Dictation as well. It takes turns with MedASR, holds the list for the card, and never keeps the text waiting for more than 2 seconds. `managers/transcription/chunked.rs` hands it each piece.           |
+| `src-tauri/src/garbled_words.rs`, `real_words.txt`   | The only place where the second typist changes the text: a word of MedASR's that doesn't exist gives way to what the second typist heard there. If a correct word gets replaced, add it to `real_words.txt`, in its alphabetical place.                                                   |
+| `src-tauri/src/second_opinion.rs`                    | Where the two typists disagree about something that matters: a "no", "hyper" or "hypo", a number, or words left out. These are only listed, never changed.                                                                                                                                |
+| `src-tauri/src/word_diff.rs`                         | Lines up the two typists' texts, word by word, for both of these.                                                                                                                                                                                                                         |
 
 Handy's other screens stay in `src/components/` unused, so Handy's updates
 keep merging. Don't edit or delete them.
@@ -62,6 +66,8 @@ keep merging. Don't edit or delete them.
 ### How dictated text flows
 
 1. MedASR returns raw text, such as `[PLAN] {colon} number one {comma} do this {period}</s>`.
+   With the second typist on, `second_typist::Dictation::go_over` goes over each
+   piece of it, before anything else does.
 2. `post_process_transcription_text` in `managers/transcription.rs` runs
    Handy's steps (fillers, normalising; its custom words are always empty, see
    `replacements.rs`), then, last and only for
@@ -76,7 +82,8 @@ keep merging. Don't edit or delete them.
    before the cursor and capitalises the first word, or doesn't, and adds a
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
    the text is pasted unchanged. Pasting adds a trailing space (not after a
-   line break) and uses CRLF on Windows.
+   line break) and uses CRLF on Windows. Once the text is in, the second
+   typist's card lists what to check.
 4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
    minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
    same way. The text goes nowhere else.

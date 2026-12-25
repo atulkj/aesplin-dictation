@@ -46,6 +46,7 @@ impl TranscriptionManager {
             return Ok(Some(Transcription {
                 text: String::new(),
                 language: None,
+                second_typist: None, // Aesplin: not for files
             }));
         }
 
@@ -134,6 +135,7 @@ impl TranscriptionManager {
         Ok(Some(Transcription {
             text: paragraphs.join("\n\n"),
             language: Some(language),
+            second_typist: None,
         }))
     }
 }

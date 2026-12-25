@@ -469,6 +469,7 @@ impl TranscriptionManager {
     fn begin_unload(&self) -> Unloading {
         let unloading = self.engine.unload();
         self.language_detector.unload();
+        crate::second_typist::unload(); // Aesplin
         {
             let mut current_model = self.current_model_id.lock().unwrap();
             *current_model = None;
@@ -603,18 +604,8 @@ impl TranscriptionManager {
         // loadable device (a host without GPU access lists none).
         let (backend, device) = match device_index {
             Some(index) => (Backend::Auto, DeviceSelector::Index(index)),
-            None => {
-                let settings = get_settings(&self.app_handle);
-                let accelerator = settings.transcribe_accelerator;
-                match resolve_gpu_device(accelerator, settings.transcribe_gpu_device.as_deref()) {
-                    // Backend::Auto accepts an exact GPU device.
-                    Some(key) => (Backend::Auto, DeviceSelector::Key(key)),
-                    // Without a valid exact device, backend selection
-                    // handles the retired generic GPU state and host
-                    // CPU guard.
-                    None => (select_transcribe_backend(accelerator), DeviceSelector::Auto),
-                }
-            }
+            // Aesplin: a function of its own, for the second typist too.
+            None => chosen_device(&get_settings(&self.app_handle)),
         };
         let requested_device = format!("{:?}", device);
         let info = self
@@ -663,6 +654,11 @@ impl TranscriptionManager {
         {
             let mut current_model = self.current_model_id.lock().unwrap();
             *current_model = Some(model_id.to_string());
+        }
+
+        // Aesplin: it goes over what MedASR writes.
+        if crate::medical_format::applies_to_arch(&info.arch) {
+            crate::second_typist::load(&self.app_handle);
         }
 
         // Reset idle timer so the watcher doesn't immediately unload a just-loaded model
@@ -1035,10 +1031,11 @@ impl TranscriptionManager {
             return Ok(Transcription {
                 text: String::new(),
                 language: None,
+                second_typist: None,
             });
         }
 
-        let outcome = match live {
+        let mut outcome = match live {
             Some(outcome) => outcome,
             None => self.decode_batch(audio.into_owned())?,
         };
@@ -1046,6 +1043,7 @@ impl TranscriptionManager {
         let language = outcome
             .setup
             .spoken_language(outcome.model_detected_language.as_deref());
+        let second_typist = outcome.setup.second_typist.take(); // Aesplin
         let final_result = finish_text(outcome, &settings);
 
         let translation_note = if settings.translate_to_english {
@@ -1078,6 +1076,7 @@ impl TranscriptionManager {
         Ok(Transcription {
             text: final_result,
             language: Some(language),
+            second_typist,
         })
     }
 
@@ -1167,7 +1166,14 @@ impl TranscriptionManager {
             language.intent(),
             language.source
         );
-        run_setup(info, settings, language)
+        let mut setup = run_setup(info, settings, language);
+        // Aesplin
+        if setup.medical_format {
+            let recording = self.stream_router();
+            setup.second_typist =
+                crate::second_typist::Dictation::begin(&self.app_handle, settings, recording);
+        }
+        setup
     }
 
     /// The first window of speech in `audio`: silence is always cut out by
@@ -1269,6 +1275,8 @@ pub struct Transcription {
     /// The language it ran in and how that was chosen; `None` when there was
     /// no audio to run.
     pub language: Option<LanguageDecision>,
+    /// Aesplin: what is left to do once the text is in.
+    pub second_typist: Option<crate::second_typist::Dictation>,
 }
 
 /// What one transcription decoded (live or in batch), with how its runs were
@@ -1308,6 +1316,8 @@ struct RunSetup {
     /// The model writes MedASR-style dictation commands ("{period}",
     /// "[IMPRESSION]"); they are formatted before the text is pasted.
     medical_format: bool,
+    /// Aesplin: goes over MedASR's text, if it is on (see `second_typist`).
+    second_typist: Option<crate::second_typist::Dictation>,
     /// The language every run uses, and how it was chosen.
     language: LanguageDecision,
     languages: Vec<String>,
@@ -1420,6 +1430,7 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, language: LanguageDecisi
     RunSetup {
         run_options,
         medical_format: crate::medical_format::applies_to_arch(&info.arch),
+        second_typist: None,
         language,
         languages,
         applied_language_hint,
@@ -1989,6 +2000,18 @@ fn resolve_gpu_device(
         return None;
     }
     gpu_device.map(str::to_string)
+}
+
+/// Where the accelerator settings say a model loads.
+pub(crate) fn chosen_device(settings: &AppSettings) -> (Backend, DeviceSelector) {
+    let accelerator = settings.transcribe_accelerator;
+    match resolve_gpu_device(accelerator, settings.transcribe_gpu_device.as_deref()) {
+        // Backend::Auto accepts an exact GPU device.
+        Some(key) => (Backend::Auto, DeviceSelector::Key(key)),
+        // Without a valid exact device, backend selection handles the retired
+        // generic GPU state and host CPU guard.
+        None => (select_transcribe_backend(accelerator), DeviceSelector::Auto),
+    }
 }
 
 #[derive(Serialize, Clone, Debug, Type)]

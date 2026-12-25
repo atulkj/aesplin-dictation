@@ -64,6 +64,8 @@ pub enum Message {
     WritingItNow,
     /// While listening, 4 seconds in (`mic_light.rs`).
     NoSound,
+    /// Its page lists what to check (`second_typist.rs`).
+    CheckWords,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -139,7 +141,8 @@ pub fn follow_notices(app: &AppHandle, active: &[Notice], raised: Option<&Notice
 /// A dictation is starting, so what the last one had to say is over.
 pub fn dictation_starting(app: &AppHandle) {
     notices::clear(app, NoticeSource::Dictation);
-    close(app);
+    close_if(app, |text| text != CardText::Message(Message::CheckWords));
+    crate::second_typist::next_dictation(app);
 }
 
 /// Counts the cards, so that a timer closes only its own.
@@ -437,6 +440,10 @@ pub fn press_card_button(app: AppHandle, button: CardButton) {
 #[tauri::command]
 #[specta::specta]
 pub fn dismiss_card(app: AppHandle) {
+    let text = shown().map(|card| card.text);
+    if text == Some(CardText::Message(Message::CheckWords)) {
+        crate::second_typist::forget(&app);
+    }
     notices::clear(&app, NoticeSource::Dictation);
     close(&app);
 }

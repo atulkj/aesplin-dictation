@@ -7,8 +7,9 @@
 //!   emails and greetings. It is off while `everyday_model` is empty, and its
 //!   shortcut then does nothing.
 //!
-//! One model is in memory at a time. Starting a dictation loads its mode's
-//! model in the background while the person speaks; stopping waits for it.
+//! One mode's model is in memory at a time (with MedASR's, `second_typist`'s
+//! can be). Starting a dictation loads its mode's model in the background
+//! while the person speaks; stopping waits for it.
 //! If the other mode's model is still loading when a dictation starts, the
 //! recording is not decoded live: it is transcribed after stopping, by its
 //! own model and with its own formatting (`may_decode_live`).
@@ -144,6 +145,9 @@ fn set_current(app: &AppHandle, mode: DictationMode) {
 pub fn begin(app: &AppHandle, binding_id: &str) -> String {
     let mode = mode_for_binding(binding_id);
     set_current(app, mode);
+    if mode == DictationMode::Everyday {
+        crate::second_typist::unload(); // It goes with MedASR.
+    }
     model_for(&get_settings(app), mode)
 }
 

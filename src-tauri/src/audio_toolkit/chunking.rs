@@ -29,6 +29,25 @@ const MIN_CHUNK_SAMPLES: usize = 5 * RATE;
 /// for the whole clip.
 const LOOKAHEAD_SAMPLES: usize = MIN_CHUNK_SAMPLES;
 
+/// Aesplin: how long the chunks are. MedASR's are shorter while the second
+/// typist is on (`second_typist::chunk_length`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChunkLength {
+    /// Cuts prefer pauses near this.
+    pub target_seconds: f64,
+    /// Audio up to this many samples is decoded in one piece.
+    pub max_samples: usize,
+}
+
+impl Default for ChunkLength {
+    fn default() -> Self {
+        Self {
+            target_seconds: TARGET_SECONDS,
+            max_samples: MAX_CHUNK_SAMPLES,
+        }
+    }
+}
+
 // Silero's `get_speech_timestamps` defaults, as `VadSession::run` applies them.
 const THRESHOLD: f32 = 0.5;
 const NEG_THRESHOLD: f32 = THRESHOLD - 0.15;
@@ -122,12 +141,17 @@ fn cut_candidates(segments: &[Range<usize>], samples: usize) -> Vec<CutCandidate
 /// that leave at least 5 s after them. With no pause, it is a hard cut at 40 s,
 /// or halfway when that would leave under 5 s. Audio of 40 s or less is never
 /// cut. `candidates` must be in order.
-fn plan_cuts(candidates: &[CutCandidate], samples: usize, from: usize) -> Vec<usize> {
+fn plan_cuts(
+    candidates: &[CutCandidate],
+    samples: usize,
+    from: usize,
+    length: ChunkLength,
+) -> Vec<usize> {
     let mut cuts = Vec::new();
     let mut start = from;
     // Each window starts after the last, so earlier candidates never return.
     let mut first = 0;
-    while samples - start > MAX_CHUNK_SAMPLES {
+    while samples - start > length.max_samples {
         while first < candidates.len() && candidates[first].cut < start + MIN_CHUNK_SAMPLES {
             first += 1;
         }
@@ -136,13 +160,13 @@ fn plan_cuts(candidates: &[CutCandidate], samples: usize, from: usize) -> Vec<us
         let mut fallback: Option<(usize, f64)> = None;
         for candidate in candidates[first..]
             .iter()
-            .take_while(|candidate| candidate.cut <= start + MAX_CHUNK_SAMPLES)
+            .take_while(|candidate| candidate.cut <= start + length.max_samples)
         {
             let position = (candidate.cut - start) as f64 / RATE as f64;
-            let off_target = if position > TARGET_SECONDS {
-                0.1 * (position - TARGET_SECONDS)
+            let off_target = if position > length.target_seconds {
+                0.1 * (position - length.target_seconds)
             } else {
-                0.05 * (TARGET_SECONDS - position)
+                0.05 * (length.target_seconds - position)
             };
             let score = candidate.gap_seconds.min(1.0) - off_target;
             if samples - candidate.cut >= MIN_CHUNK_SAMPLES
@@ -154,10 +178,10 @@ fn plan_cuts(candidates: &[CutCandidate], samples: usize, from: usize) -> Vec<us
                 fallback = Some((candidate.cut, score));
             }
         }
-        let hard_cut = if samples - start < MAX_CHUNK_SAMPLES + MIN_CHUNK_SAMPLES {
+        let hard_cut = if samples - start < length.max_samples + MIN_CHUNK_SAMPLES {
             start + (samples - start) / 2
         } else {
-            start + MAX_CHUNK_SAMPLES
+            start + length.max_samples
         };
         start = best.or(fallback).map_or(hard_cut, |(cut, _)| cut);
         cuts.push(start);
@@ -193,6 +217,7 @@ pub struct Chunker {
     probs: Vec<f32>,
     start: usize,
     len: usize,
+    length: ChunkLength,
 }
 
 impl Chunker {
@@ -208,7 +233,13 @@ impl Chunker {
             probs: Vec::new(),
             start: 0,
             len: 0,
+            length: ChunkLength::default(),
         }
+    }
+
+    pub fn with_length(mut self, length: ChunkLength) -> Self {
+        self.length = length;
+        self
     }
 
     /// Samples pushed so far, chunked or not. A caller checks this against
@@ -227,7 +258,8 @@ impl Chunker {
         } else {
             self.pending.extend_from_slice(&pcm);
         }
-        if self.uncut || self.len - self.start <= MAX_CHUNK_SAMPLES + LOOKAHEAD_SAMPLES {
+        let certain = self.length.max_samples + LOOKAHEAD_SAMPLES;
+        if self.uncut || self.len - self.start <= certain {
             return Vec::new();
         }
         // Plan over whole frames only; a partial one waits for the rest.
@@ -246,10 +278,15 @@ impl Chunker {
         }
         // One plan, committed while each cut's whole window plus the lookahead
         // is scored.
-        let cuts = plan_cuts(&cut_candidates(&segments, scored), scored, self.start);
+        let cuts = plan_cuts(
+            &cut_candidates(&segments, scored),
+            scored,
+            self.start,
+            self.length,
+        );
         let mut chunks = Vec::new();
         for cut in cuts {
-            if scored - self.start <= MAX_CHUNK_SAMPLES + LOOKAHEAD_SAMPLES {
+            if scored - self.start <= certain {
                 break;
             }
             chunks.push(self.take_until(cut));
@@ -261,12 +298,16 @@ impl Chunker {
     /// more is pushed after.
     pub fn finish(&mut self) -> Vec<Vec<f32>> {
         let mut chunks = Vec::new();
-        if !self.uncut && self.len - self.start > MAX_CHUNK_SAMPLES {
+        if !self.uncut && self.len - self.start > self.length.max_samples {
             match self.score(true) {
                 Ok(_) => {
                     let segments = speech_segments(&self.probs, self.frame_samples, self.len);
-                    let cuts =
-                        plan_cuts(&cut_candidates(&segments, self.len), self.len, self.start);
+                    let cuts = plan_cuts(
+                        &cut_candidates(&segments, self.len),
+                        self.len,
+                        self.start,
+                        self.length,
+                    );
                     for cut in cuts {
                         chunks.push(self.take_until(cut));
                     }
@@ -398,9 +439,13 @@ mod tests {
 
     /// Cut positions, in tenths of a second.
     fn plan(seconds: f64, pauses: &[(f64, f64)]) -> Vec<f64> {
+        plan_with(seconds, pauses, ChunkLength::default())
+    }
+
+    fn plan_with(seconds: f64, pauses: &[(f64, f64)], length: ChunkLength) -> Vec<f64> {
         let samples = s(seconds);
         let segments = speech_segments(&probs_with_pauses(seconds, pauses), FRAME, samples);
-        plan_cuts(&cut_candidates(&segments, samples), samples, 0)
+        plan_cuts(&cut_candidates(&segments, samples), samples, 0, length)
             .into_iter()
             .map(|cut| (cut as f64 / RATE as f64 * 10.0).round() / 10.0)
             .collect()
@@ -448,6 +493,18 @@ mod tests {
         assert_eq!(plan(84.0, &[]), vec![40.0, 62.0]);
         // A pause that leaves a short rest still beats cutting mid-speech.
         assert_eq!(plan(40.5, &[(38.8, 39.2)]), vec![39.0]);
+    }
+
+    #[test]
+    fn a_model_can_have_shorter_chunks() {
+        let length = ChunkLength {
+            target_seconds: 15.0,
+            max_samples: 20 * RATE,
+        };
+        let pauses = [(9.8, 10.2), (15.5, 16.5), (30.8, 31.2)];
+        assert_eq!(plan_with(20.0, &pauses, length), Vec::<f64>::new());
+        assert_eq!(plan_with(50.0, &pauses, length), vec![16.0, 31.0]);
+        assert_eq!(plan_with(60.0, &[], length), vec![20.0, 40.0]);
     }
 
     #[test]

@@ -195,6 +195,7 @@ pub async fn delete_all_history(
     // First, so that they are gone even if deleting History fails.
     crate::paste_last::forget(&app);
     crate::bring_back::forget(&app);
+    crate::second_typist::forget(&app);
     history_manager.delete_all().map_err(|e| e.to_string())
 }
 
