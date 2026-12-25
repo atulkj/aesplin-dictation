@@ -182,6 +182,23 @@ jobs:
             ps -Ao pid,pcpu,etime,comm -r | head -12 | sed 's/^/busy: /'
           done
 
+  chain:
+    if: contains(github.event.head_commit.message, 'authorities')
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: The authorities that a Developer ID certificate needs
+        run: |
+          sw_vers; xcrun --find notarytool; xcrun --find stapler; xcrun notarytool --version
+          for k in /Library/Keychains/System.keychain ~/Library/Keychains/login.keychain-db /System/Library/Keychains/SystemRootCertificates.keychain; do
+            echo "== $k"
+            security find-certificate -a -p "$k" 2>/dev/null > /tmp/all.pem
+            awk '/BEGIN/{n++} {print > sprintf("/tmp/one-%03d.pem", n)}' /tmp/all.pem
+            for f in /tmp/one-*.pem; do
+              /usr/bin/openssl x509 -in "$f" -noout -subject -issuer -enddate -fingerprint -sha256 2>/dev/null | tr '\n' '|' | grep -E "Developer ID|Apple Root CA" ; done
+            rm -f /tmp/one-*.pem
+          done
+
   first-open:
     if: contains(github.event.head_commit.message, 'first opening')
     strategy:
