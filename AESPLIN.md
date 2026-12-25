@@ -99,12 +99,13 @@ keep merging. Don't edit or delete them.
    discarded or fails, the audio is held instead, and bringing it back starts
    again at step 1.
 
-Inside `format()`, in order: remove model markers, complete a command cut off
-at the end, take every word that is not a command out of its braces (an
-unknown or garbled command keeps its words), capitalise after spoken sentence
-ends, replace `{commands}` from `TOKEN_MAP`, turn `[HEADING]` into `HEADING`, tidy spacing, join "point" and
-"dot", then run the **text passes** (today only `spoken_lists`), then
-capitalise the first letter.
+Inside `format()`, in order: remove model markers and MedASR's own mark for
+silence (`[Echo]`, whole or in pieces), complete a command cut off at the end,
+take every word that is not a command out of its braces (an unknown or garbled
+command keeps its words), capitalise after spoken sentence ends, replace
+`{commands}` from `TOKEN_MAP`, turn `[HEADING]` into `HEADING`, tidy spacing,
+join "point", "dot" and "slash" to their neighbours, then run the **text
+passes** (today only `spoken_lists`), then capitalise the first letter.
 
 The formatter's governing rules: **only change what came from a spoken
 command**, and **never delete a dictated word.** Text the model wrote itself
@@ -130,7 +131,8 @@ First decide which kind it is. Each kind has one home.
 2. Add a row to `TOKEN_MAP`. Keys are lower case and single-spaced; each
    synonym is its own row.
 3. Check the lists beside it: `CLOSING_PUNCT` (gets a space after) and
-   `SENTENCE_END` (capitalises the next letter).
+   `SENTENCE_END` (capitalises the next letter). A symbol with no spaces
+   around it, such as "slash", is written like `JOIN_SLASH`.
 4. Add a test in `medical_format.rs` that starts from raw MedASR tokens.
 5. Add a row to `SPOKEN_COMMANDS` in `src/aesplin/strings.ts` for the Help tab.
 
