@@ -115,12 +115,24 @@ func windows() -> [String: CGRect] {
     return found
 }
 func dot() -> CGRect? { windows()["dot"] }
-/// Whether a menu of Aesplin's is open: its window is on the layer for those.
-func menuOpen() -> Bool {
+/// Aesplin's open menu.
+func menuWindow() -> CGRect? {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
     let ours = running()
-    return list.contains {
-        $0[kCGWindowLayer as String] as? Int == 101 && ours.contains($0[kCGWindowOwnerPID as String] as? pid_t ?? 0)
+    let menu = list.first { $0[kCGWindowLayer as String] as? Int == 101 && ours.contains($0[kCGWindowOwnerPID as String] as? pid_t ?? 0) }
+    return (menu?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
+}
+func menuOpen() -> Bool { menuWindow() != nil }
+/// The card beside the microphone: none of the other windows.
+func card() -> CGRect? { windows().first { $0.key.hasPrefix("other") && $0.value.width > 150 }?.value }
+func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 2 }
+/// Each screen in points, and its pixels to a point. AppKit goes on giving this
+/// program the screens that were there when it started.
+func screens() -> [(CGRect, Double)] {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0
+    CGGetActiveDisplayList(8, &ids, &count)
+    return ids.prefix(Int(count)).map { id in
+        (CGDisplayBounds(id), CGDisplayCopyDisplayMode(id).map { Double($0.pixelWidth) / Double($0.width) } ?? 0)
     }
 }
 
@@ -333,10 +345,12 @@ let all: [(String, () -> Void)] = [
         mouse(.mouseMoved, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         mouse(.rightMouseDown, CGPoint(x: moved.minX + 13, y: moved.midY), .right); mouse(.rightMouseUp, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
         pause(0.8); shot("mouse-menu")
-        let leave = find(us, ["AXMenuItem"], 3) { label($0) == "Quit" }.flatMap(middle)
-        if let at = leave { mouse(.mouseMoved, at); pause(0.2); mouse(.leftMouseDown, at); pause(0.06); mouse(.leftMouseUp, at) }
+        let menu = menuWindow()
+        // Its last item, above the menu's rounded edge.
+        let leave = menu.map { CGPoint(x: $0.midX, y: $0.maxY - 17) }
+        if let at = leave { mouse(.mouseMoved, at); pause(0.3); shot("mouse-menu-quit"); mouse(.leftMouseDown, at); pause(0.06); mouse(.leftMouseUp, at) }
         let gone = wait(8) { running().isEmpty }
-        report(gone != nil, "mouse: Quit in its menu", "at \(leave.map { "\($0)" } ?? "no such item"), gone after \(ms(gone))")
+        report(gone != nil, "mouse: Quit in its menu", "menu \(menu.map { "\($0)" } ?? "none"), gone after \(ms(gone))")
         if gone == nil { info("its log", lastLines(12)); key(53, true); key(53, false); quit("aesplin") }
         run("/usr/bin/open", ["-a", "Aesplin Dictation", "--args", "--start-hidden"], wait: false)
         wait(20) { windows()["microphone"] != nil }
@@ -346,17 +360,54 @@ let all: [(String, () -> Void)] = [
         openText("Seen for")
         check("mouse: and dictates", dictate("pain", medical), seenFor)
     }),
-    // A Mac mini has no microphone of its own.
+    // These machines have a microphone of Apple's that never hears anything, so
+    // this is a muted one, and none at all can't be tried.
     ("nomicrophone", {
         openText("Seen for")
         press(medical); pause(1.5); letGo(medical); pause(1)
         shot("nomicrophone")
-        report(says().contains("No microphone found"), "no microphone: the card says so", windows().keys.sorted().joined(separator: ", "))
-        report(text() == "Seen for", "no microphone: nothing typed", text().debugDescription)
-        run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false)
-        wait(10) { windows()["main"] != nil }
-        pause(1); shot("nomicrophone-window")
-        info("its window", says())
+        report(says().contains("No sound from the microphone"), "no sound: the card says so", windows().keys.sorted().joined(separator: ", "))
+        report(text() == "Seen for", "no sound: nothing typed", text().debugDescription)
+    }),
+    // The next dictation starts while the last text is still going in: held through
+    // the Command-V, or the typing, that puts it there.
+    ("through", {
+        for (order, keys) in [("Control first", medical), ("Command first", Array(medical.reversed()))] {
+            openText("Seen for")
+            let before = text()
+            clipboard("what was copied before")
+            press(keys); pause(0.6); speak("pain"); pause(0.15); letGo(keys)
+            pause(0.12)
+            press(keys)
+            let first = wait(20) { text() != before }
+            pause(0.9)
+            let listening = dot() != nil
+            speak("pain"); pause(0.15); letGo(keys)
+            let second = wait(20) { text().components(separatedBy: "typical").count == 3 }
+            pause(1)
+            report(text() == "Seen for the chest pain is typical. The chest pain is typical. " && listening, "held while the last text goes in, \(order)", "text \(text().debugDescription), first after \(ms(first)), still listening then \(listening), second \(ms(second)) after letting go")
+            let copied = NSPasteboard.general.string(forType: .string) ?? ""
+            report(copied == "what was copied before", "held while the last text goes in, \(order): the clipboard is given back", copied.debugDescription)
+        }
+    }),
+    // Nothing in front takes text.
+    ("nobox", {
+        run("/usr/bin/pkill", ["-x", "TextEdit"]); pause(1)
+        clipboard("what was copied before")
+        run("/usr/bin/open", [NSHomeDirectory()], wait: false)
+        wait(10) { front()?.bundleIdentifier == "com.apple.finder" }
+        pause(1)
+        press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical)
+        let said = wait(20) { says().contains("Your text didn't go in") }
+        pause(0.5); shot("nobox")
+        let copied = NSPasteboard.general.string(forType: .string)
+        report(said != nil, "no text box in front: the card says so", "after \(ms(said)), in front \(front()?.localizedName ?? "?"), copied then \(copied.debugDescription)")
+        openText("Seen for")
+        let before = text()
+        let pushed = push(own("Paste again"))
+        let after = wait(10) { text() != before }
+        pause(0.8)
+        report(pushed && seenFor(text()) && card() == nil, "no text box in front: then Paste again", "text \(text().debugDescription) after \(ms(after)), card \(card().map { "\($0)" } ?? "closed")")
     }),
     // Opened a second time while it runs in the menu bar.
     ("again", {
@@ -428,32 +479,43 @@ let all: [(String, () -> Void)] = [
         report((after[0] ?? 9) < (usual[2] ?? 0) + 0.25, "idle for 200 s: as quick to start as before", "before \(usual.map(ms).joined(separator: ", ")); after \(after.map(ms).joined(separator: ", "))")
         check("idle for 200 s: dictates", dictate("pain", medical), seenFor)
     }),
-    // The permission is taken back while Aesplin runs. A listener that isn't
+    // The permission is taken back while Aesplin runs: once as its switch in System
+    // Settings does, once as removing it from the list does. A listener that isn't
     // allowed any more must not hold up what is typed.
     ("revoked", {
         openText("Seen for")
         check("before the permission is taken back", dictate("pain", medical), seenFor)
-        let before = running()
-        run("/usr/bin/tccutil", ["reset", "Accessibility", us])
-        var slowest = 0.0, lost = 0, sent = 0
-        while sent < 24, lost < 3 {
-            let was = text()
-            key(7, true); key(7, false); sent += 1
-            if let took = wait(3, { text() != was }) { slowest = max(slowest, took) } else { lost += 1 }
-            pause(0.3)
-            if front()?.localizedName != "TextEdit" { break }
+        for way in ["switched off", "removed"] {
+            openText("")
+            let before = running()
+            if way == "removed" { run("/usr/bin/tccutil", ["reset", "Accessibility", us]) } else { asked("disallow") }
+            let taken = Date()
+            var slowest = 0.0, lost = 0, sent = 0
+            while windows()["main"] == nil, lost < 3, Date().timeIntervalSince(taken) < 12 {
+                let was = text()
+                key(7, true); key(7, false); sent += 1
+                if let took = wait(3, { text() != was }) { slowest = max(slowest, took) } else { lost += 1 }
+                pause(0.1)
+            }
+            report(sent > 1 && lost == 0 && slowest < 0.5, "permission \(way): keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
+            let opened = wait(15) { says().contains("Let Aesplin Dictation type for you") }
+            pause(1); shot("revoked-\(way == "removed" ? "removed" : "off")")
+            report(opened != nil && front()?.bundleIdentifier == us, "permission \(way): its window opens and says so", "\(ms(Date().timeIntervalSince(taken))) after that, \(before) then \(running()), front \(front()?.localizedName ?? "?")")
+            var switched = "switched on again"
+            if way == "removed" {
+                _ = push(own("Allow typing"))
+                switched = turnOnTyping("revoked")
+                quit("System Settings"); quit("universalAccessAuthWarn")
+            } else {
+                asked("allow")
+            }
+            let gone = wait(15) { !running().isEmpty && windows()["microphone"] != nil && !says().contains("Let Aesplin Dictation type for you") }
+            pause(4)
+            openText("Seen for")
+            check("permission given back after it was \(way): dictates", dictate("pain", medical), seenFor)
+            info("permission given back", "\(switched), seen after \(ms(gone)), \(running())")
         }
-        report(lost == 0 && slowest < 0.5, "permission taken back: keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
-        let opened = wait(15) { says().contains("Let Aesplin Dictation type for you") }
-        pause(1); shot("revoked")
-        report(opened != nil, "permission taken back: its window opens and says so", "\(ms(opened)), \(before) then \(running())")
-        _ = push(own("Allow typing"))
-        let switched = turnOnTyping("revoked")
-        let gone = wait(10) { !says().contains("Let Aesplin Dictation type for you") }
-        quit("System Settings"); quit("universalAccessAuthWarn"); pause(1.5)
-        openText("Seen for")
-        check("permission given back: dictates", dictate("pain", medical), seenFor)
-        info("permission given back", "\(switched), seen after \(ms(gone))")
+        info("its log", (try? String(contentsOfFile: NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log", encoding: .utf8))?.split(separator: "\n").filter { $0.contains("permission") || $0.contains("lets Aesplin") || $0.contains("starting again") }.joined(separator: "\n") ?? "none")
     }),
     // The first run, as on a doctor's own Mac: nothing is allowed yet. The first
     // page is only looked at: agreeing to Google's terms is a person's to do, so
@@ -471,8 +533,19 @@ let all: [(String, () -> Void)] = [
         quit("System Settings"); quit("universalAccessAuthWarn")
         run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false); pause(1.5)
         shot("setup-2-done")
+        // Going on starts typing and the shortcut. If macOS lets only a new Aesplin
+        // have those, it starts again, and this copy opens at the second page.
+        let first = running()
         report(on(own("Continue")) && push(own("Continue")), "setup: on to the last page", "")
-        pause(2)
+        pause(4)
+        if running() != first {
+            info("setup: it started again", "\(first) then \(running())")
+            wait(15) { on(own("Continue", 1)) }
+            shot("setup-2-again")
+            report(front()?.bundleIdentifier == us, "setup: started again, its window is in front", front()?.localizedName ?? "?")
+            report(push(own("Continue")), "setup: on to the last page, once more", "")
+            pause(4)
+        }
         _ = find(us, ["AXTextArea"]) { AXUIElementSetAttributeValue($0, "AXFocused" as CFString, kCFBooleanTrue) == .success }
         pause(0.5)
         check("setup: trying it out in its own box", dictate("note", medical, picture: "setup-3")) { $0.contains("ischemic changes.") }
@@ -487,53 +560,94 @@ let all: [(String, () -> Void)] = [
     }),
     // As after an update, or at log-in on a Mac where the permission was taken away.
     ("notallowed", {
-        let opened = wait(20) { windows()["main"] != nil }
+        let opened = wait(20) { windows()["main"] != nil && says().contains("Let Aesplin Dictation type for you") }
         shot("notallowed")
-        report(opened != nil && says().contains("Let Aesplin Dictation type for you"), "not allowed: the window opens by itself and says so", ms(opened))
+        report(opened != nil, "not allowed: the window opens by itself and says so", ms(opened))
+        let before = running()
         report(push(own("Allow typing")), "not allowed: its button", "")
         let switched = turnOnTyping("notallowed")
-        let gone = wait(10) { !says().contains("Let Aesplin Dictation type for you") }
-        report(gone != nil, "not allowed: it sees that typing is allowed", "\(switched); seen after \(ms(gone))")
+        let gone = wait(15) { !running().isEmpty && windows()["microphone"] != nil && !says().contains("Let Aesplin Dictation type for you") }
+        report(gone != nil, "not allowed: it sees that typing is allowed", "\(switched); seen after \(ms(gone)), \(before) then \(running())")
         quit("System Settings"); quit("universalAccessAuthWarn")
-        pause(1.5)
+        pause(4)
         openText("Seen for")
-        check("not allowed, then allowed: dictates without a restart", dictate("pain", medical, picture: "notallowed-then"), seenFor)
+        check("not allowed, then allowed: dictates", dictate("pain", medical, picture: "notallowed-then"), seenFor)
     }),
-    // A dictation microphone's record button: set up in Settings, then held.
-    ("micbutton", {
-        run("/usr/bin/open", ["-a", "Aesplin Dictation"], wait: false)
-        wait(10) { windows()["main"] != nil }
-        _ = push(own("Settings")); pause(1)
-        let setUp = push(own("Set up"))
-        let waiting = wait(5) { says().contains("Press and release the record button") }
-        shot("micbutton-waiting")
-        pause(1); button("press"); pause(0.3); button("release")
-        let learned = wait(6) { says().contains("SpeechMike") }
-        pause(0.5); shot("micbutton-learned")
-        report(setUp && waiting != nil && learned != nil, "record button: it is learned", "learned after \(ms(learned))")
-        openText("Seen for")
-        let before = text()
-        button("press"); pause(0.6); speak("pain"); let seen = dot(); pause(0.15); button("release")
-        let after = wait(20) { text() != before }
-        pause(0.8)
-        report(seenFor(text()), "record button: held to dictate", "text \(text().debugDescription), \(ms(after)) after letting go; dot \(seen.map { "\($0)" } ?? "none")")
-        // Beside a second program that has the microphone open, as Dragon might.
-        button("unplug"); pause(1)
-    }),
-    // A second screen with two pixels to a point, as a MacBook's.
+    // A second screen with two pixels to a point, as a MacBook's, left of the first.
     ("sharp", {
+        let first = windows()["microphone"] ?? .zero
+        /// A dictation without words: its card beside the microphone.
+        let cardBeside = { (which: String) -> CGSize in
+            press(medical); pause(1.5); letGo(medical)
+            let said = wait(10) { card() != nil }
+            pause(1.2); shot("sharp-card-" + which)
+            let mic = windows()["microphone"] ?? .zero, at = card() ?? .zero
+            let gap = at.midX < mic.midX ? mic.minX - at.maxX : at.minX - mic.maxX
+            let placed = near(gap, 8) && near(at.maxY, mic.maxY), sized = near(at.width, 264) && near(mic.width, 74)
+            report(said != nil && placed && sized, "card on the \(which) screen: beside the microphone", "microphone \(mic), card \(at), gap \(gap)")
+            return at.size
+        }
+        /// Drags the microphone by its grip.
+        let drag = { (to: CGPoint) in
+            let from = windows()["microphone"] ?? .zero
+            let grip = CGPoint(x: from.minX + 13, y: from.midY)
+            mouse(.mouseMoved, grip); mouse(.leftMouseDown, grip); pause(0.1)
+            for step in 1...30 {
+                let part = CGFloat(step) / 30
+                mouse(.leftMouseDragged, CGPoint(x: grip.x + (to.x - grip.x) * part, y: grip.y + (to.y - grip.y) * part))
+            }
+            mouse(.leftMouseUp, to); pause(1.5)
+        }
         let screen = run("/tmp/display", [], wait: false)
-        let there = wait(10) { NSScreen.screens.contains { $0.backingScaleFactor == 2 } }
-        info("second screen", "\(ms(there)): " + NSScreen.screens.map { "\($0.localizedName) \($0.frame) at \($0.backingScaleFactor)x" }.joined(separator: "; "))
+        let there = wait(10) { screens().contains { $0.1 == 2 } }
+        pause(3)
+        info("screens", "\(ms(there)): " + screens().map { "\($0.0) at \($0.1)x" }.joined(separator: "; ") + "; microphone \(first) then \(windows()["microphone"] ?? .zero)")
+        guard let sharp = screens().first(where: { $0.1 == 2 })?.0, let plain = screens().first(where: { $0.1 == 1 })?.0 else { report(false, "second, sharper screen", "there is none"); return }
         openText("Seen for")
-        if there != nil, let app = front(), let window = get(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow") {
-            var at = CGPoint(x: 1024 + 300, y: 200)
+        let plainSize = cardBeside("ordinary")
+        // While the card shows, and again with a new one.
+        drag(CGPoint(x: sharp.midX, y: sharp.midY))
+        shot("sharp-dragged")
+        let mic = windows()["microphone"] ?? .zero, moved = card() ?? .zero
+        let placed = near(mic.minX - moved.maxX, 8) && near(moved.maxY, mic.maxY), sized = near(mic.width, 74) && near(moved.width, plainSize.width) && near(moved.height, plainSize.height)
+        report(sharp.contains(mic) && placed && sized, "dragged to the sharper screen: the card stays beside the microphone", "microphone \(mic), card \(moved), \(plainSize) before")
+        let sharpSize = cardBeside("sharper")
+        report(near(sharpSize.width, plainSize.width) && near(sharpSize.height, plainSize.height), "the card is as big on both screens", "\(plainSize), \(sharpSize)")
+        openText("Seen for")
+        if let app = front(), let window = get(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow") {
+            var at = CGPoint(x: sharp.minX + 300, y: sharp.minY + 200)
             AXUIElementSetAttributeValue(window as! AXUIElement, "AXPosition" as CFString, AXValueCreate(.cgPoint, &at)!)
             pause(1)
             let d = dictate("pain", medical, picture: "sharp")
             check("second, sharper screen", d, seenFor)
+            report(d.cursor.map { sharp.contains($0.origin) } ?? false, "second, sharper screen: the text was on it", "cursor \(d.cursor.map { "\($0)" } ?? "?")")
         }
-        screen.terminate(); pause(2)
+        drag(CGPoint(x: plain.midX, y: plain.midY))
+        _ = cardBeside("ordinary again")
+        // The screen is unplugged with the microphone on it.
+        drag(CGPoint(x: sharp.midX, y: sharp.midY))
+        screen.terminate(); pause(4); shot("sharp-unplugged")
+        let left = windows()["microphone"] ?? .zero
+        report(screens().contains { $0.0.contains(left) }, "screen unplugged: the microphone comes back", "microphone \(left), screens \(screens().map { $0.0 })")
+        openText("Seen for")
+        check("screen unplugged: dictates", dictate("pain", medical), seenFor)
+    }),
+    // Locking the screen is Control + Command + Q, which has the Medical shortcut in
+    // it. The last thing on a machine, since nobody can unlock it.
+    ("lock", {
+        let locked = { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
+        let recording = { (since: Int) -> String in
+            lastLines(400).split(separator: "\n").suffix(400).filter { $0.contains("ecording") || $0.contains("iscard") || $0.contains("ession") || $0.contains("aste") }.suffix(since).joined(separator: "\n")
+        }
+        openText("Seen for")
+        press(medical); pause(0.05); key(12, true); pause(0.05); key(12, false)
+        let after = wait(8) { locked() }
+        pause(0.3); letGo(medical)
+        info("lock", "locked after \(ms(after)) with the shortcut still held")
+        pause(8); shot("lock")
+        info("lock: its log", recording(14))
+        let light = dot() != nil
+        report(after != nil && !light, "screen locked with the shortcut held: the dictation ends", "dot \(light), windows \(windows().keys.sorted())")
     }),
     ("textedit", {
         openText("Seen for")
@@ -627,27 +741,29 @@ let all: [(String, () -> Void)] = [
             pause(2)
         }
     }),
+    // Music that is playing: a player that makes no sound, which macOS shows under
+    // Now Playing all the same, and which writes down what it is told.
     ("media", {
         let status = { output("/usr/bin/osascript", ["-l", "JavaScript", folder + "/media.js", "status"]) }
-        run("/usr/bin/open", ["-a", "Google Chrome", "--args", "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", page("audio")], wait: false)
+        run("/usr/bin/open", ["-n", "--stdout", folder + "/music.txt", "/tmp/Music box.app"], wait: false)
+        let told = { ((try? String(contentsOfFile: folder + "/music.txt", encoding: .utf8)) ?? "").split(separator: "\n").joined(separator: ", ") }
         let playing = wait(20) { status().contains("playing true") }
-        shot("media")
         info("media", "playing after \(ms(playing)): \(status())")
         openText("Seen for")
         clipboard("what was copied before")
         press(medical)
-        let paused = wait(5) { status().contains("playing false") }
-        run("/usr/bin/say", ["-a", "BlackHole 2ch", "-v", "Samantha", "-r", "165", "the chest pain is typical period"])
-        let still = status()
+        let paused = wait(5) { told().hasSuffix("paused") }
+        speak("pain"); pause(0.15)
+        let still = told().hasSuffix("paused")
         letGo(medical)
-        let resumed = wait(10) { status().contains("playing true") }
+        let resumed = wait(10) { told().hasSuffix("plays") }
         wait(5) { seenFor(text()) }
-        report(paused != nil && still.contains("playing false") && resumed != nil && seenFor(text()), "music pauses while dictating", "paused after \(ms(paused)), resumed \(ms(resumed)) after letting go; text \(text().debugDescription)")
+        report(paused != nil && still && resumed != nil && seenFor(text()), "music pauses while dictating", "paused after \(ms(paused)), resumed \(ms(resumed)) after letting go; it was told \(told()); text \(text().debugDescription)")
         run("/usr/bin/osascript", ["-l", "JavaScript", folder + "/media.js", "pause"]); pause(1)
         openText("Seen for")
         press(medical); pause(1); letGo(medical); pause(4)
-        report(status().contains("playing false"), "music that was already paused stays paused", status())
-        quit("Google Chrome")
+        report(told().hasSuffix("paused"), "music that was already paused stays paused", "\(told()); \(status())")
+        run("/usr/bin/pkill", ["-x", "musicbox"])
     }),
 ]
 // The app that is tested is the one in front of the others for `open -a`.

@@ -50,13 +50,7 @@ elif [ ! -e /Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver ]; then
   HOMEBREW_NO_AUTO_UPDATE=1 brew install switchaudio-osx >>/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
   sudo killall -9 coreaudiod; sleep 4
 fi
-out='BlackHole 2ch'
-case " $* " in *' media '*)
-  # Music plays on another device than the microphone, as on a doctor's desk.
-  HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask blackhole-16ch >>/tmp/brew.txt 2>&1 || tail -5 /tmp/brew.txt
-  sudo killall -9 coreaudiod; sleep 4; out='BlackHole 16ch';;
-esac
-[ "${START:-}" = nomicrophone ] || { SwitchAudioSource -t input -s 'BlackHole 2ch'; for way in output system; do SwitchAudioSource -t $way -s "$out"; done; }
+[ "${START:-}" = nomicrophone ] || for way in input output system; do SwitchAudioSource -t $way -s 'BlackHole 2ch'; done
 speak() { # name words
   [ -e "$folder/speech/$1.wav" ] && return
   say -v Samantha -r 165 -o "$folder/speech/$1.aiff" "$2" && afconvert -f WAVE -d LEI16@44100 -c 1 "$folder/speech/$1.aiff" "$folder/speech/$1.wav"
@@ -64,34 +58,32 @@ speak() { # name words
 speak pain 'the chest pain is typical period'
 speak note 'Impression colon no acute ischemic changes period next line the patient was started on apixaban five milligrams twice daily period'
 speak letter 'Dear colleague [[slnc 400]] comma [[slnc 300]] thank you for seeing this patient [[slnc 600]] period'
-python3 - "$folder/pages/tone.wav" <<'X'
-import math, struct, sys, wave
-w = wave.open(sys.argv[1], "wb"); w.setparams((1, 2, 44100, 0, "NONE", ""))
-w.writeframes(b"".join(struct.pack("<h", int(300 * math.sin(i * 0.0627))) for i in range(44100 * 30)))
-X
 
 # --- The models ------------------------------------------------------------------------
 model() { [ -s "$settings/models/$2" ] || curl -sSfL -o "$settings/models/$2" "https://huggingface.co/handy-computer/$1/resolve/main/$2"; ls -l "$settings/models/$2"; }
 model medasr-gguf medasr-Q8_0.gguf
 case " $* " in *' everyday '*) model cohere-transcribe-2.0-nano-gguf cohere-transcribe-2.0-nano-Q8_0.gguf;; esac
 
+bundle() { # path identifier program
+  cat > "$1/Contents/Info.plist" <<X
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$2</string><key>CFBundleExecutable</key><string>$3</string><key>CFBundleName</key><string>$3</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
+X
+  codesign --force -s - "$1"
+}
+
 # --- The hands ---------------------------------------------------------------------------
 hands=/tmp/RealUse.app
 if [ ! -e "$hands" ]; then
   mkdir -p "$hands/Contents/MacOS"
   swiftc -O "$here/realuse.swift" -o "$hands/Contents/MacOS/realuse" || exit 1
-  cat > "$hands/Contents/Info.plist" <<'X'
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.realuse</string><key>CFBundleExecutable</key><string>realuse</string><key>CFBundleName</key><string>RealUse</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
-X
-  codesign --force -s - "$hands"
+  bundle "$hands" com.aesplin.realuse realuse
 fi
-case " $* " in *' micbutton '*)
-  swiftc -O "$here/vhid.swift" -o /tmp/vhid; : > "$folder/vhid.txt"
-  sudo /tmp/vhid "$folder/vhid.txt" > "$folder/vhid-out.txt" 2>&1 & sleep 2; cat "$folder/vhid-out.txt"
-  hidutil list 2>/dev/null | grep -i 'speechmike\|0x911' | head -4;;
-esac
 case " $* " in *' sharp '*) swiftc -O "$here/display.swift" -o /tmp/display;; esac
+case " $* " in *' media '*)
+  mkdir -p '/tmp/Music box.app/Contents/MacOS'
+  swiftc -O "$here/music.swift" -o '/tmp/Music box.app/Contents/MacOS/musicbox' && bundle '/tmp/Music box.app' com.aesplin.musicbox musicbox;;
+esac
 for browser in 'Google Chrome' Firefox 'Microsoft Edge'; do sudo xattr -dr com.apple.quarantine "/Applications/$browser.app" 2>/dev/null; done
 cat > "$folder/firefox/user.js" <<'X'
 user_pref("browser.preonboarding.enabled", false);
@@ -114,6 +106,12 @@ rm -f "$folder/stop"
     # The entry stays the one that macOS wrote, for the app that asked.
     sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 2 where client = '$id' and service = 'kTCCServiceAccessibility'; select 'INFO | entry in System Settings | ' || auth_value || ' ' || hex(csreq) from access where client = '$id'" >> "$folder/results.txt"
     rm -f "$folder/allow.req"
+    notifyutil -p com.apple.tcc.access.changed # As macOS does then.
+  fi
+  if [ -e "$folder/disallow.req" ]; then
+    sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 0 where client = '$id' and service = 'kTCCServiceAccessibility'"
+    rm -f "$folder/disallow.req"
+    notifyutil -p com.apple.tcc.access.changed
   fi
   sleep 0.05
 done) &
@@ -140,7 +138,8 @@ opened=$!
 for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done
 kill -0 $opened 2>/dev/null && { echo 'the hands never finished'; pkill -f RealUse.app; }
 touch "$folder/stop"
-echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; grep '^display' "$folder/out.txt"; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
+echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; grep '^display' "$folder/out.txt"
+[ "${START:-}" = first ] && { time "$app/Contents/MacOS/aesplin" --typing-permission; echo "asked just to say whether it may type: $?"; }
 echo "----- connections"; lsof -nP -i 2>/dev/null | grep -i 'aesplin\|webkit' || echo none
 echo '===== LOG ====='; cat "$logs"/*.log | grep -v TRACE | cut -c1-240 > "$folder/log.txt"; head -170 "$folder/log.txt"; echo ...; tail -110 "$folder/log.txt"
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done

@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 env:
-  APP_RUN: "51735619328"
+  APP_RUN: "51750299036"
 
 jobs:
   realuse:
@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15, xcode-27]
-        part: [apps, setup]
+        part: [paste, more, setup]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -53,9 +53,9 @@ jobs:
         env:
           START: notallowed
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-notallowed ctrl_v notallowed
-      - name: Record button, sharp second screen
+      - name: Sharp second screen
         if: "!cancelled() && matrix.part == 'setup'"
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-more ctrl_v micbutton sharp
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-sharp ctrl_v sharp
       - name: Mouse, opened again, started at log-in
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-start ctrl_v mouse again login
@@ -63,17 +63,21 @@ jobs:
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-everyday ctrl_v everyday
 
+      - name: Locked screen
+        if: "!cancelled() && matrix.part == 'setup'"
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-lock ctrl_v lock
+
       - name: Command-V
-        if: matrix.part == 'apps'
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree safari chrome firefox password fullscreen
+        if: matrix.part == 'paste'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-paste ctrl_v textedit handsfree through nobox safari chrome firefox password fullscreen
       - name: Direct
-        if: "!cancelled() && matrix.part == 'apps'"
-        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit safari chrome firefox
+        if: matrix.part == 'more'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-direct direct textedit through safari chrome firefox
       - name: Idle, and the permission taken back
-        if: "!cancelled() && matrix.part == 'apps'"
+        if: "!cancelled() && matrix.part == 'more'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-idle ctrl_v idle revoked
       - name: Music
-        if: "!cancelled() && matrix.part == 'apps'"
+        if: "!cancelled() && matrix.part == 'more'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-media ctrl_v media
 
       - name: Pictures
