@@ -267,6 +267,16 @@ pub fn send_paste_shift_insert(enigo: &mut Enigo, hold_ms: u64) -> Result<(), St
     Ok(())
 }
 
+/// Aesplin: presses Command + V and leaves Command down for `paste_tx`, which has
+/// to give the app the text meanwhile. `release_held_keys` lets go of it.
+#[cfg(target_os = "macos")]
+pub fn press_command_v(enigo: &mut Enigo) -> Result<(), String> {
+    enigo
+        .key(Key::Meta, enigo::Direction::Press)
+        .and_then(|()| enigo.key(macos::command_v_key(), enigo::Direction::Click))
+        .map_err(|e| format!("Failed to press Command-V: {e}"))
+}
+
 /// Aesplin: lets go of every key Aesplin is still holding down.
 pub fn release_held_keys(enigo: &mut Enigo) {
     for key in enigo.held().0 {
