@@ -12,7 +12,7 @@ permissions:
   actions: read
 
 env:
-  INSTALLER_RUN: "51731477931"
+  INSTALLER_RUN: "51755315541"
 
 jobs:
   try:
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: test/macos-desktop
+          ref: test/macos-realuse
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -80,3 +80,23 @@ jobs:
             n=$(basename "$f" .png)-$(basename "$(dirname "$(dirname "$f")")"); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
             base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
           done
+
+  # So that the person gets this very file: printed in three parts, and put
+  # together again where their files are.
+  print:
+    strategy:
+      matrix:
+        part: [0, 1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-mac-installer
+          path: dmg
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+      - run: |
+          cd dmg && ls -l && sha256sum *.dmg
+          split -n 3 -d -a 1 *.dmg part && sha256sum part*
+          base64 -w 8000 "part${{ matrix.part }}" | sed 's/^/DMG /'
