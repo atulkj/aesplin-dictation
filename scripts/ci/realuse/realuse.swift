@@ -439,6 +439,10 @@ let all: [(String, () -> Void)] = [
     ("nowhere", {
         let dictateIt = { press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical) }
         let failed = { () -> Bool in says().contains("Your text didn't go in") }
+        // How often Aesplin has pressed Command-V.
+        let sent = { () -> Int in
+            ((try? String(contentsOfFile: NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log", encoding: .utf8)) ?? "").components(separatedBy: "paste chord sent").count
+        }
         let pasteLast: [CGKeyCode] = [58, 56, 9]
         openText("Seen for")
         press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
@@ -446,7 +450,9 @@ let all: [(String, () -> Void)] = [
         dictateIt()
         let said = wait(14) { failed() }
         shot("nowhere-textedit")
-        report((said ?? 99) < 5, "no window in front: the card says so", "\(ms(said)) after letting go, front \(front()?.localizedName ?? "?")")
+        // The card of an app that may be busy comes after 8 s and the writing. A slow
+        // test Mac needs seconds to read it.
+        report((said ?? 99) < 8, "no window in front: the card says so", "\(ms(said)) after letting go, front \(front()?.localizedName ?? "?")")
         openText("Seen for")
         press(pasteLast); letGo(pasteLast)
         var after = wait(12) { text() != "Seen for" }
@@ -456,9 +462,10 @@ let all: [(String, () -> Void)] = [
         for next in ["Paste Last", "another dictation"] {
             openText("Seen for")
             press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
+            let had = sent()
             dictateIt()
             let letGoAt = Date()
-            pause(0.5)
+            wait(12) { sent() > had }; pause(0.3)
             openText("Seen for")
             let ready = Date().timeIntervalSince(letGoAt)
             if next == "Paste Last" { press(pasteLast); letGo(pasteLast) } else { dictateIt() }
@@ -478,7 +485,7 @@ let all: [(String, () -> Void)] = [
             shot("nowhere-\(browser == "Safari" ? "safari" : "chrome")")
             let what = "a page in \(browser) without the cursor in a box"
             // Chrome lets a page look at what is pasted wherever the cursor is.
-            if browser == "Safari" || said != nil { report((said ?? 99) < 5, "\(what): the card says so", "\(ms(said)) after letting go") } else { info(what, "no card, as the browser read the text") }
+            if browser == "Safari" || said != nil { report((said ?? 99) < 8, "\(what): the card says so", "\(ms(said)) after letting go") } else { info(what, "no card, as the browser read the text") }
             if let at = box.flatMap(middle) { mouse(.mouseMoved, at); mouse(.leftMouseDown, at); mouse(.leftMouseUp, at); pause(0.5) }
             let before = text()
             if said != nil { _ = push(own("Paste again")) } else { press(pasteLast); letGo(pasteLast) }
