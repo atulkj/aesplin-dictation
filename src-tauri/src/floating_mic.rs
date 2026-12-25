@@ -168,6 +168,8 @@ fn create(app: &AppHandle, saved: Option<FloatingMicPosition>) {
 
     match builder.build() {
         Ok(window) => {
+            #[cfg(target_os = "macos")]
+            crate::mac_panel::never_take_the_keyboard(&window);
             #[cfg(target_os = "linux")]
             if let Ok(gtk_window) = window.gtk_window() {
                 use gtk::prelude::GtkWindowExt;

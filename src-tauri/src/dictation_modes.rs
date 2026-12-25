@@ -41,9 +41,13 @@ use crate::settings::{get_settings, write_settings, AppSettings};
 pub const EVERYDAY_BINDING: &str = "transcribe_everyday";
 const MEDICAL_BINDING: &str = "transcribe";
 
-/// Everyday Dictation's default shortcut on Windows. It shares no chord with
-/// Medical Dictation's Ctrl + Windows.
-pub const EVERYDAY_SHORTCUT: &str = "alt+win";
+/// Everyday Dictation's default shortcut on Windows and Macs. It shares no chord
+/// with Medical Dictation's Ctrl + Windows, or Control + Command.
+pub const EVERYDAY_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "option+command"
+} else {
+    "alt+win"
+};
 /// The default before v0.5.0, which contained Ctrl + Windows.
 const OLD_EVERYDAY_SHORTCUT: &str = "ctrl+shift+win";
 
@@ -350,6 +354,8 @@ mod tests {
             settings.bindings[EVERYDAY_BINDING].current_binding,
             if cfg!(target_os = "windows") {
                 "alt+win"
+            } else if cfg!(target_os = "macos") {
+                "option+command"
             } else {
                 "ctrl+alt+e"
             }

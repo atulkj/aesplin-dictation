@@ -49,10 +49,31 @@ the folder can be copied to another computer. Because that folder travels, a
 portable copy keeps no dictations unless you change it in Settings → Privacy.
 The installer also offers a portable install on its second page.
 
+### Install (Mac)
+
+For macOS 15 or later, on Macs with an Apple or an Intel chip.
+
+1. Download `Aesplin-Dictation_x.y.z_mac.dmg` from the [Releases](../../releases)
+   page (or from a build's artifacts), open it, and drag Aesplin Dictation into
+   **Applications**.
+2. Open it from Applications and choose **Open**. If macOS says that it can't
+   check the app, that build is not signed with Apple yet: choose **Done**, then
+   go to **System Settings → Privacy & Security**, scroll down and choose **Open
+   Anyway**.
+3. Aesplin walks you through the same three steps as on Windows, and asks you to
+   allow two things: typing into other apps, and the microphone. macOS words the
+   first as controlling your Mac, and may ask for an administrator's password.
+   Without it a Mac lets no app hear a shortcut or type for you.
+
+To update, choose **Quit** in the menu of Aesplin's icon in the menu bar, then do
+steps 1 and 2 again and choose **Replace**. After a build that is not signed, macOS
+wants the permission to type once more. Aesplin's window says so and leads you
+there.
+
 ### Dictating
 
 - **Hold** the shortcut (default **Ctrl + Windows key**, the same as Wispr
-  Flow), speak, and let go. For longer dictation, **double-tap** it to keep
+  Flow, or **Control + Command** on a Mac), speak, and let go. For longer dictation, **double-tap** it to keep
   listening, then press it once to stop. A single quick tap does nothing.
   (Settings → Medical Dictation → Medical shortcut behaviour can switch to a
   single tap, hold only, or toggle.)
@@ -72,7 +93,8 @@ The installer also offers a portable install on its second page.
   **Dismiss** or dictate again. Aesplin can't always know: some apps ignore a
   paste without saying so. Always check that your words are there.
 - For letters and emails, turn on **Everyday Dictation** in Settings (Light
-  or Better) and use **Alt + Windows key**. It uses a general speech
+  or Better) and use **Alt + Windows key**, or **Option + Command** on a Mac.
+  It uses a general speech
   model, [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),
   that writes its own punctuation. It also follows spoken "comma",
   "question mark" and "new paragraph"; pause before "period", "colon" and
@@ -97,7 +119,8 @@ The installer also offers a portable install on its second page.
   computer, in case text went to the wrong window. Medical dictations aren't
   kept unless you change **Settings → Privacy → Keep Medical dictations**.
 - If a dictation went to the wrong place, click where it should go and press
-  **Alt + Shift + V** to paste it again, or right-click the floating
+  **Alt + Shift + V** (**Option + Shift + V** on a Mac) to paste it again, or
+  right-click the floating
   microphone and choose **Paste Last Dictation**. This works for 10 minutes,
   for the last dictation only (Settings → Putting text into other apps changes
   the shortcut).
@@ -113,13 +136,15 @@ The installer also offers a portable install on its second page.
   In **Recent**, select a word and choose **Add as replacement**.
 - If text doesn't appear in an app (some programs reached through Citrix
   ignore Ctrl+V), change **Settings → Putting text into other apps** to
-  **Paste with Shift+Insert** or **Direct**, which types the text instead.
+  **Paste with Shift+Insert** (not on a Mac) or **Direct**, which types the
+  text instead. On a Mac, choose **Direct** for Citrix and Remote Desktop,
+  where pasting may bring in what you copied before.
 
 ### Choosing microphones
 
 In **Settings → Microphone and sound**, list your microphones in the order you
-prefer. Aesplin uses the first one that is plugged in, and the Windows default
-when none is. Unplugging one doesn't change the list: plug it back in, and the
+prefer. Aesplin uses the first one that is plugged in, and the computer's
+default when none is. Unplugging one doesn't change the list: plug it back in, and the
 next dictation uses it again. While your first choice isn't in use, the
 **Dictate** tab says which microphone is.
 
@@ -170,6 +195,19 @@ while Dragon is running, close Dragon and try again.
 | Cursor position      | Off by default. With **Dot beside the cursor** on, it asks Windows, or the app through UI Automation, where the text cursor is while you dictate. It reads the position only, never the text, and nothing in password boxes.                                                                                                                                                                                                                                                        |
 | Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present.                                                                                                                                                                                                                                                                                                                                                  |
 
+On a Mac the same holds, except:
+
+| Question             | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install              | A disk image: drag the app to Applications. No services, drivers or system extensions.                                                                                                                                                                                                                                                                                                                                                            |
+| Permissions          | Two, which macOS asks for: the microphone, and controlling the computer (**Accessibility** in System Settings; **Device Control and Data Access**, later **System & App Protection Override**, on macOS 27). The second lets Aesplin hear its shortcut while another app is in front, paste or type, and read the few characters before the cursor to fit a dictation to them. It takes no screenshots and does not record what is typed.         |
+| Data kept on the Mac | Under `~/Library/Application Support/com.aesplin.dictation`, and logs under `~/Library/Logs/com.aesplin.dictation`. The model is in `~/.cache/huggingface`.                                                                                                                                                                                                                                                                                       |
+| Keyboard access      | Pastes with Command+V, or types the text if **Direct** is chosen.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Clipboard            | Dictated text is marked so clipboard histories skip it, and is kept off the user's other Apple devices (Universal Clipboard). What was copied before, if it was text or a picture, is put back a second after the app in front has read the text. Citrix and Remote Desktop may read it later than that, so use **Direct** for those. If no app reads the text, Aesplin says so within 3 seconds, or 8 for a busy app, and empties the clipboard. |
+| Media playback       | It asks macOS to pause and resume whatever the menu bar's Now Playing shows.                                                                                                                                                                                                                                                                                                                                                                      |
+| Cursor position      | Asked through Accessibility.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Hardware             | macOS 15 or later. Uses the graphics part of an Apple chip; runs on the processor of an Intel Mac.                                                                                                                                                                                                                                                                                                                                                |
+
 ---
 
 ## For developers
@@ -200,12 +238,14 @@ CMake, and on Windows the MSVC build tools and the Vulkan SDK.
 bun install
 bun run tauri dev                       # run in development
 bun run tauri build --bundles nsis      # Windows installer
+bun run tauri build --bundles dmg       # Mac installer
 cd src-tauri && cargo test --lib        # unit tests
 ```
 
-GitHub Actions builds the Windows installer on every push
-(`.github/workflows/windows.yml`); pushing a tag like `v0.1.0` attaches it to a
-draft release.
+GitHub Actions builds the Windows and Mac installers on every push
+(`windows.yml` and `macos.yml` in `.github/workflows/`); pushing a tag like
+`v0.1.0` attaches both to a draft release. The Mac one runs on Apple and Intel
+chips.
 
 ### Code signing
 
@@ -232,6 +272,23 @@ use is pinned to an exact commit. Signing does not remove SmartScreen's
 warning on day one: Windows builds reputation for the signed publisher as
 people download and run it.
 
+The Mac workflow signs the app and has Apple check it (notarization) once these
+secrets are set in the same place. They need an
+[Apple Developer Program](https://developer.apple.com/programs/) membership:
+
+| Secret                       | Value                                                                                                                                                                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`          | A [_Developer ID Application_ certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and its private key, exported as a `.p12` file, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of that file                                                                                                                                                                     |
+| `APPLE_API_KEY`              | The text of an [App Store Connect team key](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/) (the `.p8` file) with the _Developer_ role                 |
+| `APPLE_API_KEY_ID`           | That key's ID                                                                                                                                                                                 |
+| `APPLE_API_ISSUER_ID`        | The issuer ID, shown above the list of keys                                                                                                                                                   |
+
+As on Windows, only builds of `main` and of version tags are signed. Without the
+secrets the build is unsigned: macOS then asks before opening the app the first
+time, and wants its permission again after every update. The certificate lasts a
+year, and a new one from the same membership keeps the permission.
+
 ## Code signing policy
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/),
@@ -245,7 +302,7 @@ source, are signed, and each release is approved by hand before signing.
 
 **Privacy:** Aesplin will not transfer any information to other networked
 systems unless specifically requested by the user. Dictation is transcribed on
-the PC. The only network use is downloading the speech models the user chooses,
+the computer. The only network use is downloading the speech models the user chooses,
 from Hugging Face ([privacy policy](https://huggingface.co/privacy)) or its mirror, and, if
 Windows lacks it, Microsoft's WebView2 component during installation
 ([privacy statement](https://privacy.microsoft.com/privacystatement)). See

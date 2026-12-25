@@ -28,7 +28,9 @@ use std::time::Duration;
 use log::warn;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 use crate::floating_mic;
 use crate::notices::{self, Notice, NoticeCode, NoticeSource};
@@ -206,8 +208,10 @@ pub fn follow_mic(app: &AppHandle) {
     }
     if let Some(window) = app.get_webview_window(LABEL) {
         if window.is_visible().unwrap_or(false) {
-            if let Ok(size) = window.outer_size() {
-                move_beside_mic(app, &window, |_| (size.width as i32, size.height as i32));
+            if let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) {
+                // The microphone may be on a screen with another scale by now.
+                let size: LogicalSize<f64> = size.to_logical(scale);
+                move_beside_mic(app, &window, |scale| size.to_physical::<i32>(scale).into());
             }
         }
     }
@@ -243,6 +247,8 @@ fn create(app: &AppHandle) {
     }
 
     match builder.build() {
+        #[cfg(target_os = "macos")]
+        Ok(window) => crate::mac_panel::never_take_the_keyboard(&window),
         #[cfg(target_os = "linux")]
         Ok(window) => {
             if let Ok(gtk_window) = window.gtk_window() {
@@ -250,7 +256,7 @@ fn create(app: &AppHandle) {
                 gtk_window.set_focus_on_map(false);
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
         Ok(_) => {}
         Err(e) => warn!("Could not create the card: {e}"),
     }
@@ -317,13 +323,14 @@ fn move_beside_mic(
             width: size.0,
             height: size.1,
         },
+        scale,
     );
     Some(())
 }
 
 /// Tauri's own `show` activates the window on Windows.
 #[cfg(target_os = "windows")]
-fn show_window(window: &WebviewWindow, to: Rect) {
+fn show_window(window: &WebviewWindow, to: Rect, _scale: f64) {
     if let Ok(hwnd) = window.hwnd() {
         // Twice: moving to a screen with another scale resizes the window.
         for _ in 0..2 {
@@ -366,10 +373,16 @@ fn hide_window(window: &WebviewWindow) {
     }
 }
 
+/// `scale` is that of the microphone's screen. A Mac would take pixels for those
+/// of the screen that the card was on last.
 #[cfg(not(target_os = "windows"))]
-fn show_window(window: &WebviewWindow, to: Rect) {
-    let _ = window.set_size(tauri::PhysicalSize::new(to.width, to.height));
-    let _ = window.set_position(tauri::PhysicalPosition::new(to.x, to.y));
+fn show_window(window: &WebviewWindow, to: Rect, scale: f64) {
+    let points = |pixels: i32| f64::from(pixels) / scale;
+    let _ = window.set_size(LogicalSize::new(points(to.width), points(to.height)));
+    let _ = window.set_position(tauri::LogicalPosition::new(points(to.x), points(to.y)));
+    #[cfg(target_os = "macos")]
+    crate::mac_panel::show(window);
+    #[cfg(not(target_os = "macos"))]
     let _ = window.show();
 }
 

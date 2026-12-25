@@ -1,4 +1,5 @@
-//! Aesplin: the Direct paste method on Windows, typed one key at a time.
+//! Aesplin: the Direct paste method on Windows and Macs, typed one key at a
+//! time (`mac_typing` presses the keys on a Mac).
 //!
 //! Handy types the whole dictation as one burst of input. Apps reached through
 //! Citrix or Remote Desktop can drop or reorder keys that arrive that fast, so

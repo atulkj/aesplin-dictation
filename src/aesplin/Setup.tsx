@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { platform } from "@tauri-apps/plugin-os";
+import { requestMicrophonePermission } from "tauri-plugin-macos-permissions-api";
 import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { MicrophoneDropdown } from "@/components/settings/MicrophoneSelector";
@@ -9,6 +10,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
 import { Brand } from "./Brand";
+import { TypingPermissionCard, useTypingPermission } from "./TypingPermission";
 import { isMedasrModel, MODEL_ID, S, TERMS_URL } from "./strings";
 
 type Step = "welcome" | "download" | "try";
@@ -111,6 +113,8 @@ const Download: React.FC<{ onBack: () => void; onNext: () => void }> = ({
   const [failed, setFailed] = useState(false);
   const [slow, setSlow] = useState(false);
   const started = useRef(false);
+  const typing = useTypingPermission();
+  const mayType = typing === "allowed";
 
   const modelsLoading = useModelStore((s) => s.loading);
   const info = models.find((m) => m.id === MODEL_ID);
@@ -195,14 +199,21 @@ const Download: React.FC<{ onBack: () => void; onNext: () => void }> = ({
         )}
       </Card>
       <MicrophoneCard />
+      {platform() === "macos" && <TypingPermissionCard permission={typing} />}
       <div className="flex justify-between">
         <Button variant="ghost" onClick={onBack}>
           {S.setup.back}
         </Button>
         <Button
           size="lg"
-          disabled={!downloaded}
-          title={downloaded ? undefined : S.setup.waitForDownload}
+          disabled={!downloaded || !mayType}
+          title={
+            !downloaded
+              ? S.setup.waitForDownload
+              : !mayType
+                ? S.setup.waitForTyping
+                : undefined
+          }
           onClick={onNext}
         >
           {S.setup.continue}
@@ -214,12 +225,16 @@ const Download: React.FC<{ onBack: () => void; onNext: () => void }> = ({
 
 const MicrophoneCard: React.FC = () => {
   const [blocked, setBlocked] = useState(false);
-  const isWindows = platform() === "windows";
+  const os = platform();
   const { refreshAudioDevices } = useSettings();
 
   const check = async () => {
-    if (!isWindows) return;
     try {
+      if (os === "macos") {
+        setBlocked(await commands.macMicrophoneBlocked());
+        return;
+      }
+      if (os !== "windows") return;
       const status = await commands.getWindowsMicrophonePermissionStatus();
       setBlocked(status.supported && status.overall_access === "denied");
     } catch {
@@ -228,8 +243,12 @@ const MicrophoneCard: React.FC = () => {
   };
 
   useEffect(() => {
+    // A Mac asks once, and its answer brings this window back to the front.
+    if (os === "macos") requestMicrophonePermission();
     check();
     refreshAudioDevices();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
   }, []);
 
   return (
@@ -268,10 +287,7 @@ const TryIt: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 
   // The shortcut has to work here already, so the user can try it.
   useEffect(() => {
-    Promise.all([
-      commands.initializeEnigo(),
-      commands.initializeShortcuts(),
-    ]).catch((e) => console.warn("Failed to initialize shortcuts:", e));
+    commands.startInput();
     boxRef.current?.focus();
   }, []);
 

@@ -164,6 +164,11 @@ pub fn get_current_theme(app: &AppHandle) -> AppTheme {
     if cfg!(target_os = "linux") {
         // On Linux, always use the colored theme
         AppTheme::Colored
+    } else if cfg!(target_os = "macos") {
+        // Aesplin: a Mac colours the icon itself, and both have the same shape.
+        // Asking its window would wait until a menu of Aesplin's is closed, and a
+        // dictation started meanwhile would record nothing.
+        AppTheme::Dark
     } else {
         // On Windows the tray icon sits on the taskbar, which follows the
         // *system* theme (SystemUsesLightTheme), not the app theme. With the

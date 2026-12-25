@@ -12,6 +12,7 @@ import { MuteWhileRecording } from "@/components/settings/MuteWhileRecording";
 import { ShowOverlay } from "@/components/settings/ShowOverlay";
 import { AutostartToggle } from "@/components/settings/AutostartToggle";
 import { StartHidden } from "@/components/settings/StartHidden";
+import SecureInputWarning from "@/components/SecureInputWarning";
 import { useSettings } from "@/hooks/useSettings";
 import { useOsType } from "@/hooks/useOsType";
 import { useModelStore } from "@/stores/modelStore";
@@ -25,6 +26,7 @@ import { EverydaySettings } from "./EverydaySettings";
 import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
 import { CommandToggle } from "./CommandToggle";
 import { AutoTextTab } from "./AutoTextTab";
+import { TypingPermissionCard } from "./TypingPermission";
 import { useDictationStatus, type Status } from "./useDictationStatus";
 import {
   behaviourText,
@@ -47,7 +49,7 @@ export const MainWindow: React.FC = () => {
   const [tab, setTab] = useState<Tab>("dictate");
   // A word chosen in Recent with "Add as replacement".
   const [replacementFrom, setReplacementFrom] = useState("");
-  const { status, modelDownloaded } = useDictationStatus();
+  const { status, modelDownloaded, typing } = useDictationStatus();
   const currentModel = useModelStore((s) => s.currentModel);
   const selectModel = useModelStore((s) => s.selectModel);
 
@@ -104,6 +106,10 @@ export const MainWindow: React.FC = () => {
       </nav>
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-[640px] mx-auto p-5 flex flex-col gap-5">
+          {status === "not_allowed" && (
+            <TypingPermissionCard permission={typing} />
+          )}
+          <SecureInputWarning />
           {tab === "dictate" && (
             <DictateTab
               status={status}
@@ -130,6 +136,7 @@ export const MainWindow: React.FC = () => {
 
 const STATUS_STYLE: Record<Status, { text: string; dot: string }> = {
   ready: { text: S.status.ready, dot: "bg-moss" },
+  not_allowed: { text: S.status.notAllowed, dot: "bg-warning" },
   recording: { text: S.status.recording, dot: "bg-error animate-pulse" },
   transcribing: {
     text: S.status.transcribing,
