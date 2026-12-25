@@ -33,6 +33,8 @@ mod mac_dot;
 #[cfg(target_os = "macos")]
 mod mac_panel;
 #[cfg(target_os = "macos")]
+mod mac_shortcuts;
+#[cfg(target_os = "macos")]
 mod mac_typing;
 mod managers;
 mod media_pause;

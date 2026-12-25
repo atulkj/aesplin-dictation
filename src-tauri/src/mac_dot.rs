@@ -4,6 +4,8 @@
 //! - Every app is asked where its cursor is through Accessibility, since macOS
 //!   keeps no record of its own. An app is left alone for four times as long as
 //!   its last answer took, so following the cursor never slows it down.
+//! - The second answer that is `TOO_SLOW` is the last one asked for in that
+//!   dictation. An app that was only just opened is always slow to begin with.
 //! - One thread asks, so an app that hangs holds up nothing else. The dot's
 //!   window belongs to the main thread, as every window on a Mac does.
 
@@ -76,7 +78,7 @@ pub fn switch(app: &AppHandle, on: bool) {
 fn run(app: &AppHandle, messages: Receiver<Msg>) {
     let mut state = Light::Ready;
     let mut stopped = Instant::now();
-    let mut gave_up = false;
+    let mut slow_answers = 0;
     let mut pause = FOLLOW_EVERY;
     let mut spot = None;
     let mut shown = None;
@@ -90,7 +92,7 @@ fn run(app: &AppHandle, messages: Receiver<Msg>) {
         match message {
             Ok(Msg::State(new)) => {
                 if new == Light::GettingReady {
-                    gave_up = false;
+                    slow_answers = 0;
                 }
                 stopped = Instant::now();
                 state = new;
@@ -113,12 +115,12 @@ fn run(app: &AppHandle, messages: Receiver<Msg>) {
             }
             _ => {
                 let asked = Instant::now();
-                spot = if gave_up { None } else { find() };
+                spot = if slow_answers < 2 { find() } else { None };
                 let took = asked.elapsed();
                 pause = pause.max(took * 4);
                 if took >= TOO_SLOW {
-                    gave_up = true;
-                    spot = None;
+                    debug!("The app in front took {took:?} to say where its cursor is");
+                    slow_answers += 1;
                 }
             }
         }

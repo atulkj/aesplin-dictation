@@ -4,8 +4,10 @@
 //! - The app is asked itself, never the system as a whole. From macOS 27.3 the
 //!   system doesn't answer unless Aesplin may control every app.
 //! - A browser describes its pages only once something has asked it to, so the
-//!   first question to it goes unanswered (see `caret_context::wake`). Chrome
-//!   and the apps built on it say where the text is only when asked for more.
+//!   first question to it goes unanswered (see `caret_context::wake`). Firefox
+//!   waits to be asked for its role, and then describes a text box from the next
+//!   time a person goes to one. Chrome and the apps built on it say where the
+//!   text is only when asked for more.
 //! - A busy app can take `ANSWER_WITHIN` for each question, so none of this may
 //!   run on the main thread.
 //!
@@ -217,6 +219,7 @@ impl FrontWindow {
 
 /// The text box that the cursor is in. `None` for a password box.
 fn text_box(app: &Element) -> Option<Element> {
+    let _ = app.get("AXRole"); // What Firefox waits for.
     let focused = Element::new(app.get("AXFocusedUIElement").ok()?);
     let password = focused.text("AXSubrole").as_deref() == Some("AXSecureTextField");
     (!password).then_some(focused)
@@ -246,13 +249,16 @@ pub fn cursor() -> Option<(CGRect, CGRect)> {
     if !text_box.can_change("AXValue") {
         return None; // A web page or document that is only being read.
     }
-    let at = text_box.plain::<CFRange>("AXSelectedTextRange")?.location;
+    let selected = text_box.plain::<CFRange>("AXSelectedTextRange")?;
+    let at = selected.location;
     let place = |location, length| {
         unwrap(&*text_box.about("AXBoundsForRange", &*range(location, length)?)?)
     };
     let marked = || {
         let cursor = text_box.get("AXSelectedTextMarkerRange").ok()?;
-        unwrap(&*text_box.about("AXBoundsForTextMarkerRange", &cursor)?)
+        let place: CGRect = unwrap(&*text_box.about("AXBoundsForTextMarkerRange", &cursor)?)?;
+        // For a cursor beside a paragraph, Chrome gives the whole paragraph.
+        (selected.length > 0 || place.size.width < place.size.height).then_some(place)
     };
     let caret = Places {
         marked: marked(),
