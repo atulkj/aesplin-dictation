@@ -22,7 +22,7 @@ final class Box: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(item)
         }
         menu.items[1].submenu?.addItem(
-            withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+            withTitle: "Paste", action: #selector(pasteWhenReady(_:)), keyEquivalent: "v")
         NSApp.mainMenu = menu
 
         let scroll = NSTextView.scrollableTextView()
@@ -44,6 +44,14 @@ final class Box: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowDidResignKey(_: Notification) { deactivated += 1 }
+
+    /// Pastes, once it has been busy for the milliseconds that the self-test
+    /// wrote in "busy", as a big record or a slow web page is.
+    @objc func pasteWhenReady(_ sender: Any?) {
+        let busy = try? String(contentsOfFile: folder + "/busy", encoding: .utf8)
+        usleep(UInt32(busy ?? "0")! * 1000)
+        text.paste(sender)
+    }
 
     func write() {
         n += 1

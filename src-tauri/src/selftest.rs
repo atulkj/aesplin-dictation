@@ -639,6 +639,20 @@ impl Test {
         }
         self.shot("02-pasted-lines-direct");
         let _ = self.paste_method("ctrl_v");
+        self.check(
+            "paste last, Command-V: into an app that is busy",
+            40,
+            |test| {
+                let busy = test.folder.join("busy");
+                std::fs::write(&busy, "800").map_err(|e| e.to_string())?;
+                let pasted =
+                    test.pastes("Seen for", CHEST_PAIN, "Seen for the chest pain. ", |app| {
+                        paste_last::paste(app, false)
+                    });
+                let _ = std::fs::remove_file(busy);
+                pasted
+            },
+        );
         self.info(
             "how the text before the cursor was read",
             format!("{:?}", self.log_lines("Text before the cursor gives")),
