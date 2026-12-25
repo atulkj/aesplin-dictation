@@ -18,24 +18,27 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  # The run of macos.yml that built the app.
+  INSTALLER_RUN: "51794751929"
 
 jobs:
   standin:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: "./src-tauri -> target"
-          key: macos-universal
-          cache-on-failure: true
+          name: Aesplin-mac-installer
+          path: built
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
       - name: Take the steps out of macos.yml
         run: |
           cat > /tmp/step.rb <<'X'
@@ -43,13 +46,16 @@ jobs:
           step = YAML.load_file(".github/workflows/macos.yml")["jobs"]["build"]["steps"].find { |s| s["name"] == ARGV[0] }
           puts step["run"]
           X
-          ruby /tmp/step.rb "Build the app" > /tmp/build.sh
           ruby /tmp/step.rb "Make the installer" > /tmp/unsigned.sh
           ruby /tmp/step.rb "Make the installer, signed and checked by Apple" > /tmp/signed.sh
-          tail -n +1 /tmp/build.sh /tmp/unsigned.sh /tmp/signed.sh
+          tail -n +1 /tmp/unsigned.sh /tmp/signed.sh
       - run: bun install --frozen-lockfile
-      - name: Build the app
-        run: bash -e /tmp/build.sh
+      - name: Put the app that macos.yml built where Tauri leaves it
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/mounted built/*.dmg
+          mkdir -p src-tauri/target/universal-apple-darwin/release dist
+          cp /tmp/mounted/*.app/Contents/MacOS/aesplin src-tauri/target/universal-apple-darwin/release/
+          hdiutil detach -quiet /tmp/mounted; lipo -info src-tauri/target/universal-apple-darwin/release/aesplin
       - name: Make the installer, unsigned
         run: |
           bash -e /tmp/unsigned.sh
@@ -108,6 +114,7 @@ jobs:
           security list-keychains; ls ~/Library/Keychains
 
   first-open:
+    if: contains(github.event.head_commit.message, 'first opening')
     strategy:
       fail-fast: false
       matrix:
