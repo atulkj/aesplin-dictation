@@ -53,7 +53,7 @@ fn with_enigo<T: Send + 'static>(
         .map_err(|_| "Main thread dropped the input request".to_string())?
 }
 
-#[cfg_attr(target_os = "windows", allow(unreachable_code))] // Aesplin: see below
+#[cfg_attr(not(target_os = "linux"), allow(unreachable_code))] // Aesplin: see below
 fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if is_wayland() && is_wl_copy_available() {
@@ -62,7 +62,7 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
     }
 
     // Aesplin: keep dictated text out of clipboard history and cloud sync.
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
         let _ = app_handle;
         return crate::privacy::write_clipboard_text(text);
@@ -93,12 +93,14 @@ fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
     }
 }
 
-/// Windows counts every change to the clipboard.
-fn clipboard_changes() -> u32 {
+/// Windows and macOS count every change to the clipboard.
+fn clipboard_changes() -> isize {
     #[cfg(target_os = "windows")]
     // SAFETY: it only reads the count.
-    return unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() };
-    #[cfg(not(target_os = "windows"))]
+    return unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() } as isize;
+    #[cfg(target_os = "macos")]
+    return objc2_app_kit::NSPasteboard::generalPasteboard().changeCount();
+    #[cfg(target_os = "linux")]
     0
 }
 
@@ -854,7 +856,7 @@ fn paste_via_external_script(text: &str, script_path: &str) -> Result<(), String
 }
 
 /// Types text directly by simulating individual key presses.
-#[cfg_attr(target_os = "windows", allow(unreachable_code))] // Aesplin: see below
+#[cfg_attr(not(target_os = "linux"), allow(unreachable_code))] // Aesplin: see below
 fn paste_direct(
     text: &str,
     app_handle: &AppHandle,
@@ -871,6 +873,9 @@ fn paste_direct(
     // Aesplin: type one key at a time with a short pause, so Citrix and Remote
     // Desktop keep up (Handy sends the whole text in one burst), and stop if
     // another window comes to the front.
+    #[cfg(target_os = "macos")]
+    return crate::mac_typing::type_into_front(app_handle, text);
+
     #[cfg(target_os = "windows")]
     let window = crate::direct_typing::foreground_window();
     #[cfg(target_os = "windows")]

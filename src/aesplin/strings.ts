@@ -1,6 +1,7 @@
 // Every piece of Aesplin's own interface text, in one place.
 // (Reused Handy components keep their strings in src/i18n/locales/en.)
 
+import { platform } from "@tauri-apps/plugin-os";
 import type {
   CardButton,
   CardText,
@@ -9,6 +10,7 @@ import type {
 } from "@/bindings";
 
 export const APP_NAME = "Aesplin Dictation";
+const ON_A_MAC = platform() === "macos";
 /** MedASR's id in the model catalog: "{HF repo}/{default file}". */
 export const MODEL_ID = "handy-computer/medasr-gguf/medasr-Q8_0.gguf";
 const MEDASR_REPO = "handy-computer/medasr-gguf/";
@@ -80,11 +82,13 @@ export const S = {
     microphoneTitle: "Choose your microphone",
     microphoneHint:
       "Use the microphone you dictate with. A headset or dictation microphone works best.",
-    micBlocked:
-      "Windows is blocking microphone access for desktop apps. Turn on “Let desktop apps access your microphone”, then come back.",
+    micBlocked: ON_A_MAC
+      ? `Your Mac is keeping the microphone from ${APP_NAME}. Turn on ${APP_NAME} in the settings, then come back.`
+      : "Windows is blocking microphone access for desktop apps. Turn on “Let desktop apps access your microphone”, then come back.",
     openMicSettings: "Open microphone settings",
     checkAgain: "Check again",
     waitForDownload: "Continue once the download finishes",
+    waitForTyping: `Continue once ${APP_NAME} is allowed to type`,
 
     tryTitle: "Try it",
     tryIntro:
@@ -94,12 +98,24 @@ export const S = {
     tryPlaceholder: "Your words will appear here…",
     tapNote:
       "For longer dictation, double-tap the shortcut to keep listening, then press it once to stop.",
-    autostart: `Start ${APP_NAME} when I sign in to Windows`,
+    autostart: `Start ${APP_NAME} when I ${ON_A_MAC ? "log in to this Mac" : "sign in to Windows"}`,
     finish: "Finish",
+  },
+
+  /** Only on a Mac, which asks before an app may do this. */
+  typing: {
+    title: `Let ${APP_NAME} type for you`,
+    why: "Your Mac asks for your permission before an app may type into other apps, or hear its shortcut while you use them.",
+    steps: `Open the settings, then turn on the switch beside ${APP_NAME}.`,
+    stepsChoosingApps: `Open the settings and go to System & App Protection Override. Click +, choose ${APP_NAME}, then “Override System Protections”. With “Choose Apps” the shortcut doesn't work.`,
+    someApps: `${APP_NAME} is allowed only in the apps you chose, so its shortcut doesn't work. In System & App Protection Override, change it to “Override System Protections”.`,
+    open: "Open the settings",
+    allowed: "Allowed",
   },
 
   status: {
     ready: "Ready to dictate",
+    notAllowed: "Not allowed to type yet",
     recording: "Listening…",
     transcribing: "Writing…",
     loading: "Loading MedASR…",
@@ -216,7 +232,7 @@ export const S = {
 
   pasteMethod: {
     title: {
-      ctrl_v: "Paste with Ctrl+V",
+      ctrl_v: `Paste with ${ON_A_MAC ? "Command-V" : "Ctrl+V"}`,
       shift_insert: "Paste with Shift+Insert",
       direct: "Direct",
     },
@@ -234,7 +250,7 @@ export const S = {
   microphones: {
     title: "Microphones, in order",
     note: "Aesplin uses the first one that is plugged in.",
-    windowsDefault: "Windows default",
+    systemDefault: ON_A_MAC ? "Your Mac's default" : "Windows default",
     alwaysLast: "Always last",
     states: {
       in_use: "In use",
@@ -247,11 +263,10 @@ export const S = {
     remove: (name: string) => `Remove ${name}`,
     add: "Add a microphone",
     noneToAdd: "No other microphone is plugged in.",
-    cantList:
-      "Windows couldn't say which microphones are plugged in. Try again in a moment.",
+    cantList: `${ON_A_MAC ? "Your Mac" : "Windows"} couldn't say which microphones are plugged in. Try again in a moment.`,
     noMicrophone: "No microphone is plugged in.",
     usingInstead: (used: string | null, first: string, pluggedIn: boolean) =>
-      `Using ${used ?? "the Windows default microphone"}. ${first} ${pluggedIn ? "couldn't be opened" : "isn't plugged in"}.`,
+      `Using ${used ?? `${ON_A_MAC ? "your Mac's" : "the Windows"} default microphone`}. ${first} ${pluggedIn ? "couldn't be opened" : "isn't plugged in"}.`,
   },
 
   floatingMic: {
@@ -437,7 +452,9 @@ const CARDS: Record<
   },
   PasteBlockedElevated: {
     title: "Your text didn't go in",
-    sentence: `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
+    sentence: ON_A_MAC
+      ? `Your Mac isn't letting ${APP_NAME} type. Open ${APP_NAME} to allow it, then paste it again.`
+      : `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
   },
   TypingStopped: {
     title: "Only part went in",
@@ -471,8 +488,7 @@ const CARDS: Record<
   },
   MicPermissionDenied: {
     title: "The microphone is blocked",
-    sentence:
-      "Allow it in Windows Settings, under Privacy & security, Microphone.",
+    sentence: `Allow it in ${ON_A_MAC ? "System Settings, under Privacy & Security" : "Windows Settings, under Privacy & security"}, Microphone.`,
   },
   RecordingFailed: {
     title: "Recording didn't start",
@@ -492,7 +508,8 @@ const CARDS: Record<
   },
   TranscriptionOutOfMemory: {
     title: "Your dictation wasn't written",
-    sentence: "This PC ran out of memory. Close some programs, then try again.",
+    sentence:
+      "This computer ran out of memory. Close some programs, then try again.",
   },
 };
 
@@ -543,11 +560,9 @@ export const behaviourText = (activation: ShortcutActivation) =>
 /** The microphone button's own behaviours. Double-tap is left out: one
  * press of a button already means "start". */
 /** The ways of putting text into other apps that Settings offers, in order. */
-export const PASTE_METHODS = [
-  "ctrl_v",
-  "shift_insert",
-  "direct",
-] as const satisfies readonly PasteMethod[];
+export const PASTE_METHODS = (
+  ["ctrl_v", "shift_insert", "direct"] as const satisfies readonly PasteMethod[]
+).filter((method) => !(ON_A_MAC && method === "shift_insert"));
 
 export const MIC_BUTTON_BEHAVIOURS: {
   value: ShortcutActivation;

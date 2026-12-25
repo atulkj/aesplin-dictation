@@ -1040,7 +1040,7 @@ pub fn get_default_settings() -> AppSettings {
     #[cfg(target_os = "windows")]
     let default_shortcut = "ctrl+win";
     #[cfg(target_os = "macos")]
-    let default_shortcut = "option+space";
+    let default_shortcut = "ctrl+command"; // The same two keys on a Mac.
     #[cfg(target_os = "linux")]
     let default_shortcut = "ctrl+alt+space";
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
@@ -1078,9 +1078,9 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
     // Aesplin: Everyday Dictation (see `dictation_modes`).
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let default_everyday_shortcut = crate::dictation_modes::EVERYDAY_SHORTCUT;
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
     let default_everyday_shortcut = "ctrl+alt+e";
     bindings.insert(
         crate::dictation_modes::EVERYDAY_BINDING.to_string(),

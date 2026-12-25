@@ -28,10 +28,7 @@ function App() {
   useEffect(() => {
     if (view !== "main" || initialized.current) return;
     initialized.current = true;
-    Promise.all([
-      commands.initializeEnigo(),
-      commands.initializeShortcuts(),
-    ]).catch((e) => console.warn("Failed to initialize:", e));
+    commands.startInput();
     refreshAudioDevices();
   }, [view, refreshAudioDevices]);
 

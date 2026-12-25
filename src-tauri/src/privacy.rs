@@ -214,6 +214,32 @@ pub fn write_clipboard_text(text: &str) -> Result<(), String> {
         .map_err(|e| format!("Failed to write to clipboard: {}", e))
 }
 
+/// Puts `text` on this Mac's clipboard, kept out of clipboard history and off
+/// the doctor's other Apple devices.
+#[cfg(target_os = "macos")]
+pub fn write_clipboard_text(text: &str) -> Result<(), String> {
+    use objc2_app_kit::{NSPasteboard, NSPasteboardContentsOptions, NSPasteboardTypeString};
+    use objc2_foundation::NSString;
+
+    /// What clipboard histories look for before they keep a copy, as agreed on
+    /// nspasteboard.org. macOS's own looks for the second.
+    const DO_NOT_KEEP: [&str; 2] = [
+        "org.nspasteboard.TransientType",
+        "org.nspasteboard.ConcealedType",
+    ];
+    let clipboard = NSPasteboard::generalPasteboard();
+    clipboard.prepareForNewContentsWithOptions(NSPasteboardContentsOptions::CurrentHostOnly);
+    for mark in DO_NOT_KEEP {
+        clipboard.setString_forType(&NSString::new(), &NSString::from_str(mark));
+    }
+    // SAFETY: the type's name is a constant.
+    let written =
+        clipboard.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString });
+    written
+        .then_some(())
+        .ok_or_else(|| "Failed to write to clipboard".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

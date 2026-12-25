@@ -137,7 +137,13 @@ pub fn foreground_window_is_elevated() -> bool {
         integrity_blocks_input(foreground, ours)
     }
 
-    #[cfg(not(target_os = "windows"))]
+    // Aesplin: or an app that macOS doesn't let Aesplin control.
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac_ax::front_app_is_off_limits()
+    }
+
+    #[cfg(target_os = "linux")]
     {
         false
     }

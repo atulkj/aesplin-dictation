@@ -45,7 +45,7 @@ pub fn state_changed(app: &AppHandle, from: &RecordingState, to: &RecordingState
         }
         _ => return,
     };
-    if !cfg!(windows) {
+    if cfg!(target_os = "linux") {
         return;
     }
     let worker = match event {

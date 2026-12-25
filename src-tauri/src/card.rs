@@ -243,6 +243,8 @@ fn create(app: &AppHandle) {
     }
 
     match builder.build() {
+        #[cfg(target_os = "macos")]
+        Ok(window) => crate::mac_panel::never_take_the_keyboard(&window),
         #[cfg(target_os = "linux")]
         Ok(window) => {
             if let Ok(gtk_window) = window.gtk_window() {
@@ -250,7 +252,7 @@ fn create(app: &AppHandle) {
                 gtk_window.set_focus_on_map(false);
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
         Ok(_) => {}
         Err(e) => warn!("Could not create the card: {e}"),
     }
@@ -370,6 +372,9 @@ fn hide_window(window: &WebviewWindow) {
 fn show_window(window: &WebviewWindow, to: Rect) {
     let _ = window.set_size(tauri::PhysicalSize::new(to.width, to.height));
     let _ = window.set_position(tauri::PhysicalPosition::new(to.x, to.y));
+    #[cfg(target_os = "macos")]
+    crate::mac_panel::show(window);
+    #[cfg(not(target_os = "macos"))]
     let _ = window.show();
 }
 
