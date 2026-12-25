@@ -199,6 +199,62 @@ jobs:
             rm -f /tmp/one-*.pem
           done
 
+  blocked:
+    if: contains(github.event.head_commit.message, 'where the button is')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-mac-installer
+          path: built
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+      - name: Where macOS shows the app that it blocked
+        run: |
+          set +e
+          mkdir -p /tmp/shots; sw_vers
+          mark() { xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$1"; }
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/mounted built/*.dmg
+          cp -R /tmp/mounted/*.app /Applications/; mark "/Applications/Aesplin Dictation.app"
+          open "/Applications/Aesplin Dictation.app" & sleep 12; screencapture -x /tmp/shots/a-message.png
+          # Puts the message away without answering it.
+          killall CoreServicesUIAgent; sleep 2
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 12
+          screencapture -x /tmp/shots/b-security.png
+          cat > /tmp/window.swift <<'X'
+          import AppKit
+          import ApplicationServices
+          let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first!
+          let ax = AXUIElementCreateApplication(app.processIdentifier)
+          func get(_ e: AXUIElement, _ a: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
+          func walk(_ e: AXUIElement, _ depth: Int) {
+              let role = get(e, "AXRole") as? String ?? "?"
+              let words = ["AXTitle", "AXValue", "AXDescription"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }.joined(separator: " / ")
+              var frame = CGRect.zero
+              if let f = get(e, "AXFrame") { AXValueGetValue(f as! AXValue, .cgRect, &frame) }
+              if !words.isEmpty { print("AX", String(repeating: " ", count: depth), role, words.prefix(140), frame) }
+              for c in (get(e, "AXChildren") as? [AXUIElement]) ?? [] { walk(c, depth + 1) }
+          }
+          print("trusted", AXIsProcessTrusted())
+          walk(ax, 0)
+          X
+          swiftc /tmp/window.swift -o /tmp/window && /tmp/window
+          hdiutil detach -quiet /tmp/mounted; exit 0
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/shots/*.png; do
+            n=$(basename "$f" .png); sips -Z 1600 -s format jpeg -s formatOptions 70 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
+          done
+
   first-open:
     if: contains(github.event.head_commit.message, 'first opening')
     strategy:
