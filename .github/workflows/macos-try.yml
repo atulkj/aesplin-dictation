@@ -14,14 +14,14 @@ permissions:
   actions: read
 
 env:
-  INSTALLER_RUN: "51772844402"
+  INSTALLER_RUN: "51794751929"
 
 jobs:
   try:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel, macos-26, macos-15, xcode-27]
+        os: [macos-15-intel, macos-26, macos-15, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
