@@ -195,7 +195,7 @@ jobs:
             security find-certificate -a -p "$k" 2>/dev/null > /tmp/all.pem
             awk '/BEGIN/{n++} {print > sprintf("/tmp/one-%03d.pem", n)}' /tmp/all.pem
             for f in /tmp/one-*.pem; do
-              /usr/bin/openssl x509 -in "$f" -noout -subject -issuer -enddate -fingerprint -sha256 2>/dev/null | tr '\n' '|' | grep -E "Developer ID|Apple Root CA" ; done
+              /usr/bin/openssl x509 -in "$f" -noout -subject -issuer -enddate -fingerprint -sha256 2>/dev/null | tr '\n' '|' | grep -E "Developer ID|Apple Root CA" && echo || true; done
             rm -f /tmp/one-*.pem
           done
 
