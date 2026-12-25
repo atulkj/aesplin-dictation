@@ -8,7 +8,7 @@ name: macOS installer
 
 on:
   push:
-    branches: [main, test/macos-installer]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -83,64 +83,21 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib
 
-  # TEMPORARY, never merged: opens the installer as a person would, and dictates.
-  try:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15, xcode-27, macos-26-intel, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      OS: ${{ matrix.os }}
+  # Only this small job may write to the repository, and only for a version tag.
+  release:
+    needs: [build, tests]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: test/macos-desktop
-          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Aesplin-mac-installer
-          path: dmg
-      - name: Open it as downloaded
-        run: |
-          shot() { screencapture -x /tmp/$1.png && sips -Z 1024 -s format jpeg -s formatOptions 50 /tmp/$1.png --out /tmp/$1.jpg >/dev/null; base64 -i /tmp/$1.jpg | fold -w 4000 | sed "s/^/SHOT $1-$OS /"; }
-          sysctl -n machdep.cpu.brand_string; sw_vers; ls -l dmg
-          dmg=$(ls dmg/*.dmg)
-          # The mark a browser leaves on a download.
-          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$dmg"
-          hdiutil imageinfo "$dmg" | grep -i 'format:\|checksum type' | head -3
-          open "$dmg"; sleep 8; shot dmg
-          ls -la /Volumes/*esplin*/ || { hdiutil attach "$dmg"; ls -la /Volumes/*esplin*/; }
-          cp -R /Volumes/*esplin*/*.app /Applications/
-          app="/Applications/Aesplin Dictation.app"
-          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"
-          lipo -info "$app/Contents/MacOS/"*; codesign -dvv "$app" 2>&1 | head -20; codesign --verify --deep --strict "$app" && echo 'signature is whole'
-          codesign -d --entitlements - "$app" 2>/dev/null | tail -20
-          spctl -a -vv "$app" 2>&1
-          du -sh "$app"; plutil -p "$app/Contents/Info.plist"
-          open "$app" 2>&1; sleep 6; shot first-open
-          pgrep -xl aesplin || echo 'not running, as expected'
-          osascript -e 'tell application "System Events" to keystroke return' 2>/dev/null; pkill -x CoreServicesUIAgent; sleep 1
-          open 'x-apple.systempreferences:com.apple.preference.security'; sleep 6; shot privacy-page; pkill -x 'System Settings'
-          true
-      - name: Dictate with it
-        run: |
-          app="/Applications/Aesplin Dictation.app"
-          # What Open Anyway does.
-          xattr -dr com.apple.quarantine "$app"
-          hdiutil detach /Volumes/*esplin* || true
-          scripts/ci/realuse/run.sh "$app" /tmp/realuse-dmg ctrl_v textedit handsfree safari
-      - name: Speed
-        if: always()
-        run: |
-          app="/Applications/Aesplin Dictation.app"
-          for clip in note pain; do afconvert -f WAVE -d LEI16@16000 -c 1 /tmp/realuse-dmg/speech/$clip.aiff /tmp/$clip.wav; "$app/Contents/MacOS/aesplin" --transcribe-file /tmp/$clip.wav --model handy-computer/medasr-gguf/medasr-Q8_0.gguf --json --repeat 5 2>/dev/null | head -60; done
-      - name: Pictures
-        if: always()
-        run: |
-          for f in /tmp/realuse-*/shots/*.png; do
-            n=$(basename "$f" .png)-$(basename "$(dirname "$(dirname "$f")")"); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
-            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n-$OS /"
-          done
+          path: release
+
+      - name: Attach the installer to the release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: release/*.dmg
+          draft: true
