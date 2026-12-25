@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15, xcode-27]
-        part: [nowhere]
+        # The other parts below repeat one of these alone.
+        part: [paste, more, setup]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -94,7 +95,7 @@ jobs:
       - name: Nowhere for the text to go
         if: matrix.part == 'more' || matrix.part == 'nowhere'
         env:
-          LOG: whole
+          LOG: ${{ matrix.part == 'nowhere' && 'whole' || '' }}
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nowhere ctrl_v nowhere
       - name: Direct
         if: "!cancelled() && matrix.part == 'more'"
