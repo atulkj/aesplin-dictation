@@ -1381,19 +1381,29 @@ fn busy_for(test: &Arc<Test>, busy: &std::path::Path, busy_ms: u64) -> Outcome {
         next_went == (busy_ms < 16_000),
         format!("next text sent: {next_went}, after {}", ms(next_after)),
     )?;
-    let then = if next_went {
+    let paste_again =
+        |app: &AppHandle| card::press_card_button(app.clone(), CardButton::PasteAgain);
+    let again = if next_went {
         let free = Duration::from_millis(busy_ms + 1500);
         sleep(free.saturating_sub(start.elapsed()) + Duration::from_millis(1500));
         test.box_holds("Seen forThe next text. ")?;
-        "Seen forThe next text. The chest pain. "
+        os::write_clipboard(OLD_CLIPBOARD)?;
+        let then = "Seen forThe next text. The chest pain. ";
+        test.arrives(&state, then, 6000, paste_again)?
     } else {
-        // Asked for while the app is still busy, so its text can't be read.
-        "Seen forThe chest pain. "
+        // Asked for while the app is still busy, so its text can't be read. It gets
+        // to the first keys for it when it is free, and the clipboard is empty.
+        let then = "Seen forThe chest pain. ";
+        paste_again(&test.app);
+        let (_, after) = wait(10_000, || {
+            (os::text(state.text_box).as_deref() == Some(then)).then_some(())
+        })
+        .ok_or_else(|| format!("the box holds {:?}", os::text(state.text_box)))?;
+        sleep(Duration::from_millis(1700));
+        test.box_holds(then)?;
+        test.front_kept(&state)?;
+        format!("text in once, after {}", ms(after))
     };
-    os::write_clipboard(OLD_CLIPBOARD)?;
-    let again = test.arrives(&state, then, 10_000, |app| {
-        card::press_card_button(app.clone(), CardButton::PasteAgain)
-    })?;
     Ok(format!(
         "card after {}; next text {} after {}; then Paste Again: {again}",
         ms(card_after),
