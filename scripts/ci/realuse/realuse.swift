@@ -128,11 +128,13 @@ func card() -> CGRect? { windows().first { $0.key.hasPrefix("other") && $0.value
 func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 2 }
 /// Each screen in points, and its pixels to a point. AppKit goes on giving this
 /// program the screens that were there when it started.
+/// The first has its corner at zero. Asked for its mode, macOS says nothing here
+/// about one that came later; `display.swift` says that it is a sharp one.
 func screens() -> [(CGRect, Double)] {
     var ids = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0
     CGGetActiveDisplayList(8, &ids, &count)
     return ids.prefix(Int(count)).map { id in
-        (CGDisplayBounds(id), CGDisplayCopyDisplayMode(id).map { Double($0.pixelWidth) / Double($0.width) } ?? 0)
+        (CGDisplayBounds(id), CGDisplayBounds(id).origin == .zero ? 1 : 2)
     }
 }
 
@@ -252,11 +254,12 @@ func macDictation() -> String? {
     let owners = Set(list.compactMap { $0[kCGWindowOwnerName as String] as? String })
     return owners.first { $0.contains("Dictation") && !$0.contains("Aesplin") || $0.contains("Siri") || $0.contains("DictationIM") }
 }
-func check(_ name: String, _ d: Dictation, _ expected: (String) -> Bool) {
+func check(_ name: String, _ d: Dictation, dotIsOn: Bool = true, _ expected: (String) -> Bool) {
     let copied = NSPasteboard.general.string(forType: .string) ?? ""
     report(expected(d.text), name, "text \(d.text.debugDescription), \(ms(d.after)) after letting go; dot \(d.dotSeen.map { "\($0)" } ?? "none"); front \(front()?.localizedName ?? "?")")
     if copied != "what was copied before" { report(false, name + ": the clipboard is given back", copied.debugDescription) }
-    if let at = d.cursor {
+    if !dotIsOn { report(d.dotSeen == nil, name + ": no dot, which is off at first", "") }
+    if let at = d.cursor, dotIsOn {
         let beside = d.dotSeen.map { abs($0.midX - at.minX) < 26 && $0.midY > at.minY - 12 && $0.midY < at.maxY + 12 } ?? false
         report(beside, name + ": the dot is beside the cursor", "cursor \(at), dot \(d.dotSeen.map { "\($0)" } ?? "none")")
     }
@@ -352,6 +355,7 @@ let all: [(String, () -> Void)] = [
         let gone = wait(8) { running().isEmpty }
         report(gone != nil, "mouse: Quit in its menu", "menu \(menu.map { "\($0)" } ?? "none"), gone after \(ms(gone))")
         if gone == nil { info("its log", lastLines(12)); key(53, true); key(53, false); quit("aesplin") }
+        pause(3) // macOS takes a moment to notice.
         run("/usr/bin/open", ["-a", "Aesplin Dictation", "--args", "--start-hidden"], wait: false)
         wait(20) { windows()["microphone"] != nil }
         pause(4)
@@ -364,9 +368,10 @@ let all: [(String, () -> Void)] = [
     // this is a muted one, and none at all can't be tried.
     ("nomicrophone", {
         openText("Seen for")
-        press(medical); pause(1.5); letGo(medical); pause(1)
+        press(medical); pause(1.5); letGo(medical)
+        let said = wait(8) { says().contains("No sound from the microphone") }
         shot("nomicrophone")
-        report(says().contains("No sound from the microphone"), "no sound: the card says so", windows().keys.sorted().joined(separator: ", "))
+        report(said != nil, "no sound: the card says so", "\(ms(said)), " + windows().keys.sorted().joined(separator: ", "))
         report(text() == "Seen for", "no sound: nothing typed", text().debugDescription)
     }),
     // The next dictation starts while the last text is still going in: held through
@@ -391,23 +396,39 @@ let all: [(String, () -> Void)] = [
         }
     }),
     // Nothing in front takes text.
+    // Nowhere to put text: the Desktop or a folder. Finder would make a file of it.
     ("nobox", {
+        let home = NSHomeDirectory()
+        let files = { Set(["", "/Desktop"].flatMap { d in ((try? FileManager.default.contentsOfDirectory(atPath: home + d)) ?? []).map { d + "/" + $0 } }) }
         run("/usr/bin/pkill", ["-x", "TextEdit"]); pause(1)
         clipboard("what was copied before")
-        run("/usr/bin/open", [NSHomeDirectory()], wait: false)
+        run("/usr/bin/open", [home], wait: false)
         wait(10) { front()?.bundleIdentifier == "com.apple.finder" }
         pause(1)
+        let had = files()
         press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical)
         let said = wait(20) { says().contains("Your text didn't go in") }
         pause(0.5); shot("nobox")
         let copied = NSPasteboard.general.string(forType: .string)
-        report(said != nil, "no text box in front: the card says so", "after \(ms(said)), in front \(front()?.localizedName ?? "?"), copied then \(copied.debugDescription)")
+        report(said != nil, "a folder in front: the card says so", "after \(ms(said)), in front \(front()?.localizedName ?? "?")")
+        report(copied == "what was copied before", "a folder in front: the clipboard is left alone", copied.debugDescription)
+        pause(1)
+        report(files() == had, "a folder in front: no file is made of it", files().subtracting(had).sorted().joined(separator: ", "))
         openText("Seen for")
         let before = text()
         let pushed = push(own("Paste again"))
         let after = wait(10) { text() != before }
         pause(0.8)
-        report(pushed && seenFor(text()) && card() == nil, "no text box in front: then Paste again", "text \(text().debugDescription) after \(ms(after)), card \(card().map { "\($0)" } ?? "closed")")
+        report(pushed && seenFor(text()) && card() == nil, "a folder in front: then Paste again", "text \(text().debugDescription) after \(ms(after)), card \(card().map { "\($0)" } ?? "closed")")
+        // A search in Finder is a place for text.
+        run("/usr/bin/open", [home], wait: false); pause(1.5)
+        key(55, true); key(3, true); key(3, false); key(55, false); pause(1)
+        press(medical); pause(0.6); speak("pain"); pause(0.15); letGo(medical)
+        let searched = wait(10) { text().lowercased().contains("the chest pain is typical.") }
+        shot("nobox-search")
+        report(searched != nil && card() == nil, "a search in Finder gets the text", "\(text().debugDescription) after \(ms(searched)), card \(card().map { "\($0)" } ?? "none")")
+        key(53, true); key(53, false); key(53, true); key(53, false)
+        press([55, 58, 13]); letGo([55, 58, 13]) // Closes its windows.
     }),
     // Opened a second time while it runs in the menu bar.
     ("again", {
@@ -494,7 +515,9 @@ let all: [(String, () -> Void)] = [
             while windows()["main"] == nil, lost < 3, Date().timeIntervalSince(taken) < 12 {
                 let was = text()
                 key(7, true); key(7, false); sent += 1
-                if let took = wait(3, { text() != was }) { slowest = max(slowest, took) } else { lost += 1 }
+                let arrived = wait(3) { text() != was || front()?.localizedName != "TextEdit" }
+                if front()?.localizedName != "TextEdit" { break } // The new Aesplin has the keyboard.
+                if let took = arrived { slowest = max(slowest, took) } else { lost += 1 }
                 pause(0.1)
             }
             report(sent > 1 && lost == 0 && slowest < 0.5, "permission \(way): keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
@@ -548,7 +571,8 @@ let all: [(String, () -> Void)] = [
         }
         _ = find(us, ["AXTextArea"]) { AXUIElementSetAttributeValue($0, "AXFocused" as CFString, kCFBooleanTrue) == .success }
         pause(0.5)
-        check("setup: trying it out in its own box", dictate("note", medical, picture: "setup-3")) { $0.contains("ischemic changes.") }
+        check("setup: trying it out in its own box", dictate("note", medical, picture: "setup-3"), dotIsOn: false) { $0.contains("ischemic changes.") }
+        report(front()?.bundleIdentifier == us, "setup: that was in Aesplin's window", front()?.localizedName ?? "?")
         report(push(own("Finish")), "setup: Finish", "")
         let ready = wait(8) { says().contains("Ready to dictate") }
         pause(1); shot("setup-4")
@@ -556,7 +580,7 @@ let all: [(String, () -> Void)] = [
         let items = output("/usr/bin/sudo", ["-n", "/usr/bin/sfltool", "dumpbtm"])
         report(items.contains("Aesplin"), "setup: starts at log-in", items.components(separatedBy: "\n").filter { $0.contains("esplin") }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "; "))
         openText("Seen for")
-        check("setup: the first real dictation", dictate("pain", medical, picture: "setup-5"), seenFor)
+        check("setup: the first real dictation", dictate("pain", medical, picture: "setup-5"), dotIsOn: false, seenFor)
     }),
     // As after an update, or at log-in on a Mac where the permission was taken away.
     ("notallowed", {

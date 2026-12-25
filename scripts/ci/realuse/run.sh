@@ -18,7 +18,7 @@ cp -R "$here/pages" "$here/media.js" "$folder/"
 
 allow() { # database service client
   local db="/Library/Application Support/com.apple.TCC/TCC.db"; [ "$1" = user ] && db="$HOME$db"
-  sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$2','$3',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed $2 for $3"
+  sudo sqlite3 -cmd ".timeout 4000" "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$2','$3',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed $2 for $3"
 }
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
 # The macOS 27 build machines have no graphics that WebKit can draw with, so every
@@ -30,13 +30,13 @@ case "${START:-}" in first|notallowed) tccutil reset Accessibility $id;; esac
 [ "${START:-}" = notallowed ] && {
   # Allowed once, for a version before this one, as after an update.
   echo 'cdhash H"1111111111111111111111111111111111111111"' | csreq -r- -b /tmp/old.csreq
-  sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,X'$(xxd -p /tmp/old.csreq | tr -d '\n')',0,'UNUSED',0,$(date +%s));" && echo 'allowed for an older version'
+  sudo sqlite3 -cmd ".timeout 4000" "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,X'$(xxd -p /tmp/old.csreq | tr -d '\n')',0,'UNUSED',0,$(date +%s));" && echo 'allowed for an older version'
 }
 case "${START:-}" in ''|nomicrophone) allow system kTCCServiceAccessibility $id;; esac
 allow user kTCCServiceMicrophone $id || {
   # macOS 27 keeps the user's answers in one of these.
   sudo find /private/var/containers/Data/ProtectedSystem -name TCC.db 2>/dev/null | while read -r db; do
-    sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceMicrophone','$id',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed the microphone in $db"
+    sudo sqlite3 -cmd ".timeout 4000" "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceMicrophone','$id',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "allowed the microphone in $db"
   done
   sudo pkill -x tccd; pkill -x tccd; sleep 1
 }
@@ -104,12 +104,12 @@ rm -f "$folder/stop"
   if [ -e "$folder/allow.req" ]; then
     # What the switch in System Settings does once a person gave their password.
     # The entry stays the one that macOS wrote, for the app that asked.
-    sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 2 where client = '$id' and service = 'kTCCServiceAccessibility'; select 'INFO | entry in System Settings | ' || auth_value || ' ' || hex(csreq) from access where client = '$id'" >> "$folder/results.txt"
+    sudo sqlite3 -cmd ".timeout 4000" "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 2 where client = '$id' and service = 'kTCCServiceAccessibility'; select 'INFO | entry in System Settings | ' || auth_value || ' ' || hex(csreq) from access where client = '$id'" >> "$folder/results.txt"
     rm -f "$folder/allow.req"
     notifyutil -p com.apple.tcc.access.changed # As macOS does then.
   fi
   if [ -e "$folder/disallow.req" ]; then
-    sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 0 where client = '$id' and service = 'kTCCServiceAccessibility'"
+    sudo sqlite3 -cmd ".timeout 4000" "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 0 where client = '$id' and service = 'kTCCServiceAccessibility'"
     rm -f "$folder/disallow.req"
     notifyutil -p com.apple.tcc.access.changed
   fi
