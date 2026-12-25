@@ -26,6 +26,11 @@ allow() { # database service client
 for right in system.preferences system.preferences.security; do sudo security authorizationdb write $right allow 2>&1 | grep -v '^YES'; done
 [ -n "${START:-}" ] && tccutil reset Accessibility $id
 [ "${START:-}" = first ] && tccutil reset Microphone $id
+[ "${START:-}" = notallowed ] && {
+  # Allowed once, for a version before this one, as after an update.
+  echo 'cdhash H"1111111111111111111111111111111111111111"' | csreq -r- -b /tmp/old.csreq
+  sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,X'$(xxd -p /tmp/old.csreq | tr -d '\n')',0,'UNUSED',0,$(date +%s));" && echo 'allowed for an older version'
+}
 [ -z "${START:-}" ] && allow system kTCCServiceAccessibility $id
 [ "${START:-}" = first ] || allow user kTCCServiceMicrophone $id || {
   # macOS 27 keeps the user's answers in one of these.
@@ -95,6 +100,12 @@ rm -f "$folder/stop"
     screencapture -x "$folder/shots/$name.png" "$folder/shots/$name-screen2.png" 2>/dev/null
     rm -f "$folder/shot.req"
   fi
+  if [ -e "$folder/allow.req" ]; then
+    # What the switch in System Settings does once a person gave their password.
+    # The entry stays the one that macOS wrote, for the app that asked.
+    sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "update access set auth_value = 2 where client = '$id' and service = 'kTCCServiceAccessibility'; select 'INFO | entry in System Settings | ' || auth_value || ' ' || hex(csreq) from access where client = '$id'" >> "$folder/results.txt"
+    rm -f "$folder/allow.req"
+  fi
   sleep 0.05
 done) &
 
@@ -116,6 +127,7 @@ for i in $(seq 1 600); do kill -0 $opened 2>/dev/null || break; sleep 1; done
 kill -0 $opened 2>/dev/null && { echo 'the hands never finished'; pkill -f RealUse.app; }
 touch "$folder/stop"
 echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
+echo "----- connections"; lsof -nP -i 2>/dev/null | grep -i 'aesplin\|webkit' || echo none
 echo '===== LOG ====='; tail -c 40000 "$logs"/*.log | grep -v TRACE | cut -c1-240 | tail -150
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done
 pkill -x aesplin; sleep 2

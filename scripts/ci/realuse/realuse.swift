@@ -53,9 +53,11 @@ func output(_ program: String, _ arguments: [String]) -> String {
 }
 /// A picture, taken by run.sh: macOS asks a person about an app that looks at the
 /// screen by itself. One file for each screen.
-func shot(_ name: String) {
-    let request = folder + "/shot.req"
-    try? name.write(toFile: request, atomically: true, encoding: .utf8)
+func shot(_ name: String) { asked("shot", name) }
+/// Has run.sh do something, and waits until it did.
+func asked(_ what: String, _ detail: String = "") {
+    let request = folder + "/" + what + ".req"
+    try? detail.write(toFile: request, atomically: true, encoding: .utf8)
     wait(6) { !FileManager.default.fileExists(atPath: request) }
 }
 
@@ -165,7 +167,11 @@ func turnOnTyping(_ picture: String) -> String {
     guard let found = toggle else { return "no switch for Aesplin in System Settings" }
     let before = get(found, "AXValue") as? Int ?? -1
     _ = push(found); pause(1); shot(picture + "-switched")
-    return "the switch was \(before) and is \(get(found, "AXValue") as? Int ?? -1)"
+    // macOS wants a person's password now, which this machine's user hasn't got.
+    // Away with that, and the entry that macOS made is switched on underneath.
+    key(53, true); key(53, false); pause(0.5)
+    asked("allow")
+    return "the switch was \(before)"
 }
 
 // --- Hands ------------------------------------------------------------------------
@@ -259,7 +265,101 @@ func button(_ what: String) {
     }
 }
 
+func mouse(_ kind: CGEventType, _ at: CGPoint, _ button: CGMouseButton = .left) {
+    CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: button)?.post(tap: .cghidEventTap)
+    pause(0.02)
+}
+func running() -> [pid_t] { NSRunningApplication.runningApplications(withBundleIdentifier: us).map(\.processIdentifier) }
+
 let all: [(String, () -> Void)] = [
+    // The floating microphone, used with the mouse.
+    ("mouse", {
+        openText("Seen for")
+        guard let there = windows()["microphone"] else { report(false, "mouse: the floating microphone", "not on screen"); return }
+        let round = CGPoint(x: there.minX + 46, y: there.midY), grip = CGPoint(x: there.minX + 13, y: there.midY)
+        var before = text()
+        mouse(.mouseMoved, round); mouse(.leftMouseDown, round); pause(0.6); speak("pain"); shot("mouse-held"); pause(0.15); mouse(.leftMouseUp, round)
+        var after = wait(20) { text() != before }
+        pause(0.8)
+        report(seenFor(text()) && front()?.localizedName == "TextEdit", "mouse: held on the microphone", "text \(text().debugDescription), \(ms(after)) after letting go; front \(front()?.localizedName ?? "?")")
+        openText("Seen for"); before = text()
+        mouse(.leftMouseDown, round); pause(0.06); mouse(.leftMouseUp, round); pause(0.6); speak("pain"); pause(0.3)
+        mouse(.leftMouseDown, round); pause(0.06); mouse(.leftMouseUp, round)
+        after = wait(20) { text() != before }
+        pause(0.8)
+        report(seenFor(text()), "mouse: clicked to start and to stop", "text \(text().debugDescription), \(ms(after)) after the second click")
+        mouse(.mouseMoved, grip); mouse(.leftMouseDown, grip); pause(0.1)
+        for step in 1...20 { mouse(.leftMouseDragged, CGPoint(x: grip.x - Double(step) * 10, y: grip.y - Double(step) * 8)) }
+        mouse(.leftMouseUp, CGPoint(x: grip.x - 200, y: grip.y - 160)); pause(1.2)
+        let moved = windows()["microphone"] ?? .zero
+        report(abs(moved.minX - there.minX + 200) < 12 && abs(moved.minY - there.minY + 160) < 12, "mouse: dragged by its grip", "from \(there) to \(moved)")
+        shot("mouse-dragged")
+        // Quit from the menu, as a doctor would, and open again.
+        mouse(.mouseMoved, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
+        mouse(.rightMouseDown, CGPoint(x: moved.minX + 13, y: moved.midY), .right); mouse(.rightMouseUp, CGPoint(x: moved.minX + 13, y: moved.midY), .right)
+        pause(0.8); shot("mouse-menu")
+        let leave = find(us, ["AXMenuItem"], 3) { label($0).hasPrefix("Quit") }
+        report(push(leave), "mouse: Quit in its menu", leave.map(label) ?? "not found")
+        let gone = wait(8) { running().isEmpty }
+        report(gone != nil, "mouse: it quits", ms(gone))
+        if gone == nil { key(53, true); key(53, false); quit("aesplin") }
+        run("/usr/bin/open", ["-a", "Aesplin Dictation", "--args", "--start-hidden"], wait: false)
+        wait(20) { windows()["microphone"] != nil }
+        pause(4)
+        let again = windows()["microphone"] ?? .zero
+        report(again.origin == moved.origin, "mouse: opened again, the microphone is where it was left", "\(again)")
+        openText("Seen for")
+        check("mouse: and dictates", dictate("pain", medical), seenFor)
+    }),
+    // Opened a second time while it runs in the menu bar.
+    ("again", {
+        let before = running()
+        run("/usr/bin/open", ["-n", "-a", "Aesplin Dictation"], wait: false)
+        let opened = wait(10) { windows()["main"] != nil }
+        pause(1.5); shot("again")
+        report(before == running() && opened != nil && front()?.bundleIdentifier == us, "opened again: still one, with its window in front", "\(before) then \(running()), \(ms(opened)), front \(front()?.localizedName ?? "?")")
+        openText("Seen for")
+    }),
+    // Left alone for a while, as between patients. macOS slows down what it
+    // takes for an idle app.
+    ("idle", {
+        openText("Seen for")
+        let quick = { () -> Double? in
+            press(medical); let shown = wait(4) { dot() != nil }; pause(0.3); letGo(medical); pause(2.5); return shown
+        }
+        let usual = [quick(), quick(), quick()]
+        pause(200)
+        let after = [quick(), quick()]
+        report((after[0] ?? 9) < (usual[2] ?? 0) + 0.25, "idle for 200 s: as quick to start as before", "before \(usual.map(ms).joined(separator: ", ")); after \(after.map(ms).joined(separator: ", "))")
+        check("idle for 200 s: dictates", dictate("pain", medical), seenFor)
+    }),
+    // The permission is taken back while Aesplin runs. A listener that isn't
+    // allowed any more must not hold up what is typed.
+    ("revoked", {
+        openText("Seen for")
+        check("before the permission is taken back", dictate("pain", medical), seenFor)
+        let before = running()
+        run("/usr/bin/tccutil", ["reset", "Accessibility", us])
+        var slowest = 0.0, lost = 0, sent = 0
+        while sent < 24, lost < 3 {
+            let was = text()
+            key(7, true); key(7, false); sent += 1
+            if let took = wait(3, { text() != was }) { slowest = max(slowest, took) } else { lost += 1 }
+            pause(0.3)
+            if front()?.localizedName != "TextEdit" { break }
+        }
+        report(lost == 0 && slowest < 0.5, "permission taken back: keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
+        let opened = wait(15) { says().contains("Let Aesplin Dictation type for you") }
+        pause(1); shot("revoked")
+        report(opened != nil, "permission taken back: its window opens and says so", "\(ms(opened)), \(before) then \(running())")
+        _ = push(own("Allow typing"))
+        let switched = turnOnTyping("revoked")
+        let gone = wait(10) { !says().contains("Let Aesplin Dictation type for you") }
+        quit("System Settings"); quit("universalAccessAuthWarn"); pause(1.5)
+        openText("Seen for")
+        check("permission given back: dictates", dictate("pain", medical), seenFor)
+        info("permission given back", "\(switched), seen after \(ms(gone))")
+    }),
     // The first run, as on a doctor's own Mac: nothing is allowed yet. The first
     // page is only looked at: agreeing to Google's terms is a person's to do, so
     // the tested copy opens at the second.
