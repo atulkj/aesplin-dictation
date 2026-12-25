@@ -59,6 +59,7 @@ mod replacements;
 mod second_opinion;
 mod second_typist;
 mod secure_input;
+mod selftest;
 mod settings;
 mod shortcut;
 mod signal_handle;
@@ -1233,6 +1234,8 @@ pub fn run(cli_args: CliArgs) {
                     "CLI",
                 );
             }
+
+            selftest::start(&app_handle);
 
             Ok(())
         })

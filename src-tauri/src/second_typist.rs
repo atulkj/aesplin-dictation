@@ -101,6 +101,11 @@ pub fn load(app: &AppHandle) {
     });
 }
 
+/// Self-test only.
+pub fn is_loaded() -> bool {
+    ENGINE.loaded().is_some()
+}
+
 /// Takes it out of memory. Returns at once.
 pub fn unload() {
     if ENGINE.loaded().is_some() {
