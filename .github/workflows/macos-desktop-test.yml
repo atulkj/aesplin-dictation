@@ -67,17 +67,22 @@ jobs:
           bunx prettier --write src/bindings.ts >/dev/null; git diff --stat; git diff src/bindings.ts | head -150
 
   desktop:
+    name: desktop (${{ matrix.os }}${{ matrix.again }})
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
-        try: [1, 2, 3, 4]
+        os: [macos-15, macos-26, xcode-27]
+        again: [""]
+        include:
+          - os: macos-15
+            again: " again"
+          - os: macos-15
+            again: " once more"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       OS: ${{ matrix.os }}
-      MENUS: "45"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
