@@ -48,11 +48,18 @@ use macos as platform;
 pub(crate) use macos::{wait_for_last, CONCEALMENT_TYPES}; // Aesplin
 #[cfg(target_os = "windows")]
 use windows as platform;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::wait_for_last; // Aesplin
 
 /// How long after the *last* observed read the transcript stays on the
 /// clipboard before restoring. Covers applications that read the clipboard
 /// several times per paste (e.g. Chromium probe-then-read).
+#[cfg(not(target_os = "windows"))]
 pub(crate) const QUIET_PERIOD: Duration = Duration::from_millis(200);
+/// Aesplin: longer on Windows, which tells of the first read only. That may have
+/// been another program's, or a browser's first of two.
+#[cfg(target_os = "windows")]
+pub(crate) const QUIET_PERIOD: Duration = Duration::from_secs(1);
 
 /// Upper bound on how long the transcript may occupy the clipboard before we
 /// restore regardless of receipts. Long enough that a realistically loaded
@@ -88,6 +95,8 @@ pub(crate) struct TxState {
     pub auto_submit_sent: bool,
     /// First post-injection receipt has been logged.
     pub logged_receipt: bool,
+    /// Aesplin: it was read, but the text box shows that it didn't go in yet.
+    pub not_in_yet: bool,
 }
 
 impl TxState {
@@ -101,6 +110,7 @@ impl TxState {
             cancelled: false,
             auto_submit_sent: false,
             logged_receipt: false,
+            not_in_yet: false,
         }
     }
 
@@ -143,7 +153,7 @@ pub(crate) fn evaluate(state: &TxState, now: Instant) -> WaitDecision {
         return WaitDecision::Finish;
     }
     if let Some(last) = state.last_receipt_after_injection() {
-        if now.duration_since(last) >= QUIET_PERIOD {
+        if now.duration_since(last) >= QUIET_PERIOD && !state.not_in_yet {
             return WaitDecision::Finish;
         }
     }
@@ -235,7 +245,7 @@ mod tests {
     #[test]
     fn finishes_after_quiet_period_once_read() {
         let mut s = state_after_publish(Duration::from_millis(300));
-        s.injected_at = Some(Instant::now() - Duration::from_millis(250));
+        s.injected_at = Some(Instant::now() - QUIET_PERIOD * 2);
         s.receipts.push(Instant::now() - QUIET_PERIOD);
         assert!(matches!(evaluate(&s, Instant::now()), WaitDecision::Finish));
     }
@@ -249,6 +259,21 @@ mod tests {
             evaluate(&s, Instant::now()),
             WaitDecision::KeepWaiting
         ));
+    }
+
+    /// Aesplin
+    #[test]
+    fn waits_until_the_text_box_shows_the_text() {
+        let mut s = state_after_publish(RESTORE_TIMEOUT / 2);
+        s.injected_at = Some(s.published_at);
+        s.receipts.push(s.published_at);
+        s.not_in_yet = true;
+        assert!(matches!(
+            evaluate(&s, Instant::now()),
+            WaitDecision::KeepWaiting
+        ));
+        s.not_in_yet = false;
+        assert!(matches!(evaluate(&s, Instant::now()), WaitDecision::Finish));
     }
 
     #[test]

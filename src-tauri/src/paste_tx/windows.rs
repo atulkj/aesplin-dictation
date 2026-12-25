@@ -13,10 +13,15 @@
 //! thread. The calling thread only sends the paste chord once the worker
 //! signals the transcript is published, then returns; the wait, guarded
 //! restore and auto-submit all finish on the worker.
+//!
+//! Aesplin: always used on Windows (see `clipboard::paste`), so whatever Handy's
+//! own way of pasting does was added here: it waits before it presses the keys,
+//! waits its turn while another program has the clipboard open, and says when
+//! the text didn't go in. Of the previous contents it keeps the text or picture.
 
 use std::sync::{mpsc::Sender, Arc, Mutex, Once};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use log::{error, info, warn};
 use tauri::Manager;
@@ -26,21 +31,24 @@ use windows::Win32::Foundation::{
 };
 
 use super::{evaluate, send_chord, TxState, WaitDecision};
-use crate::clipboard::send_return_key;
+use crate::caret_context; // Aesplin
+use crate::clipboard::{restore_with_retries, send_return_key};
 use crate::input::EnigoState;
+use crate::notices::{self, Notice, NoticeCode, NoticeSource}; // Aesplin
 use crate::settings::{AutoSubmitKey, ClipboardHandling, PasteMethod};
 use windows::Win32::Foundation::GlobalFree;
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
-    GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Ole::{
-    CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_DSPTEXT, CF_ENHMETAFILE,
-    CF_OWNERDISPLAY, CF_PALETTE, CF_UNICODETEXT,
+    CF_BITMAP, CF_DIB, CF_DIBV5, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_DSPTEXT,
+    CF_ENHMETAFILE, CF_OWNERDISPLAY, CF_PALETTE, CF_UNICODETEXT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CopyImage, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
@@ -54,6 +62,11 @@ const TIMER_ID: usize = 1;
 const TIMER_INTERVAL_MS: u32 = 25;
 /// Skip clipboard formats larger than this when snapshotting.
 const MAX_FORMAT_BYTES: usize = 64 * 1024 * 1024;
+/// Aesplin: how long the next text waits for a busy program to take the last one.
+/// Not longer, since that one may have had no text box to go into.
+const WAIT_FOR_LAST: Duration = Duration::from_secs(3);
+/// Aesplin: how often to look whether the text is in the text box.
+const LOOK_EVERY: Duration = Duration::from_millis(200);
 
 const IMAGE_BITMAP_TYPE: GDI_IMAGE_TYPE = GDI_IMAGE_TYPE(0);
 const LR_CREATEDIBSECTION_FLAG: IMAGE_FLAGS = IMAGE_FLAGS(0x2000);
@@ -209,6 +222,37 @@ fn ensure_window_class(hinstance: HINSTANCE) {
     });
 }
 
+/// Aesplin: waits until the last text went in. A program that was still busy would
+/// otherwise put in the next one twice. Not for the main thread.
+pub(crate) fn wait_for_last() {
+    let Some(last) = PENDING.lock().ok().and_then(|last| last.clone()) else {
+        return;
+    };
+    while last.state.lock().is_ok_and(|st| {
+        matches!(evaluate(&st, Instant::now()), WaitDecision::KeepWaiting)
+            && st.published_at.elapsed() < WAIT_FOR_LAST
+    }) {
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Aesplin: Chrome and Edge read the text at once, but it goes in only when their page
+/// gets to it. So it stays for as long as the text box shows that it isn't there.
+fn watch_text_box(shared: &WinTxShared) {
+    loop {
+        let is_in = caret_context::is_in(&shared.text);
+        let Ok(mut st) = shared.state.lock() else {
+            return;
+        };
+        st.not_in_yet = is_in == Some(false);
+        if is_in == Some(true) || matches!(evaluate(&st, Instant::now()), WaitDecision::Finish) {
+            return;
+        }
+        drop(st);
+        thread::sleep(LOOK_EVERY);
+    }
+}
+
 /// If a previous transaction is still holding the clipboard, settle it now so
 /// the snapshot below captures the user's original clipboard content. The
 /// previous worker observes `cancelled` on its next timer tick and tears down
@@ -245,7 +289,7 @@ fn flush_pending() {
 /// managers record it and it survives this transaction's window going away.
 unsafe fn settle_clipboard(shared: &WinTxShared) {
     if !shared.preserve_transcript {
-        restore_snapshot(shared);
+        restore_with_retries(|| restore_snapshot(shared)); // Aesplin: with retries
         return;
     }
     if OpenClipboard(None).is_err() {
@@ -259,11 +303,8 @@ unsafe fn settle_clipboard(shared: &WinTxShared) {
 }
 
 /// Restores the snapshotted clipboard contents. Safe to call from any thread.
-unsafe fn restore_snapshot(shared: &WinTxShared) {
-    if OpenClipboard(None).is_err() {
-        warn!("[reliable-paste] could not open clipboard to restore");
-        return;
-    }
+unsafe fn restore_snapshot(shared: &WinTxShared) -> Result<(), String> {
+    OpenClipboard(None).map_err(|e| format!("OpenClipboard failed: {e}"))?;
     let _ = EmptyClipboard();
     if let Ok(formats) = shared.snapshot.lock() {
         for saved in formats.iter() {
@@ -293,16 +334,39 @@ unsafe fn restore_snapshot(shared: &WinTxShared) {
     }
     let _ = CloseClipboard();
     info!("[reliable-paste] restored previous clipboard");
+    Ok(())
+}
+
+/// Aesplin: opens the clipboard, trying again while another program has it open.
+unsafe fn open_clipboard(hwnd: HWND) -> Result<(), String> {
+    for _ in 1..10 {
+        if OpenClipboard(Some(hwnd)).is_ok() {
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    OpenClipboard(Some(hwnd)).map_err(|e| format!("OpenClipboard failed: {e}"))
 }
 
 unsafe fn snapshot_clipboard(hwnd: HWND, shared: &WinTxShared) -> Result<(), String> {
-    OpenClipboard(Some(hwnd)).map_err(|e| format!("OpenClipboard failed: {e}"))?;
+    open_clipboard(hwnd)?;
     let mut formats = Vec::new();
     let mut format = 0u32;
+    // Aesplin: only the text, or the picture when there is none, as Handy's own way
+    // keeps. All forms of it can take seconds to come from a remote session.
+    let kept = if IsClipboardFormatAvailable(CF_UNICODETEXT.0 as u32).is_ok() {
+        vec![CF_UNICODETEXT.0 as u32]
+    } else {
+        let png = RegisterClipboardFormatW(w!("PNG"));
+        vec![png, CF_BITMAP.0 as u32, CF_DIB.0 as u32, CF_DIBV5.0 as u32]
+    };
     loop {
         format = EnumClipboardFormats(format);
         if format == 0 {
             break;
+        }
+        if !kept.contains(&format) {
+            continue; // Aesplin
         }
         if format == CF_BITMAP.0 as u32 {
             // GDI object, not global memory: duplicate the handle instead.
@@ -344,6 +408,13 @@ unsafe fn snapshot_clipboard(hwnd: HWND, shared: &WinTxShared) -> Result<(), Str
             formats.push(SavedFormat { format, data });
         }
     }
+    // Aesplin: it goes back marked as `privacy::write_clipboard_text` marks text, or
+    // clipboard history would list it again after every dictation.
+    for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
+        let format = RegisterClipboardFormatW(PCWSTR(wide(name).as_ptr()));
+        let data = vec![0; 4];
+        formats.push(SavedFormat { format, data });
+    }
     let _ = CloseClipboard();
     if let Ok(mut slot) = shared.snapshot.lock() {
         *slot = formats;
@@ -355,7 +426,7 @@ unsafe fn snapshot_clipboard(hwnd: HWND, shared: &WinTxShared) -> Result<(), Str
 /// history / cloud / monitoring opt-out markers (the same formats Chrome uses
 /// for Incognito copies). Returns the new clipboard sequence number.
 unsafe fn publish(hwnd: HWND) -> Result<u32, String> {
-    OpenClipboard(Some(hwnd)).map_err(|e| format!("OpenClipboard failed: {e}"))?;
+    open_clipboard(hwnd)?;
     let published = publish_formats();
     let closed = CloseClipboard();
     published?;
@@ -370,8 +441,9 @@ unsafe fn publish(hwnd: HWND) -> Result<u32, String> {
 unsafe fn publish_formats() -> Result<(), String> {
     EmptyClipboard().map_err(|e| format!("EmptyClipboard failed: {e}"))?;
 
+    // Aesplin: not `ExcludeClipboardContentFromMonitorProcessing`, since Remote
+    // Desktop and Citrix are such monitors (see `privacy`).
     for (name, value) in [
-        ("ExcludeClipboardContentFromMonitorProcessing", 1u32),
         ("CanIncludeInClipboardHistory", 0u32),
         ("CanUploadToCloudClipboard", 0u32),
     ] {
@@ -412,6 +484,7 @@ unsafe fn publish_formats() -> Result<(), String> {
 
 fn on_timer(_hwnd: HWND, shared: &WinTxShared) {
     let now = Instant::now();
+    let mut never_read = false; // Aesplin
     let finish = {
         let mut st = match shared.state.lock() {
             Ok(st) => st,
@@ -424,6 +497,7 @@ fn on_timer(_hwnd: HWND, shared: &WinTxShared) {
                 WaitDecision::KeepWaiting => false,
                 WaitDecision::Finish => {
                     st.cancelled = true;
+                    never_read = st.receipts.is_empty(); // Aesplin
                     true
                 }
             }
@@ -458,6 +532,15 @@ fn on_timer(_hwnd: HWND, shared: &WinTxShared) {
     // pressing Enter after an unconfirmed paste could submit stale content.
     if shared.auto_submit && receipt {
         send_auto_submit(shared);
+    }
+
+    // Aesplin: nothing was waiting for text there, or the program is still busy.
+    // If it gets to the keys after all, what was copied before must not go in.
+    if never_read {
+        shared.snapshot.lock().unwrap().clear();
+        *shared.saved_bitmap.lock().unwrap() = None;
+        let notice = Notice::new(NoticeCode::PasteFailed, NoticeSource::Dictation);
+        notices::raise_without_overlay(&shared.app_handle, notice);
     }
 
     let sequence = *shared.sequence.lock().unwrap();
@@ -539,7 +622,7 @@ fn pump_thread(shared: Arc<WinTxShared>, ready: Sender<Result<(), String>>) {
                     // publish may have emptied the clipboard before failing;
                     // put the snapshot back so the legacy fallback's own
                     // snapshot captures the user's clipboard, not an empty one.
-                    restore_snapshot(&shared);
+                    restore_with_retries(|| restore_snapshot(&shared)); // Aesplin
                     Err(e)
                 }
             },
@@ -605,18 +688,24 @@ pub(super) fn run(
     }
     info!("[reliable-paste] published transcript (delayed render)");
 
+    // Aesplin: as Handy's own way waits. A remote session has to learn of the text
+    // before the keys get there, or it would paste what was copied before.
+    let paste_delay_ms = crate::settings::get_settings(app_handle).paste_delay_ms;
+    thread::sleep(Duration::from_millis(paste_delay_ms));
+
     // Mark injection *before* sending: enigo holds the chord for ~100ms and a
     // fast target may legitimately read while the chord is still held.
     shared.state.lock().unwrap().injected_at = Some(Instant::now());
     match send_chord(enigo, paste_method) {
         Ok(()) => {
             info!("[reliable-paste] paste chord sent ({paste_method:?})");
+            thread::spawn(move || watch_text_box(&shared)); // Aesplin
         }
         Err(e) => {
-            // Keep the transaction alive: the worker restores the clipboard
-            // after the short failed-injection timeout.
-            shared.state.lock().unwrap().injection_failed = true;
             error!("[reliable-paste] failed to send paste chord: {e}");
+            // Aesplin: give the clipboard back and say so, rather than only log it.
+            flush_pending();
+            return Err(e);
         }
     }
 

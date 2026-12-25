@@ -78,7 +78,7 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
 /// the clipboard open. Otherwise the dictation would stay on it, and could be
 /// pasted later into another chart. Stops if something else was copied
 /// meanwhile, so that isn't replaced.
-fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
+pub(crate) fn restore_with_retries(mut write: impl FnMut() -> Result<(), String>) {
     const TRIES: u32 = 10;
     let before = clipboard_changes();
     for attempt in 1..=TRIES {
@@ -972,7 +972,7 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
 /// thread: it sleeps between steps (input injection hops via `with_enigo`).
 pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let settings = get_settings(&app_handle);
+    let mut settings = get_settings(&app_handle);
 
     // Aesplin: macOS 27 would make a file of the text.
     #[cfg(target_os = "macos")]
@@ -985,6 +985,11 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     // paste still runs as usual; only what Handy reports changes.
     let blocked =
         sends_keys(settings.paste_method) && crate::utils::foreground_window_is_elevated();
+    // Aesplin: always on Windows, where a program that was slow to paste put in what
+    // had been copied before, which could be about another patient. Not for a
+    // blocked window, which would never read the text.
+    settings.reliable_paste |= cfg!(target_os = "windows");
+    settings.reliable_paste &= !blocked;
     let result = paste_as_configured(text, app_handle, settings);
     if !blocked {
         return result.map(|()| PasteOutcome::Pasted);
@@ -1054,6 +1059,8 @@ fn paste_as_configured(
                 // Aesplin: the last text must have gone in before the next.
                 #[cfg(target_os = "macos")]
                 crate::paste_tx::wait_for_last()?;
+                #[cfg(target_os = "windows")]
+                crate::paste_tx::wait_for_last();
                 // Runs entirely on the main thread, as it requires.
                 let (text, app) = (text.clone(), app_handle.clone());
                 let (auto_submit, auto_submit_key, clipboard_handling) = (
