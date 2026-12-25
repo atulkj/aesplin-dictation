@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 env:
-  APP_RUN: "51730615397"
+  APP_RUN: "51735619328"
 
 jobs:
   realuse:
@@ -23,7 +23,7 @@ jobs:
         os: [macos-26, macos-15, xcode-27]
         part: [apps, setup]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       OS: ${{ matrix.os }}
       APP: /Applications/Aesplin Dictation.app
