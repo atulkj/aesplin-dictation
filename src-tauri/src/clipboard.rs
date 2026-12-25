@@ -974,6 +974,12 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
 
+    // Aesplin
+    #[cfg(target_os = "macos")]
+    if sends_keys(settings.paste_method) && crate::mac_ax::finder_has_no_place_for_text() {
+        return Err("Finder is in front, which has no place for text".into());
+    }
+
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The
     // paste still runs as usual; only what Handy reports changes.
