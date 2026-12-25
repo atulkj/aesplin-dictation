@@ -196,13 +196,6 @@ export const S = {
     light: "Light (about 530 MB)",
     better: "Better (about 2.4 GB)",
     recommendLight: "Light is recommended for this computer.",
-    downloading: (percent: number) => `Downloading… ${percent}%`,
-    verifying: "Checking the download…",
-    notDownloaded: "Not downloaded yet.",
-    download: "Download",
-    downloadFailed:
-      "The download didn't finish. Check your internet connection and try again.",
-    ready: "Downloaded and ready.",
     credit: "Cohere Transcribe 2 by Cohere, under the Apache 2.0 licence.",
     punctuationTitle: "Spoken punctuation",
     punctuationDescription:
@@ -212,6 +205,17 @@ export const S = {
       "Which dictation the microphone's record button starts. The keyboard shortcuts stay as set above.",
     medical: "Medical Dictation",
     everyday: "Everyday Dictation",
+  },
+
+  /** Of a model chosen in Settings. */
+  download: {
+    downloading: (percent: number) => `Downloading… ${percent}%`,
+    verifying: "Checking the download…",
+    notDownloaded: "Not downloaded yet.",
+    download: "Download",
+    failed:
+      "The download didn't finish. Check your internet connection and try again.",
+    ready: "Downloaded and ready.",
   },
 
   pasteMethod: {
