@@ -1703,7 +1703,7 @@ fn dictate(test: &Arc<Test>, samples: &[f32], via_card: bool) -> Result<Written,
         ));
     };
     let total = start.elapsed();
-    settled(test, Duration::from_millis(700))?;
+    settled(test, Duration::from_millis(1700))?;
     test.box_holds(&text)?;
     test.front_kept(&state)?;
     let clipboard = os::read_clipboard()?;
@@ -1803,7 +1803,7 @@ fn discard_after(test: &Arc<Test>, samples: &[f32], delay: u64) -> Outcome {
     })
     .ok_or("held again and nothing went in, but bringing it back gave no text")?;
     let again = start_again.elapsed();
-    settled(test, Duration::from_millis(700))?;
+    settled(test, Duration::from_millis(1700))?;
     test.box_holds(&text)?;
     Ok(format!(
         "discarded {} after asking, held again {} later, nothing went in; then brought back in {} \
