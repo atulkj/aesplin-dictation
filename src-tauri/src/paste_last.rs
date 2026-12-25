@@ -434,15 +434,16 @@ mod desktop {
     pub fn before_menu(_app: &AppHandle) {}
 
     /// Before a dictation is pasted: closes Aesplin's menu if it is open, since
-    /// it has the keyboard. False if it stays open.
+    /// it has the keyboard. Pasting waits for one that stays open.
     pub fn leave_menu(_app: &AppHandle) -> bool {
         if menu_is_open() {
             for down in [true, false] {
                 let key = CGEvent::new_keyboard_event(None, ESCAPE, down);
                 CGEvent::post_to_pid(std::process::id() as i32, key.as_deref());
             }
+            super::wait_until(FRONT_WAIT, || !menu_is_open());
         }
-        super::wait_until(FRONT_WAIT, || !menu_is_open())
+        true
     }
 
     /// Aesplin's main thread then does nothing else.
