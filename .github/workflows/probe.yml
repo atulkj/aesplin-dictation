@@ -22,7 +22,11 @@ jobs:
           <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.web</string><key>CFBundleExecutable</key><string>webview</string><key>CFBundleName</key><string>Web</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
           X
           codesign --force -s - /tmp/Web.app
-          system_profiler SPDisplaysDataType 2>/dev/null | head -20 | sed 's/^/request /'; sysctl hw.model machdep.cpu.brand_string kern.osproductversion | sed 's/^/request /'
-          open -n -W --stdout /tmp/web.txt --stderr /tmp/web-err.txt /tmp/Web.app & sleep 9; shot webviews; wait
-          sed 's/^/request /' /tmp/web.txt | sort | uniq -c | head -60; tail -8 /tmp/web-err.txt | cut -c1-300 | sed 's/^/request err /'
-          log show --last 40s --style compact --predicate '(process CONTAINS "com.apple.WebKit" OR process == "webview") AND (messageType == error OR messageType == fault)' 2>/dev/null | cut -c1-260 | sort -k5 | uniq -f4 -c | sort -rn | head -40 | sed 's/^/request log /'
+          tried() { # label
+            open -n -W --stdout /tmp/web.txt --stderr /tmp/web-err.txt /tmp/Web.app & sleep 8; shot "$1"; wait
+            open -a Safari "file://$PWD/pages/text.html"; sleep 7; shot "$1-safari"; pkill -x Safari; sleep 1
+          }
+          defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false; tried global
+          defaults delete -g WebKitDebugAcceleratedDrawingEnabled
+          defaults write com.aesplin.web WebKitDebugAcceleratedDrawingEnabled -bool false; tried own
+          defaults delete com.aesplin.web; defaults write -g WebKitAcceleratedDrawingEnabled -bool false; tried plain
