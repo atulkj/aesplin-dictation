@@ -1,65 +1,47 @@
 name: macOS probe
 on:
   push:
-    branches: [test/macos-cert]
+    branches: [test/macos-probe]
 permissions:
   contents: read
 jobs:
-  cert:
+  probe:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
+        os: [macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 14
     env:
       OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: An update signed with the same certificate, which nobody vouches for
+      - name: Permission given and taken back while an app runs
+        run: ./trust.sh
+      - name: A pretend microphone button, with the right that macOS wants for it
+        if: always()
         run: |
-          source run.sh
-          DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          NEW=/Applications/Signed.app; ID=com.aesplin.signed
-          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, hex(csreq) from access where client = '$ID'" | sed 's/^/request row /'; }
-          cat > /tmp/cert.cnf <<'X'
-          [req]
-          distinguished_name = name
-          x509_extensions = signing
-          prompt = no
-          [name]
-          CN = Aesplin test signing
-          [signing]
-          basicConstraints = critical, CA:false
-          keyUsage = critical, digitalSignature
-          extendedKeyUsage = critical, codeSigning
-          X
-          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config /tmp/cert.cnf -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
-          /usr/bin/openssl pkcs12 -export -inkey /tmp/key.pem -in /tmp/cert.pem -out /tmp/id.p12 -passout pass:aes
-          security create-keychain -p aes sign.keychain; security set-keychain-settings sign.keychain; security unlock-keychain -p aes sign.keychain
-          security list-keychains -d user -s sign.keychain login.keychain
-          security import /tmp/id.p12 -k sign.keychain -P aes -T /usr/bin/codesign | sed 's/^/request import: /'
-          security set-key-partition-list -S apple-tool:,apple: -s -k aes sign.keychain >/dev/null
-          security find-identity -p codesigning sign.keychain | sed 's/^/request identity: /'
-          build() { # version signer
-            cp probe.swift /tmp/signed.swift; echo "print(\"version $1\")" >> /tmp/signed.swift
-            mkdir -p $NEW/Contents/MacOS
-            cat > $NEW/Contents/Info.plist <<X
+          swiftc -O vhid.swift -o /tmp/vhid
+          cat > /tmp/vhid.plist <<'Y'
           <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$ID</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Signed</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
-          X
-            swiftc /tmp/signed.swift -o $NEW/Contents/MacOS/probe && codesign --force --options runtime -s "$2" $NEW 2>&1 | sed 's/^/request codesign: /'
-            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $NEW
-            echo "request version $1: $(codesign -d -r- $NEW 2>&1 | sed -n 's/^#* *designated => //p')"
-          }
-          signed() { APP=$NEW probe "$@" | sed 's/^/request /'; }
-          build 1 'Aesplin test signing'
-          signed "1 asks" prompt; rows; pkill -x universalAccessAuthWarn
-          sudo sqlite3 "$DB" "update access set auth_value = 2 where client = '$ID'"; echo "request switched on"
-          signed "1, allowed" perms
-          build 2 'Aesplin test signing'; signed "2, the same certificate" perms; rows
-          build 3 -; signed "3, no certificate" perms; rows
-          build 4 'Aesplin test signing'; signed "4, the certificate again" perms; rows
-          spctl -a -vv $NEW 2>&1 | sed 's/^/request gatekeeper: /'
+          <plist version="1.0"><dict><key>com.apple.developer.hid.virtual.device</key><true/></dict></plist>
+          Y
+          codesign --force -s - --entitlements /tmp/vhid.plist /tmp/vhid
+          : > /tmp/vhid.txt
+          sudo /tmp/vhid /tmp/vhid.txt & sleep 2
+          hidutil list | grep -i '0x911' | head -3
+          echo press >> /tmp/vhid.txt; sleep 1; echo unplug >> /tmp/vhid.txt; sleep 1; echo "vhid done"
+          sudo nvram boot-args 2>&1 | head -2
+      - name: A second, sharper screen
+        if: always()
+        run: |
+          swiftc -O display.swift -o /tmp/display; /tmp/display & sleep 4
+          cat > /tmp/screens.swift <<'Y'
+          import CoreGraphics
+          var ids = [CGDirectDisplayID](repeating: 0, count: 8), n: UInt32 = 0
+          CGGetActiveDisplayList(8, &ids, &n)
+          for d in ids.prefix(Int(n)) { let m = CGDisplayCopyDisplayMode(d)!; print("screen \(d) main \(CGDisplayIsMain(d)) \(CGDisplayBounds(d)) pixels \(m.pixelWidth)x\(m.pixelHeight) points \(m.width)x\(m.height)") }
+          Y
+          swiftc /tmp/screens.swift -o /tmp/screens && /tmp/screens; pkill -x display
