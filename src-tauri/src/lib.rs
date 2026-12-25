@@ -31,6 +31,8 @@ mod mac_ax;
 #[cfg(target_os = "macos")]
 mod mac_dot;
 #[cfg(target_os = "macos")]
+mod mac_login;
+#[cfg(target_os = "macos")]
 mod mac_panel;
 #[cfg(target_os = "macos")]
 mod mac_shortcuts;
@@ -194,7 +196,10 @@ fn apply_startup_activation_policy(app: &mut tauri::App, headless_mode: bool) {
     let cli_args = app.state::<CliArgs>().inner().clone();
     let settings = settings::get_settings(app.handle());
 
-    if tray::starts_hidden(&settings, &cli_args) && tray::tray_enabled(&settings, &cli_args) {
+    // Aesplin: a start at log-in stays hidden too, but is only known once the
+    // app runs (see `mac_login`). Any other start then shows the window.
+    let hidden = tray::starts_hidden(&settings, &cli_args) || settings.autostart_enabled;
+    if hidden && tray::tray_enabled(&settings, &cli_args) {
         log::info!("Starting hidden in the menu bar: launching as Accessory (no Dock icon)");
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
@@ -1203,6 +1208,12 @@ pub fn run(cli_args: CliArgs) {
 
             // Permission onboarding always opens the window.
             let should_force_show = should_force_show_permissions_window(&app_handle);
+            // Aesplin: quietly at log-in, as on Windows.
+            #[cfg(target_os = "macos")]
+            let cli_args = CliArgs {
+                start_hidden: cli_args.start_hidden || mac_login::started_at_log_in(),
+                ..cli_args
+            };
             if should_force_show || !tray::starts_hidden(&settings, &cli_args) {
                 show_main_window(&app_handle);
             }
