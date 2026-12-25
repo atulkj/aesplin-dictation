@@ -3,8 +3,9 @@
 //!
 //! - A recording begins when the page asks for it, and ends when they stop
 //!   speaking.
-//! - Nothing is kept before the last one. Teaching a word again adds to what
-//!   is known of it, such as another way to say it.
+//! - The recordings are in memory until the lesson ends. Nothing is saved
+//!   before the last one, and then only how the word sounded. Teaching a word
+//!   again adds to that, such as another way to say it.
 //! - A dictation that is started meanwhile gets the microphone.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -17,7 +18,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 
 use super::lesson::Lesson;
-use super::{change, hear, lock, taught_words, unload, TaughtWord, MOST_WORDS};
+use super::{change, hear, lock, taught_words, unload, MOST_WORDS};
 use crate::audio_toolkit::audio::VadPolicy;
 use crate::managers::audio::{recording_notice_code, AudioRecordingManager};
 use crate::managers::transcription::TranscriptionManager;
@@ -135,31 +136,36 @@ fn next(app: &AppHandle, text: &str) -> TeachProgress {
     let mut lesson = lock(&LESSON);
     lesson.take_if(|lesson| lesson.text != text);
     let lesson = lesson.get_or_insert_with(|| Lesson::new(text));
-    let heard = recorded.and_then(|audio| {
-        hear(app, &audio).map_err(|e| {
-            warn!("Can't listen to a taught word: {e:#}");
-            TeachProblem::Failed
-        })
+    let failed = |e: anyhow::Error| {
+        warn!("Can't learn a taught word: {e:#}");
+        TeachProblem::Failed
+    };
+    let problem = recorded.and_then(|audio| {
+        let heard = hear(app, &audio).map_err(failed)?;
+        lesson.listen(audio, &heard)
     });
-    let problem = heard.and_then(|heard| lesson.listen(&heard)).err();
     let mut progress = TeachProgress {
         said: lesson.said() as u32,
         done: lesson.done(),
-        problem,
+        problem: problem.err(),
     };
     if progress.done {
-        let word = std::mem::replace(lesson, Lesson::new(text)).learned();
-        let save = |words: &mut Vec<TaughtWord>| match words.iter_mut().find(|w| w.text == text) {
-            Some(known) => known.takes.extend(word.takes),
-            None => words.push(word),
-        };
-        if let Err(e) = change(app, save) {
-            warn!("Can't save a taught word: {e:#}");
+        let learned =
+            std::mem::replace(lesson, Lesson::new(text)).learned(|audio| hear(app, audio));
+        let saved = learned.and_then(|word| {
+            change(app, |words| {
+                match words.iter_mut().find(|w| w.text == text) {
+                    Some(known) => known.takes.extend(word.takes),
+                    None => words.push(word),
+                }
+            })
+        });
+        if let Err(problem) = saved.map_err(failed) {
             // It starts over.
             progress = TeachProgress {
                 said: 0,
                 done: false,
-                problem: Some(TeachProblem::Failed),
+                problem: Some(problem),
             };
         }
     }

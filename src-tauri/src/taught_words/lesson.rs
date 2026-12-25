@@ -1,35 +1,63 @@
 //! Aesplin: which recordings teach a word (see `teach`).
 //!
 //! - It is said alone until two recordings sound the same (`SAME`), so one
-//!   with a cough in it doesn't count.
+//!   with a cough in it doesn't count. Where in a recording the word lies
+//!   isn't certain, so all likely places are compared.
 //! - Then it is read out in `SENTENCES` sentences, because a word sounds
 //!   different in running speech. It is found in them by the two recordings.
+//! - At the end the ear listens to all of them once more, joined into one.
+//!   What it hears of a word depends a little on what is said around it, and
+//!   this comes closer to how the word sounds in a dictation.
 
 use std::ops::Range;
+
+use anyhow::{Context, Result};
 
 use super::sound_print::{Heard, Take};
 use super::teach::TeachProblem;
 use super::TaughtWord;
+use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 
 /// How often it is said alone, then read in a sentence.
 const ALONE: usize = 2;
 const SENTENCES: usize = 2;
 /// How alike two recordings of the word alone have to be.
-const SAME: f32 = 0.65;
-/// How alike the word in a sentence has to be to those.
-const IN_SENTENCE: f32 = 0.6;
+const SAME: f32 = 0.6;
+/// How alike the word in a sentence has to be to those. That is less, because
+/// it is known to be in there.
+const IN_SENTENCE: f32 = 0.5;
 
-/// A pause this long, in seconds, can be inside a word said alone.
-const PAUSE: f32 = 0.4;
+/// How sure it has to be that something is speech, and how long a pause can
+/// be inside the word (in frames), for the places where the word may lie.
+/// Noise is easily taken for speech at the first level, and a soft sound for
+/// a pause at the last.
+const LEVELS: [f32; 3] = [0.0, 1.0, 2.0];
+const PAUSES: [usize; 2] = [10, 2];
 /// A shorter sound is a click, not a word.
 const SHORTEST: f32 = 0.15;
+/// The silence between two joined recordings, in seconds.
+const BETWEEN: f32 = 0.2;
+
+/// Where a word was said in a recording.
+#[derive(Clone)]
+struct Place {
+    at: Range<f32>,
+    take: Take,
+}
+
+/// A recording, and the places where the word may lie in it.
+struct Said {
+    audio: Vec<f32>,
+    places: Vec<Place>,
+}
 
 pub struct Lesson {
     pub text: String,
-    /// The word said alone. The last two sound the same once `agree` is set.
-    alone: Vec<Take>,
+    /// The word said alone. Once two of them agree the others are gone, and
+    /// each has one place left.
+    alone: Vec<Said>,
     agree: bool,
-    sentences: Vec<Take>,
+    sentences: Vec<Said>,
 }
 
 impl Lesson {
@@ -56,42 +84,89 @@ impl Lesson {
         self.sentences.len() == SENTENCES
     }
 
-    /// The word, to keep.
-    pub fn learned(self) -> TaughtWord {
-        TaughtWord {
-            text: self.text,
-            takes: [self.alone, self.sentences].concat(),
-        }
+    /// The good recordings, each with the word's place.
+    fn good(&self) -> impl Iterator<Item = (&[f32], &Place)> {
+        let good = self.alone.iter().chain(&self.sentences);
+        good.map(|said| (&*said.audio, &said.places[0]))
     }
 
-    /// Takes in one more recording.
-    pub fn listen(&mut self, heard: &Heard) -> Result<(), TeachProblem> {
+    /// The word, to keep. `hear` is the ear.
+    pub fn learned(&self, hear: impl FnOnce(&[f32]) -> Result<Heard>) -> Result<TaughtWord> {
+        let silence = (BETWEEN * WHISPER_SAMPLE_RATE as f32) as usize;
+        let mut joined = Vec::new();
+        let mut places = Vec::new();
+        for (audio, place) in self.good() {
+            let earlier = joined.len() as f32 / WHISPER_SAMPLE_RATE as f32;
+            places.push(place.at.start + earlier..place.at.end + earlier);
+            joined.extend_from_slice(audio);
+            joined.resize(joined.len() + silence, 0.0);
+        }
+        let heard = hear(&joined)?;
+        let takes = places.iter().map(|place| heard.take(place));
+        Ok(TaughtWord {
+            text: self.text.clone(),
+            takes: takes.collect::<Option<_>>().context("nothing heard")?,
+        })
+    }
+
+    /// Takes in one more recording. `heard` is what the ear heard in it.
+    pub fn listen(&mut self, audio: Vec<f32>, heard: &Heard) -> Result<(), TeachProblem> {
+        let place = |at: Range<f32>| {
+            let take = heard.take(&at)?;
+            Some(Place { at, take })
+        };
         if self.agree {
-            let known = [&*self.alone, &*self.sentences].concat();
+            let known: Vec<Take> = self.good().map(|(_, place)| place.take.clone()).collect();
             let found = heard.find(&[&known], IN_SENTENCE);
             let best = found.iter().max_by(|a, b| a.alike.total_cmp(&b.alike));
-            let place = best.ok_or(TeachProblem::NotInSentence)?;
-            self.sentences.extend(heard.take(&(place.start..place.end)));
+            let best = best.and_then(|best| place(best.start..best.end));
+            let places = vec![best.ok_or(TeachProblem::NotInSentence)?];
+            self.sentences.push(Said { audio, places });
             return Ok(());
         }
-        let length = |place: &Range<f32>| place.end - place.start;
-        let speech = heard.speech(PAUSE).into_iter();
-        let word = speech
-            .max_by(|a, b| length(a).total_cmp(&length(b)))
-            .filter(|word| length(word) >= SHORTEST);
-        let take = word.and_then(|word| heard.take(&word));
-        let take = take.ok_or(TeachProblem::Nothing)?;
-        let twin = self.alone.iter().find(|other| other.alike(&take) >= SAME);
-        if let Some(twin) = twin.cloned() {
-            self.alone = vec![twin, take];
-            self.agree = true;
-            return Ok(());
+
+        let mut speech: Vec<Range<f32>> = Vec::new();
+        for level in LEVELS {
+            for pause in PAUSES {
+                speech.extend(heard.speech(level, pause));
+            }
         }
-        self.alone.push(take);
-        match self.alone.len() {
-            1 => Ok(()),
-            _ => Err(TeachProblem::Different),
+        speech.retain(|at| at.end - at.start >= SHORTEST);
+        let places: Vec<Place> = speech.into_iter().filter_map(place).collect();
+        if places.is_empty() {
+            return Err(TeachProblem::Nothing);
         }
+        // The longest that sounds the same in both, so that nothing is cut off.
+        let mut best: Option<(f32, usize, Place, Place)> = None;
+        for (other, said) in self.alone.iter().enumerate() {
+            for (a, b) in said
+                .places
+                .iter()
+                .flat_map(|a| places.iter().map(move |b| (a, b)))
+            {
+                let length = a.at.end - a.at.start + b.at.end - b.at.start;
+                let longer = best.as_ref().is_none_or(|(longest, ..)| length > *longest);
+                if longer && a.take.alike(&b.take) >= SAME {
+                    best = Some((length, other, a.clone(), b.clone()));
+                }
+            }
+        }
+        let Some((_, other, a, b)) = best else {
+            self.alone.push(Said { audio, places });
+            return match self.alone.len() {
+                1 => Ok(()),
+                _ => Err(TeachProblem::Different),
+            };
+        };
+        let twin = self.alone.swap_remove(other).audio;
+        self.alone = [(twin, a), (audio, b)]
+            .map(|(audio, place)| Said {
+                audio,
+                places: vec![place],
+            })
+            .into();
+        self.agree = true;
+        Ok(())
     }
 }
 
@@ -106,58 +181,75 @@ mod tests {
     const COUGH: (u32, usize) = (2, 12);
     const PAUSE: (u32, usize) = (0, 20);
 
-    fn alone(sound: (u32, usize)) -> Heard {
-        recording(&[PAUSE, sound, PAUSE])
+    /// Sounds that a fake ear can tell apart: every sample of a sound is its
+    /// number.
+    fn audio(sounds: &[(u32, usize)]) -> Vec<f32> {
+        let samples = |&(seed, frames): &(u32, usize)| vec![seed as f32; frames * 640];
+        sounds.iter().flat_map(samples).collect()
     }
 
-    fn in_a_sentence(sound: (u32, usize)) -> Heard {
-        recording(&[PAUSE, (7, 30), sound, (8, 25), PAUSE])
+    fn hear(audio: &[f32]) -> Heard {
+        let sounds = audio.chunk_by(|a, b| a == b);
+        let sounds: Vec<(u32, usize)> = sounds.map(|s| (s[0] as u32, s.len() / 640)).collect();
+        recording(&sounds)
+    }
+
+    fn say(lesson: &mut Lesson, sounds: &[(u32, usize)]) -> Result<(), TeachProblem> {
+        let audio = audio(sounds);
+        let heard = hear(&audio);
+        lesson.listen(audio, &heard)
+    }
+
+    fn alone(sound: (u32, usize)) -> [(u32, usize); 3] {
+        [PAUSE, sound, PAUSE]
+    }
+
+    fn in_a_sentence(sound: (u32, usize)) -> [(u32, usize); 5] {
+        [PAUSE, (7, 30), sound, (8, 25), PAUSE]
+    }
+
+    /// Whether all that is kept is the word.
+    fn is_the_word(learned: &TaughtWord) -> bool {
+        let heard = hear(&audio(&alone(WORD)));
+        let word = heard.take(&heard.speech(0.0, 10)[0]).unwrap();
+        learned.takes.iter().all(|take| take.alike(&word) > SAME)
     }
 
     #[test]
     fn four_good_recordings_teach_a_word() {
         let mut lesson = Lesson::new("Zednik");
-        for (n, heard) in [
-            alone(WORD),
-            alone(WORD),
-            in_a_sentence(WORD),
-            in_a_sentence(WORD),
-        ]
-        .iter()
-        .enumerate()
-        {
+        for n in 1..=4 {
             assert!(!lesson.done());
-            assert_eq!(lesson.listen(heard), Ok(()));
-            assert_eq!(lesson.said(), n + 1);
+            let said = match n {
+                1 | 2 => say(&mut lesson, &alone(WORD)),
+                _ => say(&mut lesson, &in_a_sentence(WORD)),
+            };
+            assert_eq!((said, lesson.said()), (Ok(()), n));
         }
         assert!(lesson.done());
-        let word = lesson.learned();
+        let word = lesson.learned(|audio| Ok(hear(audio))).unwrap();
         assert_eq!((word.text.as_str(), word.takes.len()), ("Zednik", 4));
-        for take in &word.takes {
-            assert!(take.alike(&word.takes[0]) > SAME);
-        }
+        assert!(is_the_word(&word));
     }
 
     #[test]
     fn a_bad_recording_does_not_count() {
-        let mut lesson = Lesson::new("Zednik");
-        assert_eq!(lesson.listen(&recording(&[(0, 60)])), Err(Nothing));
+        let lesson = &mut Lesson::new("Zednik");
+        assert_eq!(say(lesson, &[(0, 60)]), Err(Nothing));
         assert_eq!(lesson.said(), 0);
         // The first was the bad one: the next two agree.
-        assert_eq!(lesson.listen(&alone(COUGH)), Ok(()));
-        assert_eq!(lesson.listen(&alone(WORD)), Err(Different));
+        assert_eq!(say(lesson, &alone(COUGH)), Ok(()));
+        assert_eq!(say(lesson, &alone(WORD)), Err(Different));
         assert_eq!(lesson.said(), 1);
-        assert_eq!(lesson.listen(&alone(WORD)), Ok(()));
+        assert_eq!(say(lesson, &alone(WORD)), Ok(()));
         assert_eq!(lesson.said(), 2);
         // The word isn't in the sentence.
-        assert_eq!(lesson.listen(&in_a_sentence(COUGH)), Err(NotInSentence));
+        assert_eq!(say(lesson, &in_a_sentence(COUGH)), Err(NotInSentence));
         assert_eq!(lesson.said(), 2);
-        assert_eq!(lesson.listen(&in_a_sentence(WORD)), Ok(()));
-        assert_eq!(lesson.listen(&in_a_sentence(WORD)), Ok(()));
-        assert!(lesson.learned().takes.iter().all(|take| {
-            let heard = alone(WORD);
-            let word = heard.speech(super::PAUSE).remove(0);
-            take.alike(&heard.take(&word).unwrap()) > SAME
-        }));
+        assert_eq!(say(lesson, &in_a_sentence(WORD)), Ok(()));
+        assert_eq!(say(lesson, &in_a_sentence(WORD)), Ok(()));
+        let word = lesson.learned(|audio| Ok(hear(audio))).unwrap();
+        assert_eq!(word.takes.len(), 4);
+        assert!(is_the_word(&word));
     }
 }

@@ -11,8 +11,8 @@
 //!    was said while it was taught (`teach`, `lesson`).
 //! 3. `swap` puts the word in the place of what the model wrote there.
 //!
-//! - Where the model wrote a real word, such as "aspirin" for "Aesplin", the
-//!   sound has to match more closely (`CLOSER`).
+//! - Where the model wrote words that exist, such as "aspirin" for "Aesplin",
+//!   the sound has to match more closely (`ENOUGH_FOR_REAL`).
 //! - Until all formatting is done, the text holds a stand-in for the word: a
 //!   letter of a script that has no capitals (`STAND_INS`). So nothing
 //!   rewrites the spelling, and `spell_out` types it as it was taught.
@@ -27,6 +27,7 @@ pub mod teach;
 
 use std::borrow::Cow;
 use std::fs;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -35,7 +36,7 @@ use anyhow::{Context, Result};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
-use transcribe_cpp::{Token, Transcript, Word};
+use transcribe_cpp::{Token, Transcript};
 
 use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 use crate::dictation_modes::{model_for, DictationMode};
@@ -47,12 +48,12 @@ use crate::settings::{get_settings, AppSettings};
 
 use ear::Ear;
 use sound_print::{Found, Heard, Take};
-use swap::{joined, swap, time_of, words, Piece, MARKS};
+use swap::{joined, swap, words, Kind, Piece, Word, MARKS};
 
 /// How alike a place has to be to the times the word was taught.
-const ENOUGH: f32 = 0.65;
-/// How much more alike where the model wrote a real word.
-const CLOSER: f32 = 0.1;
+const ENOUGH: f32 = 0.6;
+/// How alike where the model wrote words that exist.
+const ENOUGH_FOR_REAL: f32 = 0.75;
 
 /// How long an "'s" lasts, in seconds.
 const POSSESSIVE: f32 = 0.1;
@@ -202,28 +203,42 @@ impl Taught {
             }
         };
         let takes: Vec<&[Take]> = self.words.iter().map(|word| &*word.takes).collect();
-        let count = self.put_in(written, heard.find(&takes, ENOUGH));
+        let alike = |word: usize, place: Range<f32>| heard.alike(&place, takes[word]);
+        let count = self.put_in(written, heard.find(&takes, ENOUGH), alike);
         let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
         let took = started.elapsed();
         info!("Heard {count} taught words in {seconds:.1} s of audio, in {took:.1?}");
     }
 
     /// Puts in what was found, where it is alike enough. Returns how many.
-    fn put_in(&self, written: &mut Transcript, mut found: Vec<Found>) -> usize {
+    /// `alike` says how much a stretch sounds like a taught word.
+    fn put_in(
+        &self,
+        written: &mut Transcript,
+        mut found: Vec<Found>,
+        alike: impl Fn(usize, Range<f32>) -> f32,
+    ) -> usize {
         let pieces = pieces(written);
         let is_real = |word: &str| self.real.is_real(word);
-        found.retain(|place| {
+        let words = words(&pieces, is_real);
+        found.retain_mut(|place| {
             let spelling = &self.words[place.word].text;
-            place.alike >= ENOUGH + CLOSER || !wrote_real_word(&pieces, place, spelling, is_real)
+            if let Some((start, end)) = written_right(&words, place, spelling) {
+                (place.start, place.end) = (start, end);
+                return true;
+            }
+            let real = only_real_words(&words, place);
+            place.alike >= if real { ENOUGH_FOR_REAL } else { ENOUGH }
         });
         if !found.is_empty() {
-            let found = found.iter().map(|place| Piece {
+            let stand_ins = found.iter().map(|place| Piece {
                 text: stand_in(place.word).to_string(),
                 starts_word: true,
                 start: place.start,
                 end: place.end,
             });
-            let pieces = swap(&pieces, &found.collect::<Vec<_>>(), is_real);
+            let alike = |place: usize, stretch| alike(found[place].word, stretch);
+            let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real, alike);
             written.text = joined(&pieces);
             written.tokens = pieces.iter().map(token).collect();
         }
@@ -235,7 +250,8 @@ impl Taught {
     pub fn spell_out(&self, text: &str) -> String {
         let chars: Vec<char> = text.chars().collect();
         let mut spelled = String::with_capacity(text.len());
-        for (i, &c) in chars.iter().enumerate() {
+        let mut i = 0;
+        while let Some(&c) = chars.get(i) {
             let word = stands_for(c).and_then(|word| self.words.get(word));
             match word {
                 Some(word) if sentence_starts_at(&chars, i) => {
@@ -243,6 +259,13 @@ impl Taught {
                 }
                 Some(word) => spelled.push_str(&word.text),
                 None => spelled.push(c),
+            }
+            i += 1;
+            // The model heard the "'s" of "St. John's" too.
+            if word.is_some_and(|word| word.text.ends_with("'s"))
+                && chars[i..].starts_with(&['\'', 's'])
+            {
+                i += 2;
             }
         }
         spelled
@@ -287,7 +310,7 @@ fn pieces(written: &Transcript) -> Vec<Piece> {
 
 /// The Everyday Dictation model gives whole words: "Kalam's," is "Kalam",
 /// "'s" and ",".
-fn of_word(word: &Word) -> Vec<Piece> {
+fn of_word(word: &transcribe_cpp::Word) -> Vec<Piece> {
     let (start, end) = (seconds(word.t0_ms), seconds(word.t1_ms));
     let text = word.text.trim();
     let bare = text.trim_end_matches(|c| MARKS.contains(c));
@@ -322,31 +345,41 @@ fn token(piece: &Piece) -> Token {
     }
 }
 
-/// Whether the model wrote one real word over at least half of the place. The
-/// taught word itself doesn't count.
-fn wrote_real_word(
-    pieces: &[Piece],
-    place: &Found,
-    spelling: &str,
-    is_real: impl Fn(&str) -> bool,
-) -> bool {
-    let words = words(pieces);
+/// When the model wrote the taught word itself where it was heard, if it did.
+fn written_right(words: &[Word], place: &Found, spelling: &str) -> Option<(f32, f32)> {
     let letters = |text: &str| -> String {
-        let letters = text.chars().filter(|c| c.is_alphabetic());
+        let letters = text.chars().filter(|c| c.is_alphanumeric());
         letters.flat_map(char::to_lowercase).collect()
     };
-    let one = |n: usize| {
-        let text = joined(&pieces[words[n].pieces.clone()]);
-        let time = time_of(pieces, &words, n);
-        let shared = time.end.min(place.end) - time.start.max(place.start);
-        !words[n].command
-            && !text.contains('[')
-            && shared >= (place.end - place.start) / 2.0
-            && letters(&text).chars().count() >= 3
-            && letters(&text) != letters(spelling)
-            && is_real(&text)
-    };
-    (0..words.len()).any(one)
+    let spelling = letters(spelling);
+    (0..words.len())
+        .filter(|&first| words[first].between(place.start, place.end) > 0.0)
+        .find_map(|first| {
+            let mut written = String::new();
+            let last = words[first..].iter().find(|word| {
+                written += &letters(&word.text);
+                written.len() >= spelling.len()
+            })?;
+            (written == spelling).then_some((words[first].start, last.end))
+        })
+}
+
+/// Whether the model wrote words that exist over the place, and nothing else.
+fn only_real_words(words: &[Word], place: &Found) -> bool {
+    let length = place.end - place.start;
+    let mut over = 0.0;
+    for word in words {
+        let share = word.between(place.start, place.end);
+        // Of a word beside it, a bit can lie over the place.
+        if word.kind == Kind::Command || share < length.min(word.end - word.start) / 3.0 {
+            continue;
+        }
+        if word.kind != Kind::Real {
+            return false;
+        }
+        over += share;
+    }
+    over >= length / 2.0
 }
 
 #[cfg(test)]
@@ -411,7 +444,7 @@ mod tests {
             ),
             (
                 "[PLAN] {colon} see {4}'s {new paragraph} rest",
-                "PLAN: see St. John's's\n\nRest",
+                "PLAN: see St. John's\n\nRest",
             ),
         ] {
             let raw = (0..5).fold(raw.to_string(), |raw, word| {
@@ -426,12 +459,12 @@ mod tests {
         let taught = taught(&["Aesplin", "Eliquis"]);
         let put_in = |pieces: &[&str], place: Found| {
             let mut written = transcript(pieces);
-            taught.put_in(&mut written, vec![place])
+            taught.put_in(&mut written, vec![place], |_, _| 0.0)
         };
         let aspirin = ["▁takes", "▁aspirin", "▁daily"];
         assert_eq!(put_in(&aspirin, found(0, 0.2, 0.4, 0.7)), 0);
         assert_eq!(put_in(&aspirin, found(0, 0.2, 0.4, 0.8)), 1);
-        // A garbled word, a tag, and part of the place only.
+        // A garbled word, a tag, and several words that exist.
         assert_eq!(
             put_in(&["▁takes", "▁asplen", "▁daily"], found(0, 0.2, 0.4, 0.7)),
             1
@@ -442,7 +475,7 @@ mod tests {
         );
         assert_eq!(
             put_in(&["▁i", "▁saw", "▁a", "▁plan"], found(0, 0.2, 0.8, 0.7)),
-            1
+            0
         );
         // Written right already.
         assert_eq!(put_in(&["▁takes", "▁Eliquis"], found(1, 0.2, 0.4, 0.7)), 1);
@@ -453,7 +486,7 @@ mod tests {
         let taught = taught(&["Zednik"]);
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
         assert_eq!(
-            taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)]),
+            taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_, _| 0.0),
             1
         );
         let word = stand_in(0);
@@ -464,7 +497,7 @@ mod tests {
 
     #[test]
     fn everyday_dictation_has_whole_words() {
-        let word = |text: &str, t0_ms, t1_ms| Word {
+        let word = |text: &str, t0_ms, t1_ms| transcribe_cpp::Word {
             text: text.to_string(),
             t0_ms,
             t1_ms,
@@ -481,7 +514,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            taught(&["Zednik"]).put_in(&mut written, vec![found(0, 0.4, 0.92, 0.9)]),
+            taught(&["Zednik"]).put_in(&mut written, vec![found(0, 0.4, 0.92, 0.9)], |_, _| 0.0),
             1
         );
         assert_eq!(written.text, format!("Dr. {}, please call.", stand_in(0)));

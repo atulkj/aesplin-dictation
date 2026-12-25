@@ -171,48 +171,38 @@ impl Heard {
         }
     }
 
-    /// The stretches of speech, in seconds. A pause of up to `pause` seconds
-    /// doesn't end one.
-    pub fn speech(&self, pause: f32) -> Vec<Range<f32>> {
+    /// The stretches of speech, in seconds. A pause of fewer than `pause`
+    /// frames doesn't end one. At `level` 0 a frame is as likely speech as
+    /// not; the higher it is, the surer it has to be.
+    pub fn speech(&self, level: f32, pause: usize) -> Vec<Range<f32>> {
         let learned = &*LEARNED;
         let raw: Vec<f32> = self
             .frames
             .iter()
-            .map(|frame| dot(frame, &learned.speech) + learned.speech_at_zero)
+            .map(|frame| dot(frame, &learned.speech) + learned.speech_at_zero - level)
             .collect();
         // Over 0 is speech. Smoothed, so that one frame doesn't decide.
-        let at = |i: isize| raw[i.clamp(0, raw.len() as isize - 1) as usize];
-        let smooth: Vec<f32> = (0..raw.len() as isize)
-            .map(|i| (at(i - 1) + 2.0 * at(i) + at(i + 1)) / 4.0)
-            .collect();
+        let last = raw.len().saturating_sub(1);
+        let smooth =
+            |i: usize| (raw[i.saturating_sub(1)] + 2.0 * raw[i] + raw[(i + 1).min(last)]) / 4.0;
+        let smooth: Vec<f32> = (0..raw.len()).map(smooth).collect();
+        let speech: Vec<usize> = (0..raw.len()).filter(|&i| smooth[i] > 0.0).collect();
+
         // Where the line between two frames crosses 0.
         let crossing = |i: usize| i as f32 + smooth[i] / (smooth[i] - smooth[i + 1]);
         let seconds = |frame: f32| frame * FRAME + FIRST;
-
-        let mut speech: Vec<Range<f32>> = Vec::new();
-        for i in (0..smooth.len()).filter(|&i| smooth[i] > 0.0) {
-            let starts = i == 0 || smooth[i - 1] <= 0.0;
-            let stops = i + 1 == smooth.len() || smooth[i + 1] <= 0.0;
-            if starts {
-                let start = if i == 0 { 0.0 } else { crossing(i - 1) };
-                let start = seconds(start) + learned.starts_later;
-                match speech.last() {
-                    Some(last) if start - last.end <= pause => {}
-                    _ => speech.push(start..start),
-                }
-            }
-            if stops {
-                let stop = if i + 1 == smooth.len() {
-                    i as f32
-                } else {
-                    crossing(i)
-                };
-                if let Some(last) = speech.last_mut() {
-                    last.end = seconds(stop) + learned.stops_later;
-                }
-            }
-        }
-        speech
+        let stretch = |frames: &[usize]| {
+            let (first, end) = (frames[0], frames[frames.len() - 1]);
+            let start = if first == 0 { 0.0 } else { crossing(first - 1) };
+            let stop = if end == last {
+                end as f32
+            } else {
+                crossing(end)
+            };
+            seconds(start) + learned.starts_later..seconds(stop) + learned.stops_later
+        };
+        let stretches = speech.chunk_by(|a, b| b - a <= pause);
+        stretches.map(stretch).collect()
     }
 
     /// The word said at `place`, to look for later.
@@ -230,6 +220,11 @@ impl Heard {
             end: place.end - earlier,
         };
         Take::try_from(kept).ok()
+    }
+
+    /// How alike what was said at `place` is to the times a word was taught.
+    pub fn alike(&self, place: &Range<f32>, takes: &[Take]) -> f32 {
+        alike(&self.print(place), takes)
     }
 
     /// The print of the word said at `place`.
@@ -591,14 +586,15 @@ pub(super) mod tests {
     #[test]
     fn a_short_pause_does_not_end_speech() {
         let heard = recording(&[(0, 20), (1, 10), (0, 5), (2, 10), (0, 30), (3, 8), (0, 20)]);
-        let speech = heard.speech(0.4);
+        let speech = heard.speech(0.0, 10);
         assert_eq!(speech.len(), 2, "{speech:?}");
         assert!(
             (speech[0].end - speech[0].start - 1.0).abs() < 0.2,
             "{speech:?}"
         );
-        assert_eq!(heard.speech(0.05).len(), 3);
-        assert_eq!(recording(&[(0, 40)]).speech(0.4), []);
+        assert_eq!(heard.speech(0.0, 2).len(), 3);
+        assert_eq!(heard.speech(9.0, 10), []);
+        assert_eq!(recording(&[(0, 40)]).speech(0.0, 10), []);
     }
 
     #[test]
