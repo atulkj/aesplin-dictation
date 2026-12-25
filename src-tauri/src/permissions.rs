@@ -11,38 +11,87 @@
 //! - Typing and the shortcuts start only once it is allowed. Handy's shortcuts
 //!   fail when they start before that, and are then swapped for good for ones
 //!   that can't use two modifier keys alone.
-//! - When it is taken back, Aesplin starts again. The shortcuts see every key and
-//!   click before other apps do, and a Mac waits for an answer that it no longer
-//!   accepts: nothing on it can be typed or clicked until Aesplin is gone.
+//! - An app that is running may go on getting the answer that macOS gave it
+//!   first, but a new one gets the right one. So Aesplin starts itself once more
+//!   just to ask (`ask_anew`), and starts again if only a new one may type.
+//! - When it is taken back, Aesplin starts again, and shows how to allow it.
 //! - macOS asks about the microphone by itself, once. After a no, only System
 //!   Settings can change it.
+
+#[cfg(target_os = "macos")]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use log::warn;
 use serde::Serialize;
 use specta::Type;
 use tauri::AppHandle;
 
+/// The numbers are what an Aesplin that was started just to ask ends with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum TypingPermission {
-    Allowed,
+    Allowed = 10,
     /// Only in the apps that a person chose.
-    SomeApps,
-    NotAllowed,
+    SomeApps = 11,
+    NotAllowed = 12,
 }
 
-#[tauri::command]
+/// Whether macOS has said no since Aesplin started.
+#[cfg(target_os = "macos")]
+static REFUSED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command(async)]
 #[specta::specta]
 pub fn typing_permission() -> TypingPermission {
     #[cfg(target_os = "macos")]
-    if !objc2_core_graphics::CGPreflightPostEventAccess() {
-        return if crate::mac_ax::is_trusted() {
-            TypingPermission::SomeApps
-        } else {
-            TypingPermission::NotAllowed
-        };
+    {
+        let first = own_answer();
+        if first != TypingPermission::Allowed {
+            let answer = ask_anew().unwrap_or(first);
+            if answer != TypingPermission::Allowed {
+                REFUSED.store(true, Ordering::SeqCst);
+            }
+            return answer;
+        }
     }
     TypingPermission::Allowed
+}
+
+/// What macOS tells this process.
+#[cfg(target_os = "macos")]
+fn own_answer() -> TypingPermission {
+    let types = objc2_core_graphics::CGPreflightPostEventAccess();
+    match crate::mac_ax::is_trusted() {
+        true if types => TypingPermission::Allowed,
+        true => TypingPermission::SomeApps,
+        false => TypingPermission::NotAllowed,
+    }
+}
+
+/// What Aesplin is started with just to ask.
+#[cfg(target_os = "macos")]
+const ASK: &str = "--typing-permission";
+
+/// What macOS tells a new process.
+#[cfg(target_os = "macos")]
+fn ask_anew() -> Option<TypingPermission> {
+    let aesplin = std::env::current_exe().ok()?;
+    let asked = std::process::Command::new(aesplin).arg(ASK).status().ok()?;
+    [
+        TypingPermission::Allowed,
+        TypingPermission::SomeApps,
+        TypingPermission::NotAllowed,
+    ]
+    .into_iter()
+    .find(|answer| asked.code() == Some(*answer as i32))
+}
+
+/// The other end of `ask_anew`, before anything else starts.
+#[cfg(target_os = "macos")]
+pub fn answer_if_asked() {
+    if std::env::args().nth(1).as_deref() == Some(ASK) {
+        std::process::exit(own_answer() as i32);
+    }
 }
 
 /// Puts Aesplin on the list in System Settings and leads there. Up to 27.2 macOS
@@ -88,6 +137,14 @@ pub fn ask_typing_permission(app: AppHandle) {
 #[specta::specta]
 pub fn start_input(app: AppHandle) {
     if typing_permission() == TypingPermission::Allowed {
+        // Only after a no, or it could go on starting again for ever.
+        #[cfg(target_os = "macos")]
+        if REFUSED.load(Ordering::SeqCst)
+            && !(crate::mac_ax::is_trusted() && crate::mac_shortcuts::may_listen())
+        {
+            warn!("macOS allows typing to a new Aesplin only; starting again");
+            app.restart();
+        }
         for started in [
             crate::commands::initialize_enigo(app.clone()),
             crate::commands::initialize_shortcuts(app.clone()),
@@ -105,28 +162,79 @@ pub fn start_input(app: AppHandle) {
 /// own, since the window that asks for it may be closed.
 #[cfg(target_os = "macos")]
 fn watch(app: AppHandle) {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
 
     static WATCHING: AtomicBool = AtomicBool::new(false);
 
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let check = || {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        typing_permission() == TypingPermission::Allowed
-    };
     std::thread::spawn(move || {
+        let mut news = News::listen();
         if typing_permission() != TypingPermission::Allowed {
-            while !check() {}
+            while typing_permission() != TypingPermission::Allowed {
+                news.wait(Some(Duration::from_secs(5)));
+            }
+            // This process may hear of it a little later than a new one.
+            std::thread::sleep(Duration::from_secs(1));
             let start = app.clone();
             let _ = app.run_on_main_thread(move || start_input(start));
         }
-        // More than once, in case macOS was too busy to say.
-        while check() || check() || check() {}
+        while ask_anew().is_none_or(|answer| answer == TypingPermission::Allowed) {
+            news.wait(None);
+        }
         warn!("macOS no longer lets Aesplin type; starting again");
         app.restart();
     });
+}
+
+/// Word from macOS that something was allowed to an app, or no longer is.
+#[cfg(target_os = "macos")]
+struct News(std::ffi::c_int);
+
+#[cfg(target_os = "macos")]
+impl News {
+    fn listen() -> Self {
+        use std::ffi::{c_char, c_int};
+
+        extern "C" {
+            fn notify_register_file_descriptor(
+                name: *const c_char,
+                file: *mut c_int,
+                flags: c_int,
+                token: *mut c_int,
+            ) -> u32;
+        }
+        const NAME: &std::ffi::CStr = c"com.apple.tcc.access.changed";
+
+        let (mut file, mut token) = (-1, 0);
+        // SAFETY: the name lasts, and the rest are local variables.
+        let error =
+            unsafe { notify_register_file_descriptor(NAME.as_ptr(), &mut file, 0, &mut token) };
+        if error != 0 {
+            warn!("macOS won't say when what apps may do changes: {error}");
+        }
+        Self(file)
+    }
+
+    /// Waits for it, though no longer than `at_most`.
+    fn wait(&mut self, at_most: Option<std::time::Duration>) {
+        let mut file = libc::pollfd {
+            fd: self.0,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let at_most = at_most.map_or(-1, |time| time.as_millis() as i32);
+        let mut token = [0u8; 4];
+        // SAFETY: both get one local variable, of the size they are told.
+        unsafe {
+            if libc::poll(&mut file, 1, at_most) > 0
+                && libc::read(self.0, token.as_mut_ptr().cast(), token.len()) <= 0
+            {
+                self.0 = -1; // It broke off. `poll` passes over this one.
+            }
+        }
+    }
 }
 
 /// Whether a person told their Mac to keep the microphone from Aesplin.

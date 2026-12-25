@@ -49,7 +49,7 @@ mod notices;
 mod overlay;
 mod paste_last;
 mod paste_tx;
-mod permissions;
+pub mod permissions;
 pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
