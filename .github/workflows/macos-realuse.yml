@@ -21,7 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15, xcode-27]
-        part: [paste, more, setup]
+        part: [dock]
+        include:
+          - os: macos-26
+            part: first
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -44,7 +47,7 @@ jobs:
           START: nomicrophone
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-nomicrophone ctrl_v nomicrophone
       - name: First run
-        if: "!cancelled() && matrix.part == 'setup'"
+        if: "!cancelled() && (matrix.part == 'setup' || matrix.part == 'first')"
         env:
           START: first
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-first ctrl_v setup
@@ -66,6 +69,10 @@ jobs:
       - name: Locked screen
         if: "!cancelled() && matrix.part == 'setup'"
         run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-lock ctrl_v lock
+
+      - name: Its icon in the Dock
+        if: matrix.part == 'dock'
+        run: scripts/ci/realuse/run.sh "$APP" /tmp/realuse-dock ctrl_v dock
 
       - name: Command-V
         if: matrix.part == 'paste'

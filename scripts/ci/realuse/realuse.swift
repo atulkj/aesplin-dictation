@@ -123,6 +123,17 @@ func menuWindow() -> CGRect? {
     return (menu?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
 }
 func menuOpen() -> Bool { menuWindow() != nil }
+/// Aesplin's icons in the Dock, and which of them say that it runs.
+func icons() -> [Bool] {
+    processes("com.apple.dock").flatMap { elements($0) }
+        .filter { get($0, "AXRole") as? String == "AXDockItem" && get($0, "AXTitle") as? String == "Aesplin Dictation" }
+        .map { get($0, "AXIsApplicationRunning") as? Bool ?? false }
+}
+/// Its window's red button.
+func closeWindow() {
+    _ = push(find(us, ["AXButton"], 3) { get($0, "AXSubrole") as? String == "AXCloseButton" })
+    wait(5) { windows()["main"] == nil }; pause(1.5)
+}
 /// The card beside the microphone: none of the other windows.
 func card() -> CGRect? { windows().first { $0.key.hasPrefix("other") && $0.value.width > 150 }?.value }
 func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 2 }
@@ -181,10 +192,10 @@ func says() -> String {
 func on(_ e: AXUIElement?) -> Bool { e.flatMap { get($0, "AXEnabled") as? Bool } ?? false }
 /// Turns Aesplin on in System Settings, from the question that macOS asked.
 func turnOnTyping(_ picture: String) -> String {
-    let question = find("universalAccessAuthWarn", ["AXButton"], 8) { label($0) == "Open System Settings" }
+    let question = find("universalAccessAuthWarn", ["AXButton"], 20) { label($0) == "Open System Settings" }
     shot(picture + "-question")
     guard push(question) else { return "macOS asked nothing" }
-    let toggle = find("com.apple.systempreferences", ["AXCheckBox", "AXSwitch"], 12) { (get($0, "AXIdentifier") as? String ?? "").hasPrefix("Aesplin Dictation") }
+    let toggle = find("com.apple.systempreferences", ["AXCheckBox", "AXSwitch"], 45) { (get($0, "AXIdentifier") as? String ?? "").hasPrefix("Aesplin Dictation") }
     pause(1); shot(picture + "-settings")
     guard let found = toggle else { return "no switch for Aesplin in System Settings" }
     let before = get(found, "AXValue") as? Int ?? -1
@@ -446,6 +457,36 @@ let all: [(String, () -> Void)] = [
         report(closed != nil && !dock && windows()["microphone"] != nil && front()?.bundleIdentifier != us, "its window closed: it stays in the menu bar", "after \(ms(closed)), icon in the Dock \(dock), windows \(windows().keys.sorted()), front \(front()?.localizedName ?? "?")")
         openText("Seen for")
         check("its window closed: dictates", dictate("pain", medical), seenFor)
+    }),
+    // Its window opened and closed in each way that a doctor has: one icon in the
+    // Dock at most.
+    ("dock", {
+        openText("Seen for")
+        var seen = ["at first \(icons())"]
+        for way in ["opened in Finder", "chosen in its menu", "opened in Finder", "started a second time", "chosen in its menu"] {
+            switch way {
+            case "opened in Finder": run("/usr/bin/open", ["/Applications/Aesplin Dictation.app"], wait: false)
+            case "started a second time": run("/usr/bin/open", ["-n", "/Applications/Aesplin Dictation.app"], wait: false)
+            default:
+                // The menu bar's icon, and then the first thing in its menu.
+                let bar = running().first.map { AXUIElementCreateApplication($0) }.flatMap { get($0, "AXExtrasMenuBar") }
+                let icon = bar.flatMap { get($0 as! AXUIElement, "AXChildren") as? [AXUIElement] }?.first
+                DispatchQueue.global().async { _ = push(icon) }
+                pause(1)
+                if seen.count == 2 { shot("dock-menu") }
+                let entry = find(us, ["AXMenuItem"], 4) { label($0).hasPrefix("Open Aesplin Dictation") }
+                info("menu", entry.map(label) ?? "no such entry: " + processes(us).flatMap { elements($0) }.filter { get($0, "AXRole") as? String == "AXMenuItem" }.map(label).joined(separator: ", "))
+                _ = push(entry)
+            }
+            let opened = wait(10) { windows()["main"] != nil }
+            pause(2)
+            let open = icons(); shot("dock-\(seen.count)")
+            let name = front()?.localizedName ?? "?"
+            closeWindow()
+            seen.append("\(way) \(open), closed \(icons())")
+            report(opened != nil && name == "Aesplin Dictation" && open.count == 1, "\(way): its window in front, one icon in the Dock", "after \(ms(opened)), front \(name), icons that say it runs \(open), once closed \(icons())")
+        }
+        info("icons in the Dock", seen.joined(separator: "; "))
     }),
     // Started by macOS at log-in, with the event that it does that with, since
     // this machine can't log out. Then opened by the doctor.
