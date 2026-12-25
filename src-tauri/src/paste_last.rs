@@ -425,8 +425,10 @@ mod desktop {
     use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID};
     use tauri::AppHandle;
 
-    /// How long an app gets to come to the front, or a menu to close.
+    /// How long an app gets to come to the front.
     const FRONT_WAIT: Duration = Duration::from_millis(500);
+    /// How long Aesplin's menu gets to close.
+    const MENU_WAIT: Duration = Duration::from_secs(2);
     /// The keys that type something are numbered up to this.
     const LAST_KEY: u16 = 50;
     const ESCAPE: u16 = 53;
@@ -441,7 +443,7 @@ mod desktop {
                 let key = CGEvent::new_keyboard_event(None, ESCAPE, down);
                 CGEvent::post_to_pid(std::process::id() as i32, key.as_deref());
             }
-            super::wait_until(FRONT_WAIT, || !menu_is_open());
+            super::wait_until(MENU_WAIT, || !menu_is_open());
         }
         true
     }
@@ -453,8 +455,10 @@ mod desktop {
             .is_some_and(|mode| mode.to_string() == "NSEventTrackingRunLoopMode")
     }
 
-    /// Whether an app is in front to paste into.
+    /// Whether an app is in front to paste into. A menu whose item was clicked may
+    /// still be closing, and the app says where its cursor is only after that.
     pub fn return_to_app(_app: &AppHandle) -> bool {
+        super::wait_until(MENU_WAIT, || !menu_is_open());
         super::wait_until(FRONT_WAIT, crate::mac_ax::another_app_is_in_front)
     }
 
