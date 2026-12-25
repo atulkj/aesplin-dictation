@@ -19,7 +19,9 @@ jobs:
       - run: |
           swiftc -O front.swift -o /tmp/front
           open -a TextEdit run.sh; sleep 2
-          for i in 1 2 3; do (/tmp/front > /tmp/out-$i.txt; echo "ended with $?") & done; wait; tail -n 2 /tmp/out-*.txt
+          for i in 1 2 3; do (/tmp/front > /tmp/out-$i.txt; echo "ended with $?") & done
+          for i in $(seq 1 45); do for a in Calculator TextEdit Finder; do open -a $a; sleep 0.3; done; done
+          wait; tail -n 2 /tmp/out-*.txt
           if ! grep -q "no crash" /tmp/out-1.txt || ! grep -q "no crash" /tmp/out-2.txt || ! grep -q "no crash" /tmp/out-3.txt; then
             for i in $(seq 1 30); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^front" && break; sleep 1; done; sleep 2
             for f in ~/Library/Logs/DiagnosticReports/front*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -60; }; done
