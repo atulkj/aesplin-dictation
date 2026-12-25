@@ -444,8 +444,13 @@ let all: [(String, () -> Void)] = [
             ((try? String(contentsOfFile: NSHomeDirectory() + "/Library/Logs/com.aesplin.dictation/aesplin.log", encoding: .utf8)) ?? "").components(separatedBy: "paste chord sent").count
         }
         let pasteLast: [CGKeyCode] = [58, 56, 9]
+        // Every window, as the note of the check before would take the text.
+        let notes = { () -> Int in
+            front().flatMap { get(AXUIElementCreateApplication($0.processIdentifier), "AXWindows") as? [AXUIElement] }?.count ?? 0
+        }
+        let closeNotes = { for _ in 0..<8 where notes() > 0 { press([55, 13]); letGo([55, 13]); pause(1) } }
         openText("Seen for")
-        press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
+        closeNotes()
         clipboard("what was copied before")
         dictateIt()
         let said = wait(14) { failed() }
@@ -461,8 +466,8 @@ let all: [(String, () -> Void)] = [
         // The second try comes before the card does.
         for next in ["Paste Last", "another dictation"] {
             openText("Seen for")
-            press([55, 13]); letGo([55, 13]); wait(5) { text() == "" }; pause(1)
-            let had = sent()
+            closeNotes()
+            let left = notes(), had = sent()
             dictateIt()
             let letGoAt = Date()
             wait(12) { sent() > had }; pause(0.3)
@@ -472,7 +477,7 @@ let all: [(String, () -> Void)] = [
             let from = Date()
             after = wait(14) { text() != "Seen for" }.map { _ in Date().timeIntervalSince(from) }
             pause(1.5)
-            report(seenFor(text()) && !failed(), "no window in front: \(next) \(ms(ready)) after the first", "text \(text().debugDescription), \(ms(after)) later, card gone \(!failed())")
+            report(seenFor(text()) && !failed(), "no window in front: \(next) \(ms(ready)) after the first", "text \(text().debugDescription), \(ms(after)) later, card gone \(!failed()), windows when it began \(left)")
         }
         // A page that is only being read.
         for browser in ["Safari", "Google Chrome"] {

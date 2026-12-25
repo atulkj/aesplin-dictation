@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27]
-        part: [firefox-direct]
+        os: [macos-26, macos-15, xcode-27]
+        part: [nowhere]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
