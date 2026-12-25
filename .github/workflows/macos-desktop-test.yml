@@ -62,7 +62,7 @@ jobs:
         if: always()
         run: |
           mkdir -p src-tauri/resources/models
-          (cd src-tauri && time cargo build && ./target/debug/aesplin --list-models | head -5)
+          (cd src-tauri && cargo build 2>&1 | tail -1; ls target/debug | head; ./target/debug/handy --list-models | head -3)
           bunx prettier --write src/bindings.ts >/dev/null; git diff --stat; git diff src/bindings.ts | head -150
 
   desktop:

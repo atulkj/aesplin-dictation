@@ -327,10 +327,9 @@ impl Test {
 
     fn fill_box(&self, text: &str) -> Result<BoxState, String> {
         let state = self.state()?;
-        ensure(
-            os::set_text(state.text_box, text),
-            "the text box didn't take its starting text",
-        )?;
+        // A Mac that was only just started takes a while.
+        wait(15_000, || os::set_text(state.text_box, text).then_some(()))
+            .ok_or("the text box didn't take its starting text")?;
         wait(3000, || {
             self.state().ok().filter(|state| state.text == text)
         })
@@ -456,14 +455,15 @@ impl Test {
         trigger(&self.app);
         let (mut text_after, mut clipboard_after) = (None, None);
         loop {
-            let now = start.elapsed();
             if os::clipboard_sequence() != sequence {
                 sequence = os::clipboard_sequence();
-                clipboard_after = Some(now);
+                clipboard_after = Some(start.elapsed());
             }
+            // A busy app takes its time to say what it holds.
             if text_after.is_none() && os::text(state.text_box).as_deref() == Some(expected) {
-                text_after = Some(now);
+                text_after = Some(start.elapsed());
             }
+            let now = start.elapsed();
             // Until everything has settled, so that a second paste is seen.
             let last = text_after.map(|at| clipboard_after.map_or(at, |c: Duration| c.max(at)));
             if last.is_some_and(|last| now > last + quiet) || now > Duration::from_millis(limit_ms)

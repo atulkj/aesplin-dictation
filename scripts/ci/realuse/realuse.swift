@@ -365,7 +365,15 @@ let all: [(String, () -> Void)] = [
         let opened = wait(10) { windows()["main"] != nil }
         pause(1.5); shot("again")
         report(before == running() && opened != nil && front()?.bundleIdentifier == us, "opened again: still one, with its window in front", "\(before) then \(running()), \(ms(opened)), front \(front()?.localizedName ?? "?")")
+        // Its window closed with the red button, as a doctor would.
+        let close = find(us, ["AXButton"], 3) { get($0, "AXSubrole") as? String == "AXCloseButton" }
+        _ = push(close)
+        let closed = wait(5) { windows()["main"] == nil }
+        pause(1)
+        let dock = running().first.flatMap { NSRunningApplication(processIdentifier: $0) }?.activationPolicy == .regular
+        report(closed != nil && !dock && windows()["microphone"] != nil && front()?.bundleIdentifier != us, "its window closed: it stays in the menu bar", "after \(ms(closed)), icon in the Dock \(dock), windows \(windows().keys.sorted()), front \(front()?.localizedName ?? "?")")
         openText("Seen for")
+        check("its window closed: dictates", dictate("pain", medical), seenFor)
     }),
     // Started by macOS at log-in, with the event that it does that with, since
     // this machine can't log out. Then opened by the doctor.
