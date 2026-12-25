@@ -191,6 +191,55 @@ func ax(_ label: String) {
     say("AXFrame \(frame)")
 }
 
+/// Puts the cursor in a few places and asks where each is.
+func places(_ label: String) {
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+    let front = NSWorkspace.shared.frontmostApplication
+    say("== \(label): front \(front?.localizedName ?? "?")")
+    let app = AXUIElementCreateApplication(front?.processIdentifier ?? 0)
+    var focused: AnyObject? = nil
+    for attempt in 0..<20 {
+        focused = copy(app, "AXFocusedUIElement").0
+        if focused != nil { say("focus after \(attempt) more tries"); break }
+        _ = copy(app, "AXRole")
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard let f = focused else { say("no focus"); return }
+    let e = f as! AXUIElement
+    say("role \(copy(e, "AXRole").0 ?? "nil" as AnyObject) subrole \(copy(e, "AXSubrole").0 ?? "nil" as AnyObject)")
+    var settable: DarwinBoolean = false
+    AXUIElementIsAttributeSettable(e, "AXValue" as CFString, &settable)
+    let text = (copy(e, "AXValue").0 as? String) ?? ""
+    let length = (text as NSString).length
+    say("can change \(settable) length \(length) characters \(copy(e, "AXNumberOfCharacters").0 ?? "nil" as AnyObject) text \(text.debugDescription.prefix(120))")
+    var frame = CGRect.null
+    if let v = copy(e, "AXFrame").0 { AXValueGetValue(v as! AXValue, .cgRect, &frame) }
+    say("frame \(frame)")
+    func rect(_ at: Int, _ n: Int) -> String {
+        var r = CFRange(location: at, length: n)
+        let (b, error) = param(e, "AXBoundsForRange", AXValueCreate(.cfRange, &r)!)
+        guard let b = b else { return "error \(error.rawValue)" }
+        var rect = CGRect.null
+        AXValueGetValue(b as! AXValue, .cgRect, &rect)
+        return String(format: "%.0f,%.0f %.0fx%.0f", rect.minX, rect.minY, rect.width, rect.height)
+    }
+    let firstBreak = (text as NSString).range(of: "\n").location
+    for at in Set([0, 5, firstBreak == NSNotFound ? 7 : firstBreak, firstBreak == NSNotFound ? 8 : firstBreak + 1, length - 1, length]).sorted() where at >= 0 && at <= length {
+        var r = CFRange(location: at, length: 0)
+        let set = AXUIElementSetAttributeValue(e, "AXSelectedTextRange" as CFString, AXValueCreate(.cfRange, &r)!)
+        Thread.sleep(forTimeInterval: 0.15)
+        var now = CFRange(location: -1, length: -1)
+        if let v = copy(e, "AXSelectedTextRange").0 { AXValueGetValue(v as! AXValue, .cfRange, &now) }
+        var w = CFRange(location: max(0, at - 4), length: min(4, at))
+        let before = param(e, "AXStringForRange", AXValueCreate(.cfRange, &w)!)
+        say("cursor \(at) (set \(set.rawValue), is \(now.location)): empty \(rect(at, 0)) | after \(rect(at, 1)) | before \(at > 0 ? rect(at - 1, 1) : "-") | text before \((before.0 as? String)?.debugDescription ?? "nil \(before.1.rawValue)")")
+    }
+}
+func ask() {
+    say("request post event: \(CGRequestPostEventAccess())")
+    Thread.sleep(forTimeInterval: 6)
+}
+
 // --- A made-up SpeechMike ----------------------------------------------------
 func hid() {
     // Vendor page FFA0, usage 1, 9-byte input reports: as SpeechMikes send.
@@ -237,6 +286,8 @@ case "clipboard": clipboard()
 case "media": media(args.count > 1 ? args[1] : "pause")
 case "audio": say("playing: \(audioProcesses())")
 case "ax": ax(args.count > 1 ? args[1] : "")
+case "places": places(args.count > 1 ? args[1] : "")
+case "ask": ask()
 case "hid": hid()
 case "hidlist": hidlist()
 default: say("nothing to do")

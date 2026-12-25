@@ -32,73 +32,59 @@ jobs:
         timeout-minutes: 2
         run: |
           source run.sh
-          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" ".schema access" || true
-          probe "before any grant" perms
-          grant system kTCCServiceAccessibility
-          grant user kTCCServiceMicrophone
-          probe "with Accessibility and Microphone" perms
-          grant system kTCCServiceListenEvent
-          grant system kTCCServicePostEvent
-          probe "with all" perms
-          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select * from access where client like '%aesplin%'"
-      - name: Clipboard
+          probe "asking for permission" ask &
+          sleep 5; shot ask; wait
+          grant system kTCCServiceAccessibility || sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" ".schema access"
+          probe "with Accessibility" perms
+          for a in "Google Chrome" Firefox "Microsoft Edge"; do sudo xattr -dr com.apple.quarantine "/Applications/$a.app" 2>/dev/null || true; done
+      - name: Settings page
         if: always()
         timeout-minutes: 1
         run: |
           source run.sh
-          printf 'copied by another app' | pbcopy
-          probe "reading the clipboard" clipboard
-          shot clipboard
-      - name: A made-up dictation microphone
-        if: always()
-        timeout-minutes: 1
-        run: |
-          source run.sh
-          sudo /tmp/Probe.app/Contents/MacOS/probe hid 12 > /tmp/hid.txt 2>&1 &
-          sleep 3
-          probe "HID devices, seen by the app" hidlist
-          sleep 5; cat /tmp/hid.txt
+          pkill -x universalAccessAuthWarn || true
+          open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" & sleep 7; shot settings
+          pkill -x "System Settings" || true
       - name: TextEdit
         if: always()
         timeout-minutes: 1
         run: |
           source run.sh
-          printf 'The chest pain is typical. The patient was started on apixaban.\n' > /tmp/note.txt
-          open -a TextEdit /tmp/note.txt; sleep 4
-          probe "TextEdit" ax TextEdit
-          shot textedit
+          printf 'The chest pain is typical.\nThe patient was started on apixaban.\n' > /tmp/note.txt
+          open -a TextEdit /tmp/note.txt & sleep 4
+          probe "TextEdit" places TextEdit
+          : > /tmp/empty.txt; open -a TextEdit /tmp/empty.txt & sleep 2
+          probe "TextEdit, empty" places "TextEdit, empty"
       - name: Safari
         if: always()
         timeout-minutes: 2
         run: |
           source run.sh
-          open -a Safari "file://$PWD/pages/text.html"; sleep 6
-          probe "Safari textarea" ax "Safari textarea"
-          shot safari
-          open -a Safari "file://$PWD/pages/rich.html"; sleep 3
-          probe "Safari rich" ax "Safari rich"
-          open -a Safari "file://$PWD/pages/password.html"; sleep 3
-          probe "Safari password" ax "Safari password"
+          open -a Safari & sleep 5
+          for p in text rich empty read; do
+            open -a Safari "file://$PWD/pages/$p.html" & sleep 3
+            probe "Safari $p" places "Safari $p"
+          done
       - name: Chrome
         if: always()
         timeout-minutes: 2
         run: |
           source run.sh
-          open -a "Google Chrome" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html"; sleep 8
-          probe "Chrome textarea" ax "Chrome textarea"
+          open -a "Google Chrome" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html" & sleep 8
           shot chrome
-          open -a "Google Chrome" "file://$PWD/pages/rich.html"; sleep 3
-          probe "Chrome rich" ax "Chrome rich"
-          open -a "Google Chrome" "file://$PWD/pages/password.html"; sleep 3
-          probe "Chrome password" ax "Chrome password"
+          probe "Chrome text" places "Chrome text"
+          for p in rich empty read password; do
+            open -a "Google Chrome" "file://$PWD/pages/$p.html" & sleep 3
+            probe "Chrome $p" places "Chrome $p"
+          done
       - name: Firefox
         if: always()
         timeout-minutes: 1
         run: |
           source run.sh
-          open -a Firefox "file://$PWD/pages/text.html"; sleep 10
-          probe "Firefox textarea" ax "Firefox textarea"
+          open -a Firefox "file://$PWD/pages/text.html" & sleep 12
           shot firefox
+          probe "Firefox text" places "Firefox text"
       - name: Media
         if: always()
         timeout-minutes: 2
@@ -110,12 +96,12 @@ jobs:
           w.writeframes(b''.join(struct.pack('<h',int(3000*math.sin(i*0.06))) for i in range(44100*20))); w.close()
           X
           pkill -x "Google Chrome" || true; sleep 2
-          open -a "Google Chrome" --args --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required "file://$PWD/pages/audio.html"; sleep 8
+          open -a "Google Chrome" --args --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required "file://$PWD/pages/audio.html" & sleep 8
           probe "pause Chrome" media pause
           probe "play Chrome" media play
           shot media
           pkill -x "Google Chrome" || true
-          open -a "QuickTime Player" pages/tone.wav; sleep 6
+          open -a "QuickTime Player" pages/tone.wav & sleep 6
           (osascript -e 'tell application "QuickTime Player" to play document 1' & p=$!; sleep 5; kill $p 2>/dev/null) || true
           probe "pause QuickTime" media pause
           probe "play QuickTime" media play
