@@ -98,11 +98,13 @@ pub(crate) const SENTENCE_END: &[&str] = &[".", "?", "!", "\n", "\n\n"];
 static SPECIAL_TOKENS: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)</?s>|<pad>|<unk>|<epsilon>|<blank>").unwrap());
 /// MedASR's mark for silence, "[Echo]", closed or cut short: "[Ech", "[]". When
-/// its start is lost, the rest is stuck to a command or to the full stop of a
-/// word: "{period}cho]", "today.Echo". Nothing dictated is, not even "Echo", and
-/// "p.o." is an abbreviation, not a word and its full stop.
-static SILENCE_MARK: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"\[\]|(?:\[|(\}|\w\w\.))(?:Eo?|E?cho?|o)(?:\]|\s|$)").unwrap());
+/// its start is lost, the rest is stuck to the full stop before it, where no
+/// dictated word is, not even "Echo": "{period}cho]", "today.Echo". An open "[E"
+/// may start a heading, so it counts only at the end, and "p.o." is not a word
+/// and its full stop.
+static SILENCE_MARK: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\[E?\]|\[E\s*$|(?:\[|(\{period\}|\w\w\.))(?:Eo|E?cho?|o)(?:\]|\s|$)").unwrap()
+});
 static BRACED_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{\s*([A-Za-z _\-]+?)\s*\}").unwrap());
 static HEADER_TOKEN: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\[\s*([^\[\]\{\}\n]{1,60}?)\s*\]").unwrap());
@@ -627,7 +629,7 @@ mod tests {
                 "Heart rate is regular. Continue apixaban.",
             ),
             (
-                "She has no chest pain {period} [E Echo in six months {period} [Ech",
+                "She has no chest pain {period} [Ech Echo in six months {period} [E",
                 "She has no chest pain. Echo in six months.",
             ),
             (
@@ -643,13 +645,13 @@ mod tests {
                 "MPRESSION] {colon} Stable {period} {new paragraph} [ECHO] {colon} Normal {period}",
                 "MPRESSION: Stable.\n\nECHO: Normal.",
             ),
-            // A "]" never takes a dictated word with it.
+            ("[E WAVE] {colon} tall {period}", "E WAVE: tall."),
+            // A "]" never takes a dictated word with it, and only a full stop
+            // comes before a piece of the mark.
             ("findings were seen on echo]", "Findings were seen on echo"),
             ("any murmur {question mark} No]", "Any murmur? No"),
-            (
-                "aspirin 81 mg p.o. before T.E.E",
-                "Aspirin 81 mg p.o. before T.E.E",
-            ),
+            ("CT w {slash}o contrast", "CT w/o contrast"),
+            ("aspirin 81 mg p.o. daily", "Aspirin 81 mg p.o. daily"),
         ];
         for (raw, expected) in cases {
             assert_eq!(f(raw), expected, "{raw}");
