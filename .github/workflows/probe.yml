@@ -11,7 +11,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 14
     env:
       OS: ${{ matrix.os }}
     steps:
@@ -29,8 +29,10 @@ jobs:
           X
           codesign --force -s - /tmp/Probe.app
       - name: Permissions
+        timeout-minutes: 2
         run: |
           source run.sh
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" ".schema access" || true
           probe "before any grant" perms
           grant system kTCCServiceAccessibility
           grant user kTCCServiceMicrophone
@@ -41,19 +43,35 @@ jobs:
           sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select * from access where client like '%aesplin%'"
       - name: Clipboard
         if: always()
+        timeout-minutes: 1
         run: |
           source run.sh
           printf 'copied by another app' | pbcopy
           probe "reading the clipboard" clipboard
           shot clipboard
-      - name: Text boxes
+      - name: A made-up dictation microphone
         if: always()
+        timeout-minutes: 1
+        run: |
+          source run.sh
+          sudo /tmp/Probe.app/Contents/MacOS/probe hid 12 > /tmp/hid.txt 2>&1 &
+          sleep 3
+          probe "HID devices, seen by the app" hidlist
+          sleep 5; cat /tmp/hid.txt
+      - name: TextEdit
+        if: always()
+        timeout-minutes: 1
         run: |
           source run.sh
           printf 'The chest pain is typical. The patient was started on apixaban.\n' > /tmp/note.txt
           open -a TextEdit /tmp/note.txt; sleep 4
-          osascript -e 'tell application "System Events"' -e 'repeat 14 times' -e 'key code 124' -e 'end repeat' -e 'end tell'
           probe "TextEdit" ax TextEdit
+          shot textedit
+      - name: Safari
+        if: always()
+        timeout-minutes: 2
+        run: |
+          source run.sh
           open -a Safari "file://$PWD/pages/text.html"; sleep 6
           probe "Safari textarea" ax "Safari textarea"
           shot safari
@@ -61,20 +79,29 @@ jobs:
           probe "Safari rich" ax "Safari rich"
           open -a Safari "file://$PWD/pages/password.html"; sleep 3
           probe "Safari password" ax "Safari password"
-          for b in "Google Chrome" "Microsoft Edge"; do
-            open -a "$b" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html"; sleep 8
-            probe "$b textarea" ax "$b textarea"
-            open -a "$b" "file://$PWD/pages/rich.html"; sleep 3
-            probe "$b rich" ax "$b rich"
-            open -a "$b" "file://$PWD/pages/password.html"; sleep 3
-            probe "$b password" ax "$b password"
-          done
+      - name: Chrome
+        if: always()
+        timeout-minutes: 2
+        run: |
+          source run.sh
+          open -a "Google Chrome" --args --no-first-run --no-default-browser-check "file://$PWD/pages/text.html"; sleep 8
+          probe "Chrome textarea" ax "Chrome textarea"
           shot chrome
+          open -a "Google Chrome" "file://$PWD/pages/rich.html"; sleep 3
+          probe "Chrome rich" ax "Chrome rich"
+          open -a "Google Chrome" "file://$PWD/pages/password.html"; sleep 3
+          probe "Chrome password" ax "Chrome password"
+      - name: Firefox
+        if: always()
+        timeout-minutes: 1
+        run: |
+          source run.sh
           open -a Firefox "file://$PWD/pages/text.html"; sleep 10
           probe "Firefox textarea" ax "Firefox textarea"
           shot firefox
       - name: Media
         if: always()
+        timeout-minutes: 2
         run: |
           source run.sh
           python3 - <<'X'
@@ -89,16 +116,7 @@ jobs:
           shot media
           pkill -x "Google Chrome" || true
           open -a "QuickTime Player" pages/tone.wav; sleep 6
-          osascript -e 'tell application "QuickTime Player" to play document 1' || true
-          sleep 2
+          (osascript -e 'tell application "QuickTime Player" to play document 1' & p=$!; sleep 5; kill $p 2>/dev/null) || true
           probe "pause QuickTime" media pause
           probe "play QuickTime" media play
           shot quicktime
-      - name: A made-up dictation microphone
-        if: always()
-        run: |
-          source run.sh
-          sudo /tmp/Probe.app/Contents/MacOS/probe hid 12 > /tmp/hid.txt 2>&1 &
-          sleep 3
-          probe "HID devices, seen by the app" hidlist
-          sleep 10; cat /tmp/hid.txt

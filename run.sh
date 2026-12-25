@@ -12,11 +12,11 @@ probe() {
   rm -f /tmp/out.txt
   open -g -n -W $APP --args "$@" --out /tmp/out.txt &
   local pid=$!
-  for i in $(seq 1 60); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
-  kill -0 $pid 2>/dev/null && { echo "(still running after 30 s)"; shot "stuck-$1"; pkill -f Probe.app; }
+  for i in $(seq 1 24); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
+  kill -0 $pid 2>/dev/null && { echo "(still running after 12 s)"; shot "stuck-$1"; pkill -f Probe.app; }
   cat /tmp/out.txt || true
 }
 grant() { # database service
   local db="/Library/Application Support/com.apple.TCC/TCC.db"; [ "$1" = user ] && db="$HOME$db"
-  sudo sqlite3 "$db" "INSERT OR REPLACE INTO access VALUES('$2','com.aesplin.probe',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$(date +%s),NULL,NULL,'UNUSED',$(date +%s));" && echo "granted $2"
+  sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('$2','com.aesplin.probe',0,2,4,1,0,'UNUSED',0,$(date +%s));" && echo "granted $2"
 }

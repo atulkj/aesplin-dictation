@@ -124,7 +124,8 @@ func ax(_ label: String) {
     let pid = front?.processIdentifier ?? 0
     say("== \(label): front \(front?.localizedName ?? "?") pid \(pid)")
     let app = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(app, 2)
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5) // for this whole program
+    say("asked the whole system: \(copy(AXUIElementCreateSystemWide(), "AXFocusedUIElement").1.rawValue)")
     var focused: AnyObject? = nil
     var error = AXError.success
     var took = ms { (focused, error) = copy(app, "AXFocusedUIElement") }
@@ -140,6 +141,17 @@ func ax(_ label: String) {
     }
     guard let f = focused else { return }
     let e = f as! AXUIElement
+    var settable: DarwinBoolean = false
+    let asked = AXUIElementIsAttributeSettable(e, "AXValue" as CFString, &settable)
+    say("AXValue can be changed: \(settable) \(asked.rawValue)")
+    AXUIElementIsAttributeSettable(e, "AXSelectedTextRange" as CFString, &settable)
+    say("AXSelectedTextRange can be changed: \(settable)")
+    if let w = copy(app, "AXFocusedWindow").0 {
+        var p = CGPoint.zero, z = CGSize.zero
+        if let v = copy(w as! AXUIElement, "AXPosition").0 { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+        if let v = copy(w as! AXUIElement, "AXSize").0 { AXValueGetValue(v as! AXValue, .cgSize, &z) }
+        say("window \(p) \(z)")
+    }
     say("role \(copy(e, "AXRole").0 ?? "nil" as AnyObject) subrole \(copy(e, "AXSubrole").0 ?? "nil" as AnyObject) secure input \(IsSecureEventInputEnabled())")
     let attributes = names(e, false), parameterized = names(e, true)
     say("text attributes: \(attributes.filter { $0.contains("Text") || $0.contains("Value") || $0.contains("Insertion") || $0.contains("Editable") || $0.contains("Characters") })")
