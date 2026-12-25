@@ -451,9 +451,7 @@ const CARDS: Record<
   },
   PasteBlockedElevated: {
     title: "Your text didn't go in",
-    sentence: ON_A_MAC
-      ? `Your Mac isn't letting ${APP_NAME} type. Open ${APP_NAME} to allow it, then paste it again.`
-      : `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
+    sentence: `That app runs as administrator, so ${APP_NAME} can't paste into it. Click in another app, then paste it again.`,
   },
   TypingStopped: {
     title: "Only part went in",

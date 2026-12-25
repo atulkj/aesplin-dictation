@@ -26,8 +26,6 @@ use objc2_core_foundation::{
 /// In seconds. An app that takes longer is treated as saying nothing.
 const ANSWER_WITHIN: f32 = 0.1;
 
-/// The error for an app that Aesplin isn't allowed to control.
-const NOT_ALLOWED: i32 = -25211;
 /// The error for an app that didn't answer in time.
 const NO_ANSWER: i32 = -25204;
 
@@ -211,11 +209,6 @@ pub fn finder_has_no_place_for_text() -> bool {
     });
     let typing_in = || text_box(&front_app()?.1)?.text("AXRole");
     finder == Some(true) && !matches!(typing_in().as_deref(), Some("AXTextField" | "AXTextArea"))
-}
-
-/// Whether macOS keeps Aesplin from controlling the app in front.
-pub fn front_app_is_off_limits() -> bool {
-    front_app().is_some_and(|(_, app)| app.get("AXRole").err() == Some(NOT_ALLOWED))
 }
 
 /// The window in front, to compare with later.
