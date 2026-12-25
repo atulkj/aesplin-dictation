@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3]
+        machine: [1, 2]
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -61,15 +61,21 @@ jobs:
           mkdir -p src-tauri/target/universal-apple-darwin/release dist
           cp /tmp/mounted/*.app/Contents/MacOS/aesplin src-tauri/target/universal-apple-darwin/release/
           hdiutil detach -quiet /tmp/mounted; lipo -info src-tauri/target/universal-apple-darwin/release/aesplin
-      - name: Make the installer, unsigned
+      - name: Make the installer, unsigned, on a Mac that is too busy once
         run: |
-          set +e
-          for try in 1 2 3 4; do
-            bash -e /tmp/unsigned.sh > /tmp/unsigned.log 2>&1 && { echo "installer $try: made"; continue; }
-            echo "installer $try: FAILED"; tail -5 /tmp/unsigned.log; hdiutil info | head -40
-            bun run tauri bundle --verbose --target universal-apple-darwin --bundles dmg 2>&1 | tail -60
-          done
-          set -e
+          mkdir /tmp/busy
+          cat > /tmp/busy/hdiutil <<'X'
+          #!/bin/bash
+          # Fails the first time that a disk image is let go, as a busy Mac does.
+          if [ "$1" = detach ] && [ ! -e /tmp/busy/was ]; then
+            touch /tmp/busy/was; echo "hdiutil: couldn't unmount \"$2\" - Resource busy" >&2; exit 2
+          fi
+          exec /usr/bin/hdiutil "$@"
+          X
+          chmod +x /tmp/busy/hdiutil
+          PATH=/tmp/busy:$PATH bash -e /tmp/unsigned.sh 2>&1 | tail -40
+          echo "=== unsigned, busy once: the step ends with ${PIPESTATUS[0]}"
+          ls /tmp/busy src-tauri/target/universal-apple-darwin/release/bundle/dmg src-tauri/target/universal-apple-darwin/release/bundle/macos
           cat > /tmp/look.sh <<'X'
           dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
           echo "== $1: $(basename "$dmg"), $(stat -f %z "$dmg") bytes"
@@ -115,12 +121,14 @@ jobs:
           export APPLE_SIGNING_IDENTITY="Developer ID Application" APPLE_API_KEY_PATH="$RUNNER_TEMP/apple-api-key.p8" KEY=made-up
           try() { # what, certificate, password
             echo; echo "=== $1"
-            APPLE_CERTIFICATE=$(base64 -i "/tmp/$2.p12") APPLE_CERTIFICATE_PASSWORD=$3 bash -e /tmp/signed.sh 2>&1 | tail -25
+            APPLE_CERTIFICATE=$(base64 -i "/tmp/$2.p12") APPLE_CERTIFICATE_PASSWORD=$3 bash -e /tmp/signed.sh 2>&1 | tail -45
             echo "=== $1: the step ends with ${PIPESTATUS[0]}"
           }
           try "wrong password" right not-this-one
           try "wrong kind of certificate" wrong made-up
-          try "right certificate, no answer from Apple" right made-up
+          rm /tmp/busy/was; export PATH=/tmp/busy:$PATH
+          try "right certificate, busy once, no answer from Apple" right made-up
+          ls /tmp/busy
           bash /tmp/look.sh "signed with a certificate made up for this test"
           security list-keychains; ls ~/Library/Keychains
 

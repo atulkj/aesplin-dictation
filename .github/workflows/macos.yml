@@ -51,9 +51,13 @@ jobs:
       - name: Build the app
         run: bun run tauri build --target universal-apple-darwin --no-bundle
 
+      # GitHub's Macs are now and then too busy to finish a disk image, hence the
+      # second try, here and below.
       - name: Make the installer
         if: env.SIGN_MAC != 'true'
-        run: bun run tauri bundle --target universal-apple-darwin --bundles dmg
+        run: |
+          make() { bun run tauri bundle --target universal-apple-darwin --bundles dmg; }
+          make || make
 
       # Tauri signs the app, sends it to Apple, waits for the answer and attaches
       # it to the app, so that a Mac without internet can check it too. Tauri
@@ -71,7 +75,8 @@ jobs:
           KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
           echo "$KEY" > "$APPLE_API_KEY_PATH"
-          bun run tauri bundle --target universal-apple-darwin --bundles app,dmg
+          make() { bun run tauri bundle --target universal-apple-darwin --bundles app,dmg; }
+          make || make
           xcrun stapler validate src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
 
       # Tauri names it after productName and the kind of chip. Use a hyphen, not
