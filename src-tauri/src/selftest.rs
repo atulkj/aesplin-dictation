@@ -665,6 +665,7 @@ impl Test {
     }
 
     fn card_checks(self: &Arc<Self>) {
+        self.check("recording pill: turned on and off", 30, pill);
         self.check("card: Paste Again from its command", 60, |test| {
             paste_again(test, |test, _| {
                 card::press_card_button(test.app.clone(), CardButton::PasteAgain);
@@ -1090,6 +1091,34 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     );
     test.shot("08-done");
     Ok(())
+}
+
+/// Handy's recording pill, off by default, turned on and off in Settings.
+fn pill(test: &Arc<Test>) -> Outcome {
+    const TITLE: &str = "Recording";
+    let style =
+        |style: &str| crate::shortcut::change_overlay_style_setting(test.app.clone(), style.into());
+    let state = test.fill_box("Seen for")?;
+    crate::utils::show_recording_overlay(&test.app);
+    sleep(Duration::from_millis(500));
+    ensure(os::visible_window(TITLE).is_none(), "it shows while off")?;
+    style("minimal")?;
+    crate::utils::show_recording_overlay(&test.app);
+    let shown = wait(3000, || os::visible_window(TITLE));
+    sleep(Duration::from_millis(700));
+    test.shot("03-pill");
+    crate::utils::hide_recording_overlay(&test.app);
+    let hidden = wait(3000, || os::visible_window(TITLE).is_none().then_some(()));
+    style("none")?;
+    let (window, took) = shown.ok_or("turned on, it doesn't show")?;
+    let (_, gone) = hidden.ok_or("it doesn't go away")?;
+    test.front_kept(&state)?;
+    Ok(format!(
+        "shown after {}, {:?}; gone after {}",
+        ms(took),
+        os::rect(window),
+        ms(gone)
+    ))
 }
 
 /// A paste that failed: its card, and `press` on its Paste Again.
