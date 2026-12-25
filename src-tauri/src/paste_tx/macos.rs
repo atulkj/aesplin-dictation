@@ -233,6 +233,17 @@ fn flush_pending(app_handle: &AppHandle, enigo: &mut enigo::Enigo) {
 
 fn spawn_waiter(pending: Arc<Mutex<MacPending>>, app_handle: AppHandle) {
     thread::spawn(move || {
+        // Aesplin: see `run`.
+        thread::sleep(Duration::from_millis(super::CHORD_HOLD_MS));
+        let app = app_handle.clone();
+        let _ = app_handle.run_on_main_thread(move || {
+            if let Some(enigo) = app.try_state::<EnigoState>() {
+                if let Ok(mut enigo) = enigo.0.lock() {
+                    crate::input::release_held_keys(&mut enigo);
+                }
+            }
+        });
+
         let outcome = loop {
             thread::sleep(Duration::from_millis(15));
             let (decision, state_snapshot) = {
@@ -341,7 +352,12 @@ pub(super) fn run(
     if let Ok(mut st) = state.lock() {
         st.injected_at = Some(Instant::now());
     }
-    let sent = send_chord(enigo, paste_method);
+    // Aesplin: `send_chord` sleeps while it holds Command, and the app can't have
+    // the text until this thread is free. `spawn_waiter` lets go of it instead.
+    let sent = match paste_method {
+        PasteMethod::CtrlV => crate::input::press_command_v(enigo),
+        _ => send_chord(enigo, paste_method),
+    };
     match &sent {
         Ok(()) => {
             info!("[reliable-paste] paste chord sent ({paste_method:?})");
