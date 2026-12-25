@@ -862,17 +862,25 @@ fn microphone_menu(test: &Arc<Test>) -> Outcome {
 
 /// The same from the icon in the menu bar, which has the same menu.
 fn menu_bar_icon(test: &Arc<Test>) -> Outcome {
-    let icons = os::menu_bar_icons();
-    test.info("menu bar", format!("{icons:?}"));
-    let (.., icon) = icons
-        .iter()
-        .find(|(owner, title, _)| {
-            format!("{owner} {title}")
-                .to_lowercase()
-                .contains("aesplin")
-        })
+    let icon = test
+        .app
+        .state::<tauri::tray::TrayIcon>()
+        .rect()
+        .map_err(|e| e.to_string())?
         .ok_or("no icon in the menu bar")?;
-    let (x, y) = icon.middle();
+    test.info("menu bar icon", format!("{icon:?}; {:?}", os::menu_bar_icons()));
+    let scale = test
+        .app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |monitor| monitor.scale_factor());
+    let at = icon.position.to_logical::<f64>(scale);
+    let size = icon.size.to_logical::<f64>(scale);
+    let (x, y) = (
+        (at.x + size.width / 2.0) as i32,
+        (at.y + size.height / 2.0) as i32,
+    );
     paste_from_menu(test, "02c-menu-bar-menu", || {
         os::click(x, y);
     })
@@ -892,6 +900,34 @@ fn paste_from_menu(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) ->
     outcome
 }
 
+/// What changes in the 1.5 s after an item is chosen: the menu's window, the
+/// main thread, the box's window and text, and the clipboard.
+fn watch_menu(test: &Arc<Test>) -> std::thread::JoinHandle<String> {
+    let test = test.clone();
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        let (mut before, mut seen) = (Vec::new(), Vec::new());
+        while start.elapsed() < Duration::from_millis(1500) {
+            let state = test.state().ok();
+            let now = vec![
+                format!("menu {}", os::open_menu().is_some()),
+                format!("main thread {}", os::main_thread_mode()),
+                format!("box key {:?}", state.as_ref().map(|s| s.foreground)),
+                format!("clipboard {}", os::clipboard_sequence()),
+                format!("text {:?}", state.map(|s| s.text)),
+            ];
+            for (at, what) in now.iter().enumerate() {
+                if before.get(at) != Some(what) {
+                    seen.push(format!("{} {what}", ms(start.elapsed())));
+                }
+            }
+            before = now;
+            sleep(Duration::from_millis(3));
+        }
+        seen.join("; ")
+    })
+}
+
 fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Outcome {
     os::write_clipboard(OLD_CLIPBOARD)?;
     let _ = test.fill_box("Seen for")?;
@@ -904,6 +940,7 @@ fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Ou
     sleep(Duration::from_millis(300));
     open();
     let (menu, took) = wait(3000, os::open_menu).ok_or_else(|| {
+        test.shot(&format!("{name}-missing"));
         format!(
             "no menu after 3 s; the app's windows: {}",
             os::own_windows()
@@ -920,9 +957,12 @@ fn choose_paste(test: &Arc<Test>, name: &'static str, open: impl FnOnce()) -> Ou
         format!("another app is in front: {}", os::describe(front)),
     )?;
     // The first item that can be chosen, below the version and a line.
+    let watched = watch_menu(test);
     let pasted = test.arrives(&state, "Seen for the chest pain. ", 5000, |_| {
         os::click(menu.left + 60, menu.top + 50);
-    })?;
+    });
+    test.info("after the click in the menu", watched.join().unwrap_or_default());
+    let pasted = pasted?;
     ensure(os::open_menu().is_none(), "the menu is still open")?;
     Ok(format!(
         "menu after {}; counted from the click: {pasted}",
@@ -1002,6 +1042,9 @@ fn lights(test: &Arc<Test>) -> Result<(), String> {
     };
 
     let before = test.fill_box("one\ntwo\nSeen for ")?;
+    // Its colour under the mouse stays after the menu, until the mouse passes.
+    os::move_pointer(corner.left + 30, corner.top + 26);
+    os::move_pointer(3, 3);
     colour("lights, idle: microphone blue", button, BLUE, 5000);
     test.report(
         "lights, idle: no dot",

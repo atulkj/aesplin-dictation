@@ -6,7 +6,7 @@ use super::Rect;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSRunningApplication, NSWorkspace};
-use objc2_core_foundation::{CFRange, CFRetained, CFString, CFType, CGPoint};
+use objc2_core_foundation::{CFRange, CFRetained, CFRunLoop, CFString, CFType, CGPoint};
 use objc2_core_graphics::*;
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
 use std::ffi::c_void;
@@ -174,6 +174,13 @@ pub fn open_menu() -> Option<Rect> {
             .find(|window| number(window, "kCGWindowLayer") == Some(101.0))
             .and_then(|window| bounds(&window))
     })
+}
+
+/// What the app's main thread is waiting for: a menu makes it wait for that alone.
+pub fn main_thread_mode() -> String {
+    CFRunLoop::main()
+        .and_then(|main| main.current_mode())
+        .map_or("busy".into(), |mode| mode.to_string())
 }
 
 /// Everything in the menu bar's right half: whose it is, its title and place.
