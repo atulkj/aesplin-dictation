@@ -58,6 +58,12 @@ jobs:
       - name: Run the unit tests
         working-directory: src-tauri
         run: time cargo test --lib
+      - name: Compare the generated bindings with the ones in the repository
+        if: always()
+        run: |
+          mkdir -p src-tauri/resources/models
+          (cd src-tauri && time cargo build && ./target/debug/aesplin --list-models | head -5)
+          bunx prettier --write src/bindings.ts >/dev/null; git diff --stat; git diff src/bindings.ts | head -150
 
   desktop:
     needs: build

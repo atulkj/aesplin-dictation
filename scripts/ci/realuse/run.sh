@@ -128,7 +128,7 @@ kill -0 $opened 2>/dev/null && { echo 'the hands never finished'; pkill -f RealU
 touch "$folder/stop"
 echo "===== RESULTS, $method ====="; cat "$folder/results.txt"; tail -20 "$folder/err.txt" | cut -c1-300; [ -e "$folder/vhid-out.txt" ] && cat "$folder/vhid-out.txt"
 echo "----- connections"; lsof -nP -i 2>/dev/null | grep -i 'aesplin\|webkit' || echo none
-echo '===== LOG ====='; tail -c 40000 "$logs"/*.log | grep -v TRACE | cut -c1-240 | tail -150
+echo '===== LOG ====='; cat "$logs"/*.log | grep -v TRACE | cut -c1-240 > "$folder/log.txt"; head -170 "$folder/log.txt"; echo ...; tail -110 "$folder/log.txt"
 for f in "$HOME/Library/Logs/DiagnosticReports"/*; do case "$f" in *esplin*|*ealuse*) echo "===== CRASH $f"; head -c 5000 "$f";; esac; done
 pkill -x aesplin; sleep 2
 grep -q '^SUMMARY' "$folder/results.txt" && ! grep -q '^FAIL' "$folder/results.txt"
