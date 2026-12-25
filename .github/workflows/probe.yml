@@ -5,11 +5,11 @@ on:
 permissions:
   contents: read
 jobs:
-  self:
+  board:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -17,16 +17,9 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          mkdir -p /tmp/Tap.app/Contents/MacOS; swiftc -O self.swift -o /tmp/Tap.app/Contents/MacOS/tap
-          cat > /tmp/Tap.app/Contents/Info.plist <<'X'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.tap</string><key>CFBundleExecutable</key><string>tap</string><key>CFBundleName</key><string>Tap</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
-          X
-          codesign --force -s - /tmp/Tap.app
-          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.tap',0,2,4,1,0,'UNUSED',0,$(date +%s));"
-          open -n -W /tmp/Tap.app --args /tmp/tap.txt
-          echo "=== what it said"; cat /tmp/tap.txt
-          if ! grep -q "without a crash" /tmp/tap.txt; then
-            for i in $(seq 1 40); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^tap" && break; sleep 1; done; sleep 2
-            for f in ~/Library/Logs/DiagnosticReports/tap*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -150; }; done
-          fi
+          swiftc -O board.swift -o /tmp/board
+          for watchers in 1 2 2 4; do
+            (/tmp/board $watchers > /tmp/out-$watchers-$RANDOM.txt; echo "ended with $? when $watchers threads looked at it") &
+          done; wait; tail -n 2 /tmp/out-*.txt
+          for i in $(seq 1 30); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^board" && break; sleep 1; done; sleep 2
+          for f in ~/Library/Logs/DiagnosticReports/board*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -60; }; done
