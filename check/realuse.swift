@@ -515,7 +515,9 @@ let all: [(String, () -> Void)] = [
             while windows()["main"] == nil, lost < 3, Date().timeIntervalSince(taken) < 12 {
                 let was = text()
                 key(7, true); key(7, false); sent += 1
-                if let took = wait(3, { text() != was }) { slowest = max(slowest, took) } else { lost += 1 }
+                let arrived = wait(3) { text() != was || front()?.localizedName != "TextEdit" }
+                if front()?.localizedName != "TextEdit" { break } // The new Aesplin has the keyboard.
+                if let took = arrived { slowest = max(slowest, took) } else { lost += 1 }
                 pause(0.1)
             }
             report(sent > 1 && lost == 0 && slowest < 0.5, "permission \(way): keys still reach the app in front", "\(sent) sent, slowest \(ms(slowest)), \(lost) lost")
