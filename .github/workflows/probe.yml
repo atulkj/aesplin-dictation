@@ -1,104 +1,28 @@
 name: macOS probe
 on:
   push:
-    branches: [test/macos-probe]
+    branches: [test/macos-web]
 permissions:
   contents: read
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+  web:
+    runs-on: xcode-27
+    timeout-minutes: 8
     env:
-      OS: ${{ matrix.os }}
+      OS: xcode-27
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Build the probe
-        run: |
-          sw_vers; csrutil status || true; xcrun --show-sdk-version
-          mkdir -p /tmp/Probe.app/Contents/MacOS
-          swiftc -O probe.swift -o /tmp/Probe.app/Contents/MacOS/probe
-          cat > /tmp/Probe.app/Contents/Info.plist <<'X'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.probe</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NSMicrophoneUsageDescription</key><string>test</string></dict></plist>
-          X
-          codesign --force -s - /tmp/Probe.app
-      - name: Web views
-        timeout-minutes: 2
-        run: |
+      - run: |
           source run.sh
           mkdir -p /tmp/Web.app/Contents/MacOS; swiftc webview.swift -o /tmp/Web.app/Contents/MacOS/webview
-          sed "s/com.aesplin.probe/com.aesplin.web/; s/<string>probe</<string>webview</" /tmp/Probe.app/Contents/Info.plist > /tmp/Web.app/Contents/Info.plist
-          codesign --force -s - /tmp/Web.app
-          open -n -W --stdout /tmp/web.txt --stderr /tmp/web-err.txt /tmp/Web.app & sleep 9; shot webviews; wait
-          sed 's/^/request /' /tmp/web.txt | sort | uniq -c | head -20; tail -5 /tmp/web-err.txt | cut -c1-300 | sed 's/^/request err /'
-          open -a Safari "file://$PWD/pages/text.html"; sleep 8; shot safari; pkill -x Safari || true
-          plutil -p "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist" 2>&1 | sed 's/^/request approvals /'
-          ls -la "$HOME/Library/Group Containers/group.com.apple.replayd/" 2>&1 | sed 's/^/request replayd /'
-      - name: Firefox
-        timeout-minutes: 3
-        run: |
-          source run.sh
-          grant system kTCCServiceAccessibility
-          sudo xattr -dr com.apple.quarantine /Applications/Firefox.app 2>/dev/null || true
-          mkdir -p /tmp/ff; cat > /tmp/ff/user.js <<'X'
-          user_pref("browser.preonboarding.enabled", false);
-          user_pref("browser.aboutwelcome.enabled", false);
-          user_pref("datareporting.policy.dataSubmissionEnabled", false);
-          user_pref("browser.shell.checkDefaultBrowser", false);
-          user_pref("browser.startup.homepage_override.mstone", "ignore");
+          cat > /tmp/Web.app/Contents/Info.plist <<'X'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.aesplin.web</string><key>CFBundleExecutable</key><string>webview</string><key>CFBundleName</key><string>Web</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
           X
-          open -a Firefox --args -profile /tmp/ff "file://$PWD/pages/text.html" & sleep 9
-          probe "Firefox at first" places "Firefox"
-          probe "Firefox enhanced" enhance AXEnhancedUserInterface on
-          probe "Firefox, 3 s later" places "Firefox"; sleep 3
-          probe "Firefox, 6 s later" places "Firefox"
-          probe "click" click 300 230; sleep 1
-          probe "Firefox, clicked" places "Firefox"
-          for p in rich empty blank password; do
-            open -a Firefox "file://$PWD/pages/$p.html"; sleep 3
-            probe "Firefox $p" places "Firefox $p"
-          done
-          shot firefox; pkill -x firefox || true
-      - name: An update that is signed differently, through System Settings
-        if: always()
-        timeout-minutes: 6
-        run: |
-          source run.sh
-          DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          NEW=/Applications/Updated.app; ID=com.aesplin.updated
-          rows() { sudo sqlite3 "$DB" "select service, client, auth_value, auth_reason, hex(csreq) from access where client = '$ID'" | sed 's/^/request row /'; }
-          build() { # version
-            cp probe.swift /tmp/updated.swift; echo "print(\"version $1\")" >> /tmp/updated.swift
-            mkdir -p $NEW/Contents/MacOS; sed "s/com.aesplin.probe/$ID/; s/<string>Probe</<string>Updated</" /tmp/Probe.app/Contents/Info.plist > $NEW/Contents/Info.plist
-            swiftc /tmp/updated.swift -o $NEW/Contents/MacOS/probe && codesign --force -s - $NEW
-            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $NEW
-            echo "request version $1: $(codesign -d -r- $NEW 2>&1 | sed -n 's/^#* *designated => //p')"
-          }
-          updated() { APP=$NEW probe "$@"; }
-          mkdir -p /tmp/Hands.app/Contents/MacOS; swiftc hands.swift -o /tmp/Hands.app/Contents/MacOS/hands
-          sed "s/com.aesplin.probe/com.aesplin.hands/; s/<string>probe</<string>hands</; s/<string>Probe</<string>Hands</" /tmp/Probe.app/Contents/Info.plist > /tmp/Hands.app/Contents/Info.plist
-          codesign --force -s - /tmp/Hands.app
-          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags, last_modified) VALUES('kTCCServiceAccessibility','com.aesplin.hands',0,2,4,1,0,'UNUSED',0,$(date +%s));"
-          hands() { rm -f /tmp/hands.txt; open -g -n -W /tmp/Hands.app --args /tmp/hands.txt "$@" & local p=$!; for i in $(seq 1 30); do kill -0 $p 2>/dev/null || break; sleep 0.5; done; grep -v ^running /tmp/hands.txt | sed "s/^/request hands: /" | cut -c1-200; }
-          # This machine is thrown away after the run: let its settings change without a password.
-          for right in system.preferences system.preferences.security com.apple.tcc.util.admin com.apple.system-settings.privacy; do sudo security authorizationdb write $right allow 2>&1 | sed "s/^/request $right: /"; done
-          through_settings() { # name
-            updated "$1 asks" prompt & sleep 3
-            hands press universalAccessAuthWarn 'Open System Settings'; sleep 4; shot "$1-settings"
-            hands list com.apple.systempreferences | grep -i 'updated\|=1\|=0' | grep -v running | tail -6
-            hands switch Updated; sleep 1; shot "$1-switched"
-            sleep 2
-            rows; updated "$1 after the switch" perms | head -4
-            pkill -x 'System Settings'; pkill -x universalAccessAuthWarn; sleep 1
-          }
-          build 1; through_settings first
-          build 2; updated "newer version" perms | head -4; rows; through_settings newer
-          build 3; updated "newest version" perms | head -4; rows
-          echo "request reset: $(tccutil reset Accessibility $ID 2>&1)"; rows; through_settings reset
-          log show --last 5m --predicate 'process == "authd" OR process == "SecurityAgent"' --style compact 2>/dev/null | grep -i 'right\|agent' | tail -20 | cut -c1-240 | sed 's/^/request log /'
+          codesign --force -s - /tmp/Web.app
+          system_profiler SPDisplaysDataType 2>/dev/null | head -20 | sed 's/^/request /'; sysctl hw.model machdep.cpu.brand_string kern.osproductversion | sed 's/^/request /'
+          open -n -W --stdout /tmp/web.txt --stderr /tmp/web-err.txt /tmp/Web.app & sleep 9; shot webviews; wait
+          sed 's/^/request /' /tmp/web.txt | sort | uniq -c | head -60; tail -8 /tmp/web-err.txt | cut -c1-300 | sed 's/^/request err /'
+          log show --last 40s --style compact --predicate '(process CONTAINS "com.apple.WebKit" OR process == "webview") AND (messageType == error OR messageType == fault)' 2>/dev/null | cut -c1-260 | sort -k5 | uniq -f4 -c | sort -rn | head -40 | sed 's/^/request log /'
