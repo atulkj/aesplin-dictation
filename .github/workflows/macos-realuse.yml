@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, xcode-27]
-        part: [nowhere]
+        os: [xcode-27]
+        part: [firefox-direct]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -76,9 +76,10 @@ jobs:
         if: "!cancelled() && startsWith(matrix.part, 'firefox')"
         env:
           LOG: whole
+          HOW: ${{ matrix.part == 'firefox-direct' && 'direct' || 'ctrl_v' }}
         run: |
           failed=0
-          for i in 1 2 3; do scripts/ci/realuse/run.sh "$APP" /tmp/realuse-firefox$i ctrl_v firefox || failed=1; done
+          for i in 1 2 3; do scripts/ci/realuse/run.sh "$APP" /tmp/realuse-firefox$i $HOW firefox || failed=1; done
           exit $failed
       - name: The Dock again
         if: "!cancelled() && matrix.part == 'dock'"
