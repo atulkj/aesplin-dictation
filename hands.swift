@@ -61,10 +61,23 @@ case "sign":
         }
         _ = wait(0.15) { () -> Bool? in nil }
     }
-    press(48, .maskShift); press(0, .maskCommand)
-    for c in args[2] { tap(0, c) }
-    _ = wait(0.2) { () -> Bool? in nil }
-    press(48)
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    for w in list {
+        guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b as CFDictionary), (250...270).contains(r.width), (300...420).contains(r.height) else { continue }
+        say("question \(w[kCGWindowOwnerName as String] ?? "?") \(r)")
+        guard args[2] != "-" else { break }
+        // The name is above the password, which has the keyboard.
+        for share in [0.6, 0.56] {
+            let at = CGPoint(x: r.midX, y: r.minY + r.height * share)
+            for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap); _ = wait(0.05) { () -> Bool? in nil } }
+            break
+        }
+        press(0, .maskCommand)
+        for c in args[2] { tap(0, c) }
+        press(48)
+        break
+    }
+    press(0, .maskCommand)
     for c in args[3] { tap(0, c) }
     _ = wait(0.3) { () -> Bool? in nil }
     if args.count > 4 { say("filled in"); break }
