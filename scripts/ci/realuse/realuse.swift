@@ -235,7 +235,7 @@ func check(_ name: String, _ d: Dictation, _ expected: (String) -> Bool) {
         report(beside, name + ": the dot is beside the cursor", "cursor \(at), dot \(d.dotSeen.map { "\($0)" } ?? "none")")
     }
 }
-let page = { (name: String) in "file://" + folder + "/pages/" + name + ".html" }
+let page = { (name: String) in "file://" + folder + "/pages/" + name.replacingOccurrences(of: "#", with: ".html#") + (name.contains("#") ? "" : ".html") }
 func openPage(_ app: String, _ name: String) {
     run("/usr/bin/open", ["-a", app, page(name)], wait: false)
     wait(15) { front()?.localizedName == app && focused().flatMap { get($0, "AXRole") as? String } == "AXTextArea" }
@@ -387,13 +387,28 @@ let all: [(String, () -> Void)] = [
         check("Chrome text box, second dictation", dictate("pain", medical, picture: "chrome-second"), seenFor)
         openPage("Google Chrome", "rich")
         check("Chrome rich text", dictate("pain", medical, picture: "chrome-rich"), seenFor)
+        // Chrome marks the whole paragraph then, so no dot is right and a wrong one isn't.
+        openPage("Google Chrome", "rich#after")
+        let after = dictate("pain", medical, picture: "chrome-rich-after")
+        report(seenFor(after.text) && (after.dotSeen.map { $0.midX < 200 } ?? true), "Chrome rich text, cursor beside the paragraph", "text \(after.text.debugDescription), dot \(after.dotSeen.map { "\($0)" } ?? "none")")
         quit("Google Chrome")
     }),
     ("firefox", {
-        run("/usr/bin/open", ["-a", "Firefox", "--args", "-profile", folder + "/firefox", page("text")], wait: false)
-        wait(25) { text() == "Seen for" }
-        pause(1)
-        check("Firefox text box", dictate("pain", medical, picture: "firefox"), seenFor)
+        run("/usr/bin/open", ["-a", "Firefox", "--args", "-profile", folder + "/firefox", page("two")], wait: false)
+        // Only looked at from outside: asking Firefox anything would wake it.
+        wait(25) { front()?.localizedName == "Firefox" }
+        pause(6)
+        // This page was there before anything asked Firefox to describe one, so it
+        // doesn't say which box has the cursor, and the text isn't fitted to it.
+        press(medical); pause(0.6); speak("pain"); shot("firefox"); pause(0.15); letGo(medical); pause(3)
+        let boxes = processes("org.mozilla.firefox").flatMap { elements($0) }.filter { get($0, "AXRole") as? String == "AXTextArea" }.map { get($0, "AXValue") as? String ?? "" }
+        report(boxes.contains { $0.lowercased().contains("the chest pain is typical.") }, "Firefox text box, first dictation", "boxes \(boxes)")
+        key(48, true); key(48, false); pause(0.5)
+        check("Firefox text box, next box on that page", dictate("pain", medical, picture: "firefox-next"), seenFor)
+        openPage("Firefox", "text")
+        check("Firefox text box, next page", dictate("pain", medical, picture: "firefox-second"), seenFor)
+        openPage("Firefox", "rich")
+        check("Firefox rich text", dictate("pain", medical, picture: "firefox-rich"), seenFor)
         quit("firefox")
     }),
     ("password", {
