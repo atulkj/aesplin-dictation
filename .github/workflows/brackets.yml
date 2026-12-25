@@ -1,7 +1,8 @@
-name: Stray brackets from MedASR
+name: Pauses and slashes
 
-# TEMPORARY, never merged: the same clips that Windows and an Apple Mac wrote,
-# written on Intel Macs with the installer that macos.yml made.
+# TEMPORARY, never merged: the same dictations, with a pause in which the
+# microphone sends nothing and with a spoken slash, written by the app as it was
+# before pull request 59 and as it is with it, on Windows and on a Mac.
 
 on:
   push:
@@ -12,21 +13,47 @@ permissions:
   actions: read
 
 env:
-  INSTALLER_RUN: "51794751929"
   CLIPS_RUN: "51775085442"
+  PYTHONUTF8: "1"
 
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [0, 1, 2, 3]
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+  speak:
+    runs-on: macos-15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - run: python3 pauses.py speak pauses && ls pauses | wc -l
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pause-clips
+          path: pauses
+
+  write:
+    name: ${{ matrix.on }}, ${{ matrix.app }}
+    needs: speak
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: Windows, app: before, os: windows-latest, run: "51368220233", artifact: Aesplin-windows-portable }
+          - { on: Windows, app: now, os: windows-latest, run: "51832542375", artifact: Aesplin-windows-portable }
+          - { on: Mac, app: before, os: macos-26, run: "51772913411", artifact: app }
+          - { on: Mac, app: now, os: macos-26, run: "51832541971", artifact: app }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pause-clips
+          path: pauses
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: short-clips
@@ -35,14 +62,25 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: Aesplin-mac-installer
-          path: dmg
-          run-id: ${{ env.INSTALLER_RUN }}
+          name: ${{ matrix.artifact }}
+          path: app
+          run-id: ${{ matrix.run }}
           github-token: ${{ github.token }}
-      - run: |
-          sysctl -n machdep.cpu.brand_string
-          hdiutil attach -quiet dmg/*.dmg
-          cp -R /Volumes/*esplin*/*.app /Applications/
-          n=0; for clip in clips/*.wav; do [ $((n % 4)) = ${{ matrix.share }} ] || rm "$clip"; n=$((n + 1)); done
-          ls clips | wc -l
-          python3 write.py "$(ls -d "/Applications/Aesplin Dictation.app/Contents/MacOS/"* | head -1)" clips
+      - name: Where the app and its model are
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            rm -f app/portable; echo "APP=$(cygpath -w "$PWD/app/aesplin.exe")" >> "$GITHUB_ENV"
+            models=$(cygpath -u "$APPDATA")/com.aesplin.dictation/models
+          else
+            tar xzf app/app.tgz -C /Applications
+            echo "APP=$(ls -d "/Applications/Aesplin Dictation.app/Contents/MacOS/"* | head -1)" >> "$GITHUB_ENV"
+            models="$HOME/Library/Application Support/com.aesplin.dictation/models"
+          fi
+          echo "PY=$([ "$RUNNER_OS" = Windows ] && echo python || echo python3)" >> "$GITHUB_ENV"
+          mkdir -p "$models"
+          curl -sSfL -o "$models/medasr-Q8_0.gguf" https://huggingface.co/handy-computer/medasr-gguf/resolve/main/medasr-Q8_0.gguf
+      - name: Pauses and slashes
+        run: $PY pauses.py check "$APP" pauses
+      - name: The 720 short dictations
+        if: matrix.app == 'now'
+        run: $PY write.py "$APP" clips
