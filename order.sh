@@ -22,10 +22,13 @@ bundle Order /tmp/order ''; bundle Press /tmp/press '<key>LSUIElement</key><true
 : > /tmp/order.txt
 text() { open -a TextEdit; sleep 1.5; }
 again() { for i in $(seq 1 20); do pgrep -xq Order || break; sleep 0.3; done; }
-for extra in plain quick child later; do for policy in regular accessory; do
+for extra in asks asks-on; do for policy in regular accessory; do
   text; open -n /Applications/Order.app --args $policy $extra; sleep 1; again
 done; done
-text; /Applications/Order.app/Contents/MacOS/Order regular started-directly & sleep 1; again
+# Another program that has no window is opened just after it, as in the checks.
+text; open -n /Applications/Order.app --args regular another-opened; sleep 0.6; open -n -W /Applications/Press.app; sleep 1; again
+text; open -n /Applications/Order.app --args accessory another-opened; sleep 0.6; open -n -W /Applications/Press.app; sleep 1; again
+text; /Applications/Order.app/Contents/MacOS/Order regular asks-on-started-directly & sleep 1; again
 text; open -R /Applications/Order.app; sleep 1.5; open -n -g -W /Applications/Press.app; echo 'order: : opened in Finder:' >> /tmp/order.txt; sleep 2; again
 cat /tmp/order.txt; pkill -x TextEdit; wait
 true
