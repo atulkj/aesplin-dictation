@@ -5,11 +5,11 @@ on:
 permissions:
   contents: read
 jobs:
-  board:
+  front:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -17,9 +17,10 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          swiftc -O board.swift -o /tmp/board
-          for watchers in 1 2 2 4; do
-            (/tmp/board $watchers > /tmp/out-$watchers-$RANDOM.txt; echo "ended with $? when $watchers threads looked at it") &
-          done; wait; tail -n 2 /tmp/out-*.txt
-          for i in $(seq 1 30); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^board" && break; sleep 1; done; sleep 2
-          for f in ~/Library/Logs/DiagnosticReports/board*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -60; }; done
+          swiftc -O front.swift -o /tmp/front
+          open -a TextEdit run.sh; sleep 2
+          for i in 1 2 3; do (/tmp/front > /tmp/out-$i.txt; echo "ended with $?") & done; wait; tail -n 2 /tmp/out-*.txt
+          if ! grep -q "no crash" /tmp/out-1.txt || ! grep -q "no crash" /tmp/out-2.txt || ! grep -q "no crash" /tmp/out-3.txt; then
+            for i in $(seq 1 30); do ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -qi "^front" && break; sleep 1; done; sleep 2
+            for f in ~/Library/Logs/DiagnosticReports/front*; do [ -e "$f" ] && { echo "=== CRASH $f"; python3 -I crash.py "$f" | head -60; }; done
+          fi
