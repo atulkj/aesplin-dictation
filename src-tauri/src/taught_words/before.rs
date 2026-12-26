@@ -9,7 +9,8 @@
 //!   heard one, the name goes in with it, from where MedASR began to write it.
 //! - A short name is best taught with its title: "Dr. Borg". The title that was
 //!   written before it stays, since it can be another one ("Mrs. Borg"), and
-//!   `after` leaves out its own there.
+//!   `after` leaves out its own there. If none was written, the word before is
+//!   easily taken for it ("daughter" for "Doctor"), so that one stays too.
 
 use std::ops::Range;
 
@@ -35,7 +36,8 @@ const APART: f32 = 0.2;
 pub struct Before {
     /// The title that MedASR lost, with a space after it, or nothing.
     pub title: String,
-    /// When MedASR began to write that, or else when the word starts.
+    /// When MedASR began to write that, or else when it was said. Without one,
+    /// when the word starts.
     pub start: f32,
     /// The first of its pieces that it can have written for them.
     pub from: usize,
@@ -54,10 +56,17 @@ fn with_title(spelling: &str) -> Option<(&str, &str)> {
 }
 
 /// How a word is typed after the word `last`: without its title if that is
-/// one.
+/// one, also in "(Dr." and "Smith/Dr.".
 pub fn after<'a>(last: &str, spelling: &'a str) -> &'a str {
+    let last = last.rsplit(['(', '/', '-']).next().unwrap_or(last);
     let name = with_title(spelling).filter(|_| is_title(last));
     name.map_or(spelling, |(_, name)| name)
+}
+
+/// The title that was written where a word was said that was taught with one.
+fn own_title<'a>(typed: &'a [Word], place: &Range<f32>) -> Option<&'a Word> {
+    let there = |word: &&Word| word.between(place.start, place.end) > 0.0;
+    typed.iter().filter(there).find(|word| is_title(&word.text))
 }
 
 fn middle(word: &Word) -> f32 {
@@ -79,12 +88,14 @@ fn last_sure(typed: &[Word], start: f32) -> Option<&Word> {
     typed[..before].iter().rfind(sure)
 }
 
-/// Whether MedASR may have lost a word before the one that starts at `start`:
-/// there was time for one since the last that is sure, if that is no title.
-pub fn may_be_lost(typed: &[Word], start: f32) -> bool {
-    let last = last_sure(typed, start);
+/// Whether MedASR may have lost a word before the taught one at `place`: there
+/// was time for one since the last that is sure, if that is no title. Or it
+/// didn't write the title that the word was taught with.
+pub fn may_be_lost(typed: &[Word], place: &Range<f32>, spelling: &str) -> bool {
+    let last = last_sure(typed, place.start);
     let end = last.map_or(0.0, |word| word.end);
-    start - end >= ROOM && !last.is_some_and(|word| is_title(&word.text))
+    let room = place.start - end >= ROOM && !last.is_some_and(|word| is_title(&word.text));
+    room || with_title(spelling).is_some() && own_title(typed, place).is_none()
 }
 
 /// The words that the second typist `heard` before the taught one, which was
@@ -111,7 +122,8 @@ fn words_before<'a>(heard: &'a [Word], place: &Range<f32>, spelling: &str) -> &'
 }
 
 /// How many of MedASR's `pieces` there are up to the end of a word that the
-/// second typist heard, if MedASR wrote that by itself or ran it into another.
+/// second typist heard, if MedASR wrote that by itself or as the start of
+/// another, which can exist too: "nob" for "no" and the start of a name.
 fn up_to(word: &Word, pieces: &[Piece], typed: &[Word]) -> Option<usize> {
     let near = |typed: &&Word| (typed.start - word.start).abs() <= APART;
     let ends = |typed: &Word| {
@@ -134,6 +146,13 @@ pub fn before(
 ) -> Before {
     let taught = with_title(spelling);
     let name = taught.map_or(spelling, |(_, name)| name);
+    let own = own_title(typed, &place).filter(|_| taught.is_some());
+    // Without the second typist's words, the model's own tell what was said
+    // before a name that was taught with a title and written without one.
+    let heard = match heard {
+        [] if taught.is_some() && own.is_none() => typed,
+        heard => heard,
+    };
     let mut words = words_before(heard, &place, name).iter().rev().peekable();
     // A word that was taught with its title starts with that.
     let name_starts = |title: &Word| place.start.max(title.end);
@@ -145,27 +164,26 @@ pub fn before(
     let title = words.next_if(lost);
 
     let word_before = words.next().and_then(|word| up_to(word, pieces, typed));
-    // The title that was written before such a word stays.
-    let own = |word: &&Word| is_title(&word.text) && word.between(place.start, place.end) > 0.0;
-    let own = typed.iter().rfind(own).filter(|_| taught.is_some());
-    let from = word_before.max(own.map(|word| word.pieces.end));
-    let from = from.unwrap_or(0);
-
     let Some(title) = title else {
+        // The title that was written before such a word stays.
+        let from = word_before.max(own.map(|word| word.pieces.end));
         return Before {
             title: String::new(),
             start: place.start,
-            from,
+            from: from.unwrap_or(0),
         };
     };
     // MedASR's pieces from a bit before the title on were written for that, but
-    // not dictated punctuation or a word that can turn the meaning round.
+    // not a word that it surely heard before, dictated punctuation, or a word
+    // that can turn the meaning round.
     let stays = |word: &&Word| {
-        let stays = word.kind == Kind::Command || turns_meaning(&letters(&word.text));
-        stays && word.start < place.start
+        let turns = word.kind == Kind::Real && turns_meaning(&letters(&word.text));
+        (turns || word.kind == Kind::Command) && word.start < place.start
     };
-    let after = typed.iter().rfind(stays).map_or(0, |word| word.pieces.end);
-    let mut starts = pieces[from.max(after)..].iter().map(|piece| piece.start);
+    let stays = [typed.iter().rfind(stays), last_sure(typed, title.start)];
+    let stays = stays.into_iter().flatten().map(|word| word.pieces.end);
+    let from = stays.chain(word_before).max().unwrap_or(0);
+    let mut starts = pieces[from..].iter().map(|piece| piece.start);
     let for_title = title.start - EARLY..name_starts(title);
     let written = starts.find(|start| for_title.contains(start));
     Before {
@@ -181,9 +199,9 @@ mod tests {
     use super::*;
     use crate::garbled_words::RealWords;
 
-    /// Whether it is worth waiting for the second typist before the word that
-    /// starts at `start`, after these of MedASR's. Each lasts 0.3 seconds.
-    fn worth_it(typed: &str, start: f32) -> bool {
+    /// Whether it is worth waiting for the second typist before a word that was
+    /// said at `start`, after these of MedASR's. Each lasts 0.3 seconds.
+    fn worth_it(typed: &str, start: f32, spelling: &str) -> bool {
         let piece = |(i, text): (usize, &str)| Piece {
             text: text.to_string(),
             starts_word: true,
@@ -192,7 +210,8 @@ mod tests {
         };
         let pieces: Vec<Piece> = typed.split(' ').enumerate().map(piece).collect();
         let real = RealWords::with([]);
-        may_be_lost(&words(&pieces, |word| !real.is_garbled(word)), start)
+        let typed = words(&pieces, |word| !real.is_garbled(word));
+        may_be_lost(&typed, &(start..start + 0.6), spelling)
     }
 
     #[test]
@@ -208,7 +227,10 @@ mod tests {
             ("was sent to Dr. [Medic", 1.6, false),
             ("agree with doctor", 1.3, false),
         ] {
-            assert_eq!(worth_it(typed, start), expected, "{typed}");
+            assert_eq!(worth_it(typed, start, "Adebayo"), expected, "{typed}");
         }
+        // One that was taught with its title starts with that.
+        assert!(worth_it("follow up withD r.", 0.7, "Dr. Borg"));
+        assert!(!worth_it("follow up Dr. Bork", 0.6, "Dr. Borg"));
     }
 }

@@ -19,23 +19,24 @@ use std::ops::Range;
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use crate::second_opinion::says_no;
 use crate::word_diff::{differences, heard_words, typed_words, Place, Word};
 
 /// One word a line, in lower case and in order.
 static LIST: Lazy<Vec<&str>> = Lazy::new(|| include_str!("real_words.txt").lines().collect());
 
-/// Words that are never put in or taken out.
+/// Words that are never put in or taken out, besides those that say no.
 static TURNS_MEANING: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r"\d|^(no|not|non.*|nil|nor|never|neither|without|with|deny|denie[sd]|negative|positive|new|now|left|right|bilateral|normal|abnormal|increased?|decreased?|hold|stop|stopped|start|started|daily|once|twice|bid|tid|qid|qd|qhs|qam|qpm|prn|hyper.*|hypo.*|brady.*|tachy.*|stable|unstable|controlled|uncontrolled|a?symptomatic|(de)?compensated)$",
+        r"\d|^(nor|neither|with|deny|negative|positive|new|now|left|right|bilateral|normal|abnormal|increased?|decreased?|hold|stop|stopped|start|started|daily|once|twice|bid|tid|qid|qd|qhs|qam|qpm|prn|hyper.*|hypo.*|brady.*|tachy.*|stable|unstable|controlled|uncontrolled|a?symptomatic|(de)?compensated)$",
     )
     .unwrap()
 });
 
 /// Whether a word can turn the meaning round, as "no" and "5" can. It is in
-/// lower case.
+/// lower case, without an apostrophe.
 pub fn turns_meaning(word: &str) -> bool {
-    TURNS_MEANING.is_match(word)
+    TURNS_MEANING.is_match(word) || says_no(word)
 }
 
 /// The words that exist: the list, and the doctor's own.

@@ -26,6 +26,11 @@ static SAYS_NO: Lazy<Regex> = Lazy::new(|| {
 });
 static NUMBER: Lazy<Regex> = Lazy::new(|| Regex::new(r"\d+(?:[.,]\d+)*|\.\d+").unwrap());
 
+/// Whether a word is "no" or one like it. It is in lower case.
+pub fn says_no(word: &str) -> bool {
+    SAYS_NO.is_match(word)
+}
+
 /// Compares MedASR's words, as they go in, with the second typist's text for
 /// the same speech.
 pub fn disagreements(typed: &[String], heard: &str) -> Vec<Place> {
@@ -58,8 +63,8 @@ fn one_says_no(typed: &[String], heard: &[String]) -> bool {
             return false;
         }
     }
-    let says_no = |words: &[String]| words.iter().any(|word| SAYS_NO.is_match(word));
-    says_no(typed) != says_no(heard)
+    let any = |words: &[String]| words.iter().any(|word| says_no(word));
+    any(typed) != any(heard)
 }
 
 fn opposites(typed: &[String], heard: &[String]) -> bool {

@@ -158,15 +158,14 @@ pub fn swap(pieces: &[Piece], said: &[Said], is_real: impl Fn(&str) -> bool) -> 
                     }
                 }
                 None if run.len() == all.len() => {
+                    let last = text.last().map_or("", |last| &last.text);
                     // MedASR can have stuck it to a command: "{period}year-old".
-                    let last = text.last().map(|last| last.text.clone());
-                    let after_it = said
-                        .iter()
-                        .any(|said| Some(&said.place.text) == last.as_ref());
+                    let after_it = said.iter().any(|said| said.place.text == last)
+                        && word.text.starts_with(char::is_alphanumeric);
+                    let title = TITLES.contains(&&*word.text) && !last.ends_with(HYPHENS);
                     let first = text.len();
                     text.extend_from_slice(of_run);
-                    text[first].starts_word |=
-                        after_it && word.text.starts_with(char::is_alphanumeric);
+                    text[first].starts_word |= after_it || title;
                 }
                 None => leave(&mut text, of_run),
             }
@@ -209,15 +208,18 @@ pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
     for (i, piece) in pieces.iter().enumerate() {
         let opens = piece.text.starts_with('{') && closed(i);
         // MedASR sometimes starts a word twice, as in "b Barostim", or runs
-        // the start of a name into a title: "Dr.a".
+        // the start of a name into the word before: "Dr.a", "withoutK".
         let starts = |word: &Range<usize>| {
             let begun = joined(&pieces[word.clone()]);
             let letter = begun.chars().count() <= 1 && !matches!(&*begun, "a" | "A" | "I" | "i");
             let again = letter && piece.start - pieces[word.start].start < NO_LETTER;
             let name = |c: char| c.is_alphanumeric() || c == '[';
+            let capital = piece.text.starts_with(char::is_uppercase);
+            let lower = begun.len() > 1 && begun.chars().all(char::is_lowercase);
             piece.starts_word && !again
                 || TITLES.contains(&&*begun) && piece.text.starts_with(name)
                 || begun.ends_with(HYPHENS) && !begun.contains('[')
+                || capital && lower && is_real(&begun)
         };
         match words.last_mut() {
             Some((word, _)) if in_command => word.end = i + 1,
@@ -534,6 +536,14 @@ mod tests {
                 &[("Hester", 0.62, 1.03)]
             ),
             "affected Hester was"
+        );
+        // MedASR left out the space before it.
+        assert_eq!(
+            swapped(
+                "_is@0.36 _no@0.52 B@0.8 _such@0.96 _or@1.12 _pa@1.24 pe@1.36 _on@1.48",
+                &[("Obicetrapib", 0.71, 1.43)]
+            ),
+            "is no Obicetrapib on"
         );
         // Two in a row.
         assert_eq!(

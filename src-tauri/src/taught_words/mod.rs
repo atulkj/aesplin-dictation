@@ -245,7 +245,7 @@ impl Taught {
             };
             let heard = match everyday {
                 true => Vec::new(),
-                false => heard(may_be_lost(&typed, start)).unwrap_or_default(),
+                false => heard(may_be_lost(&typed, &(start..end), word)).unwrap_or_default(),
             };
             let Before { title, start, from } = before(&pieces, &typed, &heard, start..end, word);
             let place = Piece {
@@ -636,6 +636,22 @@ mod tests {
                 0.98,
                 "by Dr. @ today.",
             ),
+            // Not the title of who comes next.
+            (
+                "saw@0.1-0.3 Dr.@0.3-0.6 Bork,@0.6-1 Dr.@1-1.3 Smith@1.3-1.7 today.@1.7-2",
+                "Dr. Borg",
+                0.33,
+                1.02,
+                "saw Dr. @, Dr. Smith today.",
+            ),
+            // It was said without its title.
+            (
+                "Her@0.2-0.4 daughter@0.4-0.8 Wijesinge@0.8-1.5 was@1.5-1.7",
+                "Dr. Wijesinghe",
+                0.45,
+                1.45,
+                "Her daughter @ was",
+            ),
             // Two words ran into it, and one is a drug. So it stays to be seen.
             (
                 "are@1.23-1.33 lecveoconalbiasoprolol@1.33-2.73",
@@ -690,6 +706,14 @@ mod tests {
                 5.43,
                 "had @ implanted",
             ),
+            (
+                "_is@0.36 _no@0.52 b@0.8 _such@0.96 _or@1.12 _pa@1.24 pe@1.36 _on@1.48",
+                "is@0.41-0.54 no@0.55-0.76 Obi@0.76-0.95 Sucher@0.95-1.27 paper@1.27-1.56 on@1.56-1.66",
+                "Obicetrapib",
+                0.71,
+                1.43,
+                "is no @ on",
+            ),
             // It wrote nothing for a title, or ran that into the word before.
             (
                 "_sent@7.84 _to@8.08 _{@9.24 period@9.32 }@9.4",
@@ -740,7 +764,7 @@ mod tests {
                 5.83,
                 "said Mr. @ Arthur",
             ),
-            // Not this one, which can turn the meaning round.
+            // Not these, which can turn the meaning round.
             (
                 "_has@0.5 _no@0.7 _[@0.9 Med@1 ic@1.1 _today@1.9",
                 "has@0.5-0.75 Dr.@0.85-1.15 Adebaye@1.15-1.8 today.@1.8-2.2",
@@ -748,6 +772,22 @@ mod tests {
                 1.15,
                 1.75,
                 "has no Dr. @ today",
+            ),
+            (
+                "_has@0.5 _no@0.9 _today@1.9",
+                "has@0.5-0.75 Dr.@0.85-1.15 Adebaye@1.15-1.8 today.@1.8-2.2",
+                "Adebayo",
+                1.15,
+                1.75,
+                "has no Dr. @ today",
+            ),
+            (
+                "_This@0.2 _is@0.5 n@0.62 '@0.66 t@0.7 _[@0.95 Med@1.05 ic@1.15 _patient@2",
+                "This@0.2-0.5 is@0.5-0.75 Dr.@0.75-1.05 Adebayo's@1.05-1.8 patient@2-2.5",
+                "Adebayo",
+                1.05,
+                1.7,
+                "This isn't Dr. @ patient",
             ),
             // It wrote one, the name was taught with it, or it is someone
             // else's.
@@ -766,6 +806,22 @@ mod tests {
                 0.33,
                 0.98,
                 "by Dr. @ today",
+            ),
+            (
+                "_by@0.2 _Mr@0.3 .@0.4 _Bork@0.6 _today@1",
+                "by@0.2-0.3 Mr.@0.3-0.6 Bork@0.6-1 today.@1-1.4",
+                "Dr. Borg",
+                0.33,
+                0.98,
+                "by Mr. @ today",
+            ),
+            (
+                "_up@0.48 _with@0.6 D@0.72 r@0.8 .@0.84 _[@0.88 un@0.92 in@1 _and@1.76",
+                "up@0.47-0.6 with@0.6-0.75 Dr.@0.75-1 Abdulrahman@1-1.75 and@1.76-1.9",
+                "Dr. Abdelrahman",
+                0.77,
+                1.73,
+                "up with Dr. @ and",
             ),
             (
                 "_{@8.24 period@8.32 }@8.4 _This@9.28 _is@9.44 _to@9.6 v@9.72 on@9.8 _denies@9.96",
