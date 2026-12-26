@@ -27,8 +27,8 @@
 //!
 //! Privacy: at most `MAX_CHARS` characters are used (a classic text box can only
 //! hand over everything before the cursor; the rest is dropped at once). They
-//! are turned into the two decisions in `Context` straight away and are never
-//! logged or kept.
+//! are turned into the two decisions in `Context`, or the one of `is_in`,
+//! straight away and are never logged or kept.
 
 /// How many characters before the cursor are read: enough to skip a couple of
 /// spaces and still see an abbreviation such as "b.i.d.".
@@ -193,6 +193,26 @@ pub fn wake() {
     let _ = start_reading();
 }
 
+/// Whether `text` went into the app in front: it stands before the cursor there.
+/// `None` when that can't be read. An app that doesn't answer is still busy, so it
+/// isn't in yet.
+#[cfg(target_os = "windows")]
+pub fn is_in(text: &str) -> Option<bool> {
+    // SAFETY: it only asks the window for an answer.
+    if !unsafe { edit_box::front_window_answers() } {
+        return Some(false);
+    }
+    read_before_caret().map(|before| ends_alike(&before, text))
+}
+
+/// Whether one of the two is the end of the other. Spaces and line breaks don't
+/// count, since some text boxes change them.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn ends_alike(before: &str, text: &str) -> bool {
+    let [before, text] = [before, text].map(|text| text.split_whitespace().collect::<String>());
+    before.ends_with(&text) || (!before.is_empty() && text.ends_with(&before))
+}
+
 /// The text just before the cursor, or `None` when it can't be read in time.
 #[cfg(not(target_os = "linux"))]
 fn read_before_caret() -> Option<String> {
@@ -249,8 +269,8 @@ mod edit_box {
     use super::{is_edit_box, MAX_CHARS};
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetGUIThreadInfo, GetWindowLongW, SendMessageTimeoutW, GUITHREADINFO,
-        GWL_STYLE, SMTO_ABORTIFHUNG, WM_GETTEXT,
+        GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongW, SendMessageTimeoutW,
+        GUITHREADINFO, GWL_STYLE, SMTO_ABORTIFHUNG, WM_GETTEXT, WM_NULL,
     };
 
     const EM_GETSEL: u32 = 0xb0;
@@ -289,6 +309,10 @@ mod edit_box {
         }
         let from = cursor.saturating_sub(MAX_CHARS as usize);
         Some(String::from_utf16_lossy(&text[from..cursor]))
+    }
+
+    pub(super) unsafe fn front_window_answers() -> bool {
+        ask(GetForegroundWindow(), WM_NULL, WPARAM(0), LPARAM(0)).is_some()
     }
 
     /// The box's answer, or `None` from one that hangs or can't be asked.
@@ -440,6 +464,22 @@ mod tests {
         ];
         for (before, expected) in cases {
             assert_eq!(context(before), expected, "before: {before:?}");
+        }
+    }
+
+    #[test]
+    fn sees_whether_a_dictation_went_in() {
+        let cases = [
+            ("is normal. ", "The heart is normal. ", true),
+            ("d\nPLAN:\n", "as needed\r\nPLAN:\r\n ", true),
+            ("Pain? No. ", "No. ", true),
+            ("PLAN:\n\n", "\r\n\r\n", true),
+            ("", "The heart is normal. ", false),
+            ("Seen for ", "The heart is normal. ", false),
+            ("is normal, ", "The heart is normal. ", false),
+        ];
+        for (before, text, expected) in cases {
+            assert_eq!(ends_alike(before, text), expected, "before: {before:?}");
         }
     }
 
