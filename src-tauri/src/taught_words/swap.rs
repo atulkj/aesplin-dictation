@@ -21,6 +21,7 @@
 
 use std::ops::Range;
 
+use super::before::TITLES;
 use crate::garbled_words::turns_meaning;
 use crate::medical_format::token_value;
 
@@ -31,6 +32,15 @@ pub struct Piece {
     pub starts_word: bool,
     pub start: f32,
     pub end: f32,
+}
+
+/// A taught word that was said, and the title that it goes in with, if any.
+pub struct Said {
+    pub spelling: String,
+    /// The text that goes in, and when it was said.
+    pub place: Piece,
+    /// The first of the model's pieces that can have been written for it.
+    pub from: usize,
 }
 
 /// A garbled word is cut where the model starts a word, if it does so this
@@ -50,8 +60,6 @@ const MOST: f32 = 0.8;
 const TAG_REACH: f32 = 0.5;
 /// A letter that lasts no longer than this wasn't said by itself.
 const NO_LETTER: f32 = 0.07;
-/// MedASR sometimes runs the start of a name into them: "Dr.a".
-const TITLES: [&str; 4] = ["Dr.", "Mr.", "Mrs.", "Ms."];
 /// They join words: "non-verbal", "mg/dL".
 pub const HYPHENS: [char; 2] = ['-', '/'];
 /// What can stand right after a word.
@@ -94,19 +102,15 @@ impl Word {
     }
 }
 
-/// `pieces` with the `found` words in them. Those are in order and don't
-/// overlap, and each comes with its spelling.
-pub fn swap(
-    pieces: &[Piece],
-    found: &[(&str, Piece)],
-    is_real: impl Fn(&str) -> bool,
-) -> Vec<Piece> {
+/// `pieces` with the words that were `said` in them. Those are in order and
+/// don't overlap.
+pub fn swap(pieces: &[Piece], said: &[Said], is_real: impl Fn(&str) -> bool) -> Vec<Piece> {
     let words = words(pieces, &is_real);
-    // Which of `found` takes the place of each piece.
+    // Which of `said` takes the place of each piece.
     let mut taken: Vec<Option<usize>> = vec![None; pieces.len()];
-    for (n, (spelling, place)) in found.iter().enumerate() {
-        let spot = Spot::new(pieces, &words, place);
-        for piece in spot.covered(spelling, &is_real).into_iter().flatten() {
+    for (n, word) in said.iter().enumerate() {
+        let covered = Spot::new(pieces, &words, &word.place).covered(&word.spelling, &is_real);
+        for piece in covered.into_iter().flatten().filter(|&i| i >= word.from) {
             taken[piece].get_or_insert(n);
         }
     }
@@ -120,14 +124,16 @@ pub fn swap(
             ..place.clone()
         });
     };
-    let mut waiting = found.iter().map(|(_, place)| place).enumerate().peekable();
+    let mut waiting = said.iter().enumerate().peekable();
     for word in &words {
         let of_word = &pieces[word.pieces.clone()];
         // A place where the model wrote nothing.
-        let unwritten =
-            |(n, place): &(usize, &Piece)| place.start < word.start && !taken.contains(&Some(*n));
-        while let Some((_, place)) = waiting.next_if(unwritten) {
-            put(&mut text, place);
+        let unwritten = |(n, said): &(usize, &Said)| {
+            let before = said.place.start < word.start && said.from <= word.pieces.start;
+            before && !taken.contains(&Some(*n))
+        };
+        while let Some((_, said)) = waiting.next_if(unwritten) {
+            put(&mut text, &said.place);
         }
         if word.kind == Kind::Command {
             let first = text.len();
@@ -147,17 +153,27 @@ pub fn swap(
             let of_run = &pieces[run[0]..run[0] + run.len()];
             match taken[run[0]] {
                 Some(taker) => {
-                    while let Some((_, place)) = waiting.next_if(|(n, _)| *n <= taker) {
-                        put(&mut text, place);
+                    while let Some((_, said)) = waiting.next_if(|(n, _)| *n <= taker) {
+                        put(&mut text, &said.place);
                     }
                 }
-                None if run.len() == all.len() => text.extend_from_slice(of_run),
+                None if run.len() == all.len() => {
+                    // MedASR can have stuck it to a command: "{period}year-old".
+                    let last = text.last().map(|last| last.text.clone());
+                    let after_it = said
+                        .iter()
+                        .any(|said| Some(&said.place.text) == last.as_ref());
+                    let first = text.len();
+                    text.extend_from_slice(of_run);
+                    text[first].starts_word |=
+                        after_it && word.text.starts_with(char::is_alphanumeric);
+                }
                 None => leave(&mut text, of_run),
             }
         }
     }
-    for (_, place) in waiting {
-        put(&mut text, place);
+    for (_, said) in waiting {
+        put(&mut text, &said.place);
     }
     text
 }
@@ -192,7 +208,8 @@ pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
     let mut in_command = false;
     for (i, piece) in pieces.iter().enumerate() {
         let opens = piece.text.starts_with('{') && closed(i);
-        // MedASR sometimes starts a word twice: "b Barostim".
+        // MedASR sometimes starts a word twice, as in "b Barostim", or runs
+        // the start of a name into a title: "Dr.a".
         let starts = |word: &Range<usize>| {
             let begun = joined(&pieces[word.clone()]);
             let letter = begun.chars().count() <= 1 && !matches!(&*begun, "a" | "A" | "I" | "i");
@@ -420,7 +437,11 @@ pub fn letters(text: &str) -> String {
 }
 
 /// A word's pieces without an "'s", full stops, commas and hyphens at its end.
-pub fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
+/// The full stop of "Dr." belongs to it.
+fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
+    if TITLES.contains(&&*word.text) {
+        return word.pieces.clone();
+    }
     let ends = |&i: &usize| {
         let rest = joined(&pieces[i..word.pieces.end]);
         let rest = rest.trim_end_matches(|c| MARKS.contains(c));
@@ -450,15 +471,15 @@ mod tests {
 
     /// `found` are the words, and where they were said.
     fn swapped(text: &str, found: &[(&str, f32, f32)]) -> String {
-        let found = found.iter().map(|&(spelling, start, end)| {
-            let text = spelling.to_string();
-            let word = Piece {
-                text,
+        let said = found.iter().map(|&(spelling, start, end)| Said {
+            spelling: spelling.to_string(),
+            place: Piece {
+                text: spelling.to_string(),
                 starts_word: true,
                 start,
                 end,
-            };
-            (spelling, word)
+            },
+            from: 0,
         });
         let real = "5 a affected around at be by chest dose dr dra eg from i in is letter me mg \
                     name near no non noon of on patient plan princeless related saw se see she \
@@ -468,8 +489,7 @@ mod tests {
             real.split(' ')
                 .any(|real| real == letters.to_lowercase().as_str())
         };
-        let found: Vec<(&str, Piece)> = found.collect();
-        joined(&swap(&pieces(text), &found, is_real))
+        joined(&swap(&pieces(text), &said.collect::<Vec<_>>(), is_real))
     }
 
     #[test]
@@ -529,6 +549,11 @@ mod tests {
     #[test]
     fn words_that_exist_stay_beside_it() {
         for (written, found, expected) in [
+            (
+                "_{@3 period@3.08 }@3.2 y@7.4 e@7.44 ar@7.52 -@7.6 old@7.68 _man@7.8",
+                ("Oyelaran", 5.41, 6.39),
+                "{period} Oyelaran year-old man",
+            ),
             (
                 "_name@0.4 _is@0.6 _Ch@0.8 ro@0.84 ke@0.96 hi@1.16 .@1.32",
                 ("Chokichi", 0.59, 1.39),

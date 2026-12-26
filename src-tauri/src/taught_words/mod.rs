@@ -9,9 +9,9 @@
 //!    where it describes sounds and hasn't yet decided on words.
 //! 2. `sound_print` compares every stretch of that with the times the word
 //!    was said while it was taught (`teach`, `lesson`).
-//! 3. `decide` settles whether it was that word, also by what the models
-//!    wrote there.
-//! 4. `swap` puts the word in the place of what the model wrote.
+//! 3. `decide` settles whether it was that word.
+//! 4. `swap` puts the word in the place of what the model wrote, and `before`
+//!    sees to it that the word before it isn't lost, or a "Dr.".
 //!
 //! - Until all formatting is done, the text holds a stand-in for the word: a
 //!   letter of a script that has no capitals (`STAND_INS`). So nothing
@@ -19,6 +19,7 @@
 //! - What is kept of a word is in `list`. The recordings aren't, and no word
 //!   is logged.
 
+mod before;
 mod decide;
 mod ear;
 mod lesson;
@@ -28,7 +29,6 @@ mod swap;
 pub mod teach;
 
 use std::borrow::Cow;
-use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -48,11 +48,12 @@ use crate::replacements::{capitalised, sentence_starts_at};
 use crate::second_typist::Dictation;
 use crate::settings::{get_settings, AppSettings};
 
-use decide::{was_said, written_right, ENOUGH_FOR_TWO};
+use before::{before, may_be_lost, Before};
+use decide::{was_said, written_right, ENOUGH_FOR_TWO, WORTH_THE_WAIT};
 use ear::Ear;
 use list::{taught_words, TaughtWord};
-use sound_print::{Found, Heard, Take};
-use swap::{joined, swap, words, Piece, HYPHENS, MARKS};
+use sound_print::{Found, Heard};
+use swap::{joined, swap, words, Piece, Said, HYPHENS, MARKS};
 
 /// The first word's stand-in; the others follow. These are Yi syllables,
 /// which no model here writes.
@@ -158,7 +159,10 @@ impl Taught {
         audio: &[f32],
         mut second_typist: Option<&mut Dictation>,
     ) {
-        let ask = |place| second_typist.as_mut()?.around(audio, place);
+        let ask = |place: &Found, worth_the_wait: bool| {
+            let second_typist = second_typist.as_mut()?;
+            second_typist.around(audio, place.start..place.end, worth_the_wait)
+        };
         self.put_in(written, self.find(app, audio), ask);
     }
 
@@ -176,7 +180,7 @@ impl Taught {
         move |written| {
             let found = listening.join().unwrap_or_default();
             let heard = (!written.words.is_empty()).then(|| written.clone());
-            taught.put_in(written, found, |_| heard.clone());
+            taught.put_in(written, found, |_, _| heard.clone());
         }
     }
 
@@ -190,8 +194,8 @@ impl Taught {
                 return Vec::new();
             }
         };
-        let takes: Vec<&[Take]> = self.words.iter().map(|word| &*word.takes).collect();
-        let found = heard.find(&takes, ENOUGH_FOR_TWO);
+        let words = self.words.iter().map(|word| (&*word.text, &*word.takes));
+        let found = heard.find(&words.collect::<Vec<_>>(), ENOUGH_FOR_TWO);
         let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
         let took = started.elapsed();
         info!("Listened for taught words in {seconds:.1} s of audio, in {took:.1?}");
@@ -199,12 +203,12 @@ impl Taught {
     }
 
     /// Puts in what was found, where it is alike enough. `ask` gives what the
-    /// second typist wrote around a place.
+    /// second typist wrote around a place, if it has or that is worth the wait.
     fn put_in(
         &self,
         written: &mut Transcript,
-        mut found: Vec<Found>,
-        mut ask: impl FnMut(Range<f32>) -> Option<Transcript>,
+        found: Vec<Found>,
+        mut ask: impl FnMut(&Found, bool) -> Option<Transcript>,
     ) {
         let pieces = pieces(written);
         let letters = |text: &str| {
@@ -218,34 +222,48 @@ impl Taught {
             return;
         }
         let is_real = |word: &str| !self.real.is_garbled(word);
-        let all = words(&pieces, is_real);
-        found.retain_mut(|place| {
-            let spelling = &self.words[place.word].text;
-            if let Some(exactly) = written_right(&all, place, spelling) {
-                (place.start, place.end) = exactly;
-                return true;
-            }
-            was_said(spelling, &pieces, &all, place, &self.real, || {
-                let other = ask(place.start..place.end)?;
-                Some(words(&self::pieces(&other), is_real))
-            })
-        });
-        info!("{} taught words were said", found.len());
-        if found.is_empty() {
+        let typed = words(&pieces, is_real);
+        // The Everyday Dictation model gives words, and is the second typist.
+        let everyday = !written.words.is_empty();
+        let mut said: Vec<Said> = Vec::new();
+        for place in found {
+            let word = &self.words[place.word].text;
+            let mut answer = None;
+            let mut heard = |worth_the_wait| {
+                answer = answer.take().or_else(|| ask(&place, worth_the_wait));
+                Some(words(&self::pieces(answer.as_ref()?), is_real))
+            };
+            let ask = || heard(place.alike >= WORTH_THE_WAIT);
+            let (start, end) = match written_right(&typed, &place, word) {
+                Some(exactly) => exactly,
+                None if was_said(word, &place, ask) => (place.start, place.end),
+                None => continue,
+            };
+            let heard = match everyday {
+                true => Vec::new(),
+                false => heard(may_be_lost(&typed, start)).unwrap_or_default(),
+            };
+            let Before { title, start, from } = before(&pieces, &typed, &heard, start..end, word);
+            let place = Piece {
+                text: format!("{title}{}", stand_in(place.word)),
+                starts_word: true,
+                start,
+                end,
+            };
+            let spelling = format!("{title}{word}");
+            said.push(Said {
+                spelling,
+                place,
+                from,
+            });
+        }
+        info!("{} taught words were said", said.len());
+        if said.is_empty() {
             return;
         }
-        let stand_ins = found.iter().map(|place| {
-            let stand_in = Piece {
-                text: stand_in(place.word).to_string(),
-                starts_word: true,
-                start: place.start,
-                end: place.end,
-            };
-            (&*self.words[place.word].text, stand_in)
-        });
-        let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real);
+        let pieces = swap(&pieces, &said, is_real);
         written.text = joined(&pieces);
-        written.tokens = pieces.iter().map(token).collect();
+        written.tokens = pieces.iter().flat_map(tokens).collect();
     }
 
     /// Types the spelling in the place of each stand-in, with a capital where
@@ -263,12 +281,12 @@ impl Taught {
         let mut i = 0;
         while let Some(&c) = chars.get(i) {
             let word = stands_for(c).and_then(|word| self.words.get(word));
-            let after_title = || ends_in_abbreviation(spelled.trim_end());
-            match word {
-                Some(word) if sentence_starts_at(&chars, i) && !after_title() => {
-                    spelled.push_str(&capitalised(&word.text));
+            let last = || spelled.split_whitespace().next_back().unwrap_or_default();
+            match word.map(|word| before::after(last(), &word.text)) {
+                Some(word) if sentence_starts_at(&chars, i) && !ends_in_abbreviation(last()) => {
+                    spelled.push_str(&capitalised(word));
                 }
-                Some(word) => spelled.push_str(&word.text),
+                Some(word) => spelled.push_str(word),
                 None => spelled.push(c),
             }
             i += 1;
@@ -358,15 +376,19 @@ fn seconds(ms: i64) -> f32 {
     ms as f32 / 1000.0
 }
 
-fn token(piece: &Piece) -> Token {
-    let starts_word = if piece.starts_word { "\u{2581}" } else { "" };
+/// A title and the name after it are two words.
+fn tokens(piece: &Piece) -> impl Iterator<Item = Token> + '_ {
     let ms = |seconds: f32| (seconds * 1000.0) as i64;
-    Token {
-        text: format!("{starts_word}{}", piece.text),
-        t0_ms: ms(piece.start),
-        t1_ms: ms(piece.end),
-        ..Default::default()
-    }
+    piece.text.split(' ').enumerate().map(move |(i, text)| {
+        let starts_word = piece.starts_word || i > 0;
+        let start = if starts_word { "\u{2581}" } else { "" };
+        Token {
+            text: format!("{start}{text}"),
+            t0_ms: ms(piece.start),
+            t1_ms: ms(piece.end),
+            ..Default::default()
+        }
+    })
 }
 
 #[cfg(test)]
@@ -400,6 +422,28 @@ mod tests {
         }
     }
 
+    /// The Everyday Dictation model's words: "Dr.@0.1-0.4 Kalam,@0.42-0.9".
+    fn whole_words(text: &str) -> Transcript {
+        let word = |word: &str| {
+            let (text, times) = word.split_once('@').unwrap();
+            let (start, end) = times.split_once('-').unwrap();
+            let ms = |seconds: &str| (seconds.parse::<f64>().unwrap() * 1000.0) as i64;
+            transcribe_cpp::Word {
+                text: text.to_string(),
+                t0_ms: ms(start),
+                t1_ms: ms(end),
+                ..Default::default()
+            }
+        };
+        let words: Vec<_> = text.split(' ').map(word).collect();
+        let text: Vec<&str> = words.iter().map(|word| &*word.text).collect();
+        Transcript {
+            text: text.join(" "),
+            words,
+            ..Default::default()
+        }
+    }
+
     fn found(word: usize, start: f32, end: f32, alike: f32) -> Found {
         Found {
             word,
@@ -420,6 +464,7 @@ mod tests {
             "CardioMEMS",
             "Euflexxa",
             "Borg Jr.",
+            "Dr. Borg",
         ]);
         for (raw, expected) in [
             (
@@ -453,8 +498,17 @@ mod tests {
                 "PLAN: Apixaban dose, a CardioMEMS report, a Zednik's",
             ),
             ("she had a {6} dose", "She had a Euflexxa dose"),
+            // It was taught with its title, and the model wrote that or another.
+            (
+                "with {8} {period} Dr. {8} met Mrs. {8}",
+                "With Dr. Borg. Dr. Borg met Mrs. Borg",
+            ),
+            (
+                "to doctor {8} {comma} not that doctor {period} {8} is out",
+                "To doctor Borg, not that doctor. Dr. Borg is out",
+            ),
         ] {
-            let raw = (0..8).fold(raw.to_string(), |raw, word| {
+            let raw = (0..9).fold(raw.to_string(), |raw, word| {
                 raw.replace(&format!("{{{word}}}"), &stand_in(word).to_string())
             });
             assert_eq!(taught.spell_out(&format(&raw).text), expected);
@@ -465,7 +519,7 @@ mod tests {
     fn text_and_pieces_still_agree() {
         let taught = taught(&["Zednik"]);
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
-        taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_| None);
+        taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_, _| None);
         let word = stand_in(0);
         assert_eq!(written.text, format!("saw {word} {{new paragraph}}"));
         assert_eq!(joined(&pieces(&written)), written.text);
@@ -563,7 +617,7 @@ mod tests {
                 "Dr. Borg",
                 0.33,
                 0.98,
-                "by @ today.",
+                "by Dr. @ today.",
             ),
             // Two words ran into it, and one is a drug. So it stays to be seen.
             (
@@ -574,27 +628,159 @@ mod tests {
                 "are @ lecveoconalbiasoprolol",
             ),
         ] {
-            let word = |word: &str| {
-                let (text, times) = word.split_once('@').unwrap();
-                let (start, end) = times.split_once('-').unwrap();
-                let ms = |seconds: &str| (seconds.parse::<f64>().unwrap() * 1000.0) as i64;
-                transcribe_cpp::Word {
-                    text: text.to_string(),
-                    t0_ms: ms(start),
-                    t1_ms: ms(end),
-                    ..Default::default()
-                }
-            };
-            let words: Vec<_> = written.split(' ').map(word).collect();
-            let text: Vec<&str> = words.iter().map(|word| &*word.text).collect();
-            let mut written = Transcript {
-                text: text.join(" "),
-                words,
-                ..Default::default()
-            };
+            let mut written = whole_words(written);
             let found = vec![found(0, start, end, 0.9)];
-            taught(&[spelling]).put_in(&mut written, found, |_| None);
+            taught(&[spelling]).put_in(&mut written, found, |_, _| None);
             assert_eq!(written.text.replace(stand_in(0), "@"), expected);
+        }
+    }
+
+    /// What MedASR wrote, with an underscore where a word starts, what the
+    /// second typist did, and where the name was found.
+    #[test]
+    fn the_words_before_it_are_there() {
+        for (written, heard, name, start, end, expected) in [
+            // MedASR ran the word before into it, or wrote that word for it.
+            (
+                "_a@0.8 d@0.84 d@0.96 ing@1 un@1.16 ig@1.36 ible@1.4 _to@1.76",
+                "adding@0.88-1.14 Zepbound@1.14-1.66 to@1.82-1.93",
+                "Zepbound",
+                1.03,
+                1.61,
+                "adding @ to",
+            ),
+            (
+                "_s@13 _are@13.28 D@13.52 on@13.8 _{@14.12 comma@14.2 }@14.28",
+                "medications@12.52-13.3 are@13.35-13.45 Zephound,@13.45-14.08",
+                "Zepbound",
+                13.29,
+                14.09,
+                "s are @ {comma}",
+            ),
+            (
+                "_around@5.72 _the@6 _the@6.12 ra@6.2 p@6.28 le@6.32 s@6.4 _{@6.48 period@6.56 }@6.68",
+                "around@5.76-6.06 the@6.06-6.13 therapist@6.13-6.55 period.@6.55-6.85",
+                "Farapulse",
+                6.13,
+                6.53,
+                "around the @ {period}",
+            ),
+            (
+                "_had@4.56 _A@4.72 S@4.96 el@5.2 in@5.28 _imp@5.6 l@5.68 ant@5.76 ed@5.88",
+                "had@4.56-4.73 A-esplin@4.73-5.48 implanted@5.48-6.12",
+                "Aesplin",
+                4.93,
+                5.43,
+                "had @ implanted",
+            ),
+            // It wrote nothing for a title, or ran that into the word before.
+            (
+                "_sent@7.84 _to@8.08 _{@9.24 period@9.32 }@9.4",
+                "sent@7.92-8.14 to@8.14-8.23 Dr.@8.23-8.61 Eisenberg@8.61-9.24 period.@9.25-9.77",
+                "Aizenberg",
+                8.61,
+                9.17,
+                "sent to Dr. @ {period}",
+            ),
+            (
+                "_up@10.8 _with@10.92 D@11.04 .@11.16 _[@11.2 un@11.28 in@11.36 ]@11.64 _repeat@12.08",
+                "up@10.87-10.97 with@10.97-11.11 Dr.@11.11-11.43 Ramanathan@11.43-11.98 and@11.99-12.1",
+                "Ramanathan",
+                11.41,
+                11.95,
+                "up with Dr. @ repeat",
+            ),
+            // It took it for other words, or for the end of a command.
+            (
+                "_{@8.24 period@8.32 }@8.4 _This@9.28 _is@9.44 _to@9.6 v@9.72 on@9.8 _denies@9.96",
+                "Period.@8.26-8.67 Mrs.@9.32-9.59 Siobhan@9.59-10 denies@10-10.42",
+                "Siobhan",
+                9.59,
+                9.95,
+                "{period} Mrs. @ denies",
+            ),
+            (
+                "_patient@1.44 _to@1.92 _do@2.08 _for@3.2",
+                "patient@1.41-1.95 to@1.99-2.08 Dr.@2.08-2.46 Tevaraja@2.46-3.19 for@3.19-3.41",
+                "Thevarajah",
+                2.49,
+                3.09,
+                "patient to Dr. @ for",
+            ),
+            (
+                "_{@4.32 period@4.4 }@4.52 s@6.08 .@6.16 _[@6.2 un@6.28 in@6.36 ]@6.64 _denies@6.92",
+                "period.@4.33-4.87 Mrs.@6.07-6.35 Adebayo@6.35-6.91 denies@6.91-7.32",
+                "Adebayo",
+                6.31,
+                6.85,
+                "{period} Mrs. @ denies",
+            ),
+            (
+                "_said@5 _Mr@5.2 .@5.32 _Art@6.52 hur@6.68",
+                "said@4.98-5.21 Mr.@5.21-5.53 Irwin.@5.53-5.92 Arthur@6.53-6.86",
+                "Irwine",
+                5.41,
+                5.83,
+                "said Mr. @ Arthur",
+            ),
+            // Not this one, which can turn the meaning round.
+            (
+                "_has@0.5 _no@0.7 _[@0.9 Med@1 ic@1.1 _today@1.9",
+                "has@0.5-0.75 Dr.@0.85-1.15 Adebaye@1.15-1.8 today.@1.8-2.2",
+                "Adebayo",
+                1.15,
+                1.75,
+                "has no Dr. @ today",
+            ),
+            // It wrote one, the name was taught with it, or it is someone
+            // else's.
+            (
+                "_with@0.8 _doctor@0.96 _y@1.33 il@1.5 _that@1.76",
+                "with@0.82-0.98 Dr.@0.98-1.34 Yildirin@1.34-1.81 that@1.82-1.94",
+                "Yildirim",
+                1.33,
+                1.73,
+                "with doctor @ that",
+            ),
+            (
+                "_by@0.2 _Dr@0.3 .@0.4 _Bork@0.6 _today@1",
+                "by@0.2-0.3 Dr.@0.3-0.6 Bork@0.6-1 today.@1-1.4",
+                "Dr. Borg",
+                0.33,
+                0.98,
+                "by Dr. @ today",
+            ),
+            (
+                "_{@8.24 period@8.32 }@8.4 _This@9.28 _is@9.44 _to@9.6 v@9.72 on@9.8 _denies@9.96",
+                "Period.@8.26-8.67 Mrs.@9.32-9.59 Siobhan@9.59-10 denies@10-10.42",
+                "Dr. Siobhan",
+                9.35,
+                9.95,
+                "{period} Mrs. @ denies",
+            ),
+            (
+                "_from@0.2 _[@0.5 Med@0.6 ic@0.7 ]@0.8 _on@1.9 _le@2.2 k@2.3 _today@2.9",
+                "from@0.2-0.4 Dr.@0.4-0.7 Smith@0.7-1.2 on@2-2.2 Lekvio@2.2-2.8 today.@2.9-3.3",
+                "Leqvio",
+                2.18,
+                2.75,
+                "from [Medic] on @ today",
+            ),
+        ] {
+            let of_word = written.split(' ').map(|piece| {
+                let (text, start) = piece.split_once('@').unwrap();
+                (text.replace('_', "\u{2581}"), start.parse::<f64>().unwrap())
+            });
+            let (texts, starts): (Vec<String>, Vec<f64>) = of_word.unzip();
+            let texts: Vec<&str> = texts.iter().map(|text| &**text).collect();
+            let mut written = transcript(&texts);
+            for (token, start) in written.tokens.iter_mut().zip(starts) {
+                token.t0_ms = (start * 1000.0) as i64;
+            }
+            let found = vec![found(0, start, end, 0.9)];
+            taught(&[name]).put_in(&mut written, found, |_, _| Some(whole_words(heard)));
+            assert_eq!(written.text.replace(stand_in(0), "@"), expected);
+            assert_eq!(joined(&pieces(&written)), written.text);
         }
     }
 
@@ -604,7 +790,7 @@ mod tests {
         let mut written = transcript(&["▁saw", "▁zedni"]);
         written.text = "saw zedni today".to_string();
         let found = vec![found(0, 0.2, 0.4, 0.9)];
-        taught(&["Zednik"]).put_in(&mut written, found, |_| None);
+        taught(&["Zednik"]).put_in(&mut written, found, |_, _| None);
         assert_eq!(written.text, "saw zedni today");
     }
 

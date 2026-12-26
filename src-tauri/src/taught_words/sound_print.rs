@@ -4,13 +4,17 @@
 //! them into a sound print: 128 numbers that are close together for the same
 //! word and far apart for different ones, however fast it was said and
 //! whether it was said alone or in a sentence. What makes them so was learned
-//! from 48,000 words of public recordings (LibriSpeech), by linear
-//! discriminant analysis with each word as a class. It is in
-//! `sound_print.bin`.
+//! from 73,000 words that 38 people read out (LibriSpeech): a word that one
+//! of them said twice should give two prints that are alike, and everything
+//! else that they said should not. It is in `sound_print.bin`.
 //!
 //! - A word is cut into 8 equal parts, so its length hardly matters.
 //! - To find a word, the print of every stretch of about its length is
 //!   compared with the prints of the times it was taught.
+//! - A stretch that also sounds like an ordinary word counts for less. That
+//!   tells more than how alike it is, which noise lowers for every word. The
+//!   prints of the 6,000 words in `ordinary_words.txt` are in
+//!   `ordinary_words.bin`.
 //! - The best stretches are then laid over the taught ones frame by frame,
 //!   to get their exact start and end.
 
@@ -46,6 +50,8 @@ const LONGER: f32 = 1.3;
 /// Two finds this far over each other are of the same sound, so only the
 /// better one counts.
 const SAME_PLACE: f32 = 0.35;
+/// How much of its likeness to an ordinary word is taken off a find.
+const ORDINARY: f32 = 0.4;
 
 /// What was learned. All of it is `f32`s, one after the other.
 struct Learned {
@@ -62,6 +68,10 @@ struct Learned {
     /// word does.
     starts_later: f32,
     stops_later: f32,
+    ordinary_words: Vec<&'static str>,
+    /// Their prints: the first number of each, then the second of each, and
+    /// so on.
+    ordinary: Vec<f32>,
 }
 
 static LEARNED: Lazy<Learned> = Lazy::new(|| {
@@ -78,6 +88,11 @@ static LEARNED: Lazy<Learned> = Lazy::new(|| {
         speech_at_zero: next(1)[0],
         starts_later: next(1)[0],
         stops_later: next(1)[0],
+        ordinary_words: include_str!("ordinary_words.txt").lines().collect(),
+        ordinary: include_bytes!("ordinary_words.bin")
+            .iter()
+            .map(|&byte| f32::from(byte as i8) / 256.0)
+            .collect(),
     }
 });
 
@@ -149,8 +164,8 @@ pub struct Found {
     pub word: usize,
     pub start: f32,
     pub end: f32,
-    /// How alike it is to the times it was taught: 1 is the same, 0 is
-    /// nothing alike.
+    /// How alike it is to the times it was taught (1 is the same, 0 is
+    /// nothing alike), less a part of how alike it is to an ordinary word.
     pub alike: f32,
 }
 
@@ -248,20 +263,24 @@ impl Heard {
         std::array::from_fn(|i| a[i] * (1.0 - part) + b[i] * part)
     }
 
-    /// Where the words were said. `words` holds the times that each was
-    /// taught. Only the most alike word is given for a place.
-    pub fn find(&self, words: &[&[Take]], enough: f32) -> Vec<Found> {
+    /// Where the words were said. `words` holds how each is spelled and the
+    /// times it was taught. Only the most alike word is given for a place.
+    pub fn find(&self, words: &[(&str, &[Take])], enough: f32) -> Vec<Found> {
         let mut found: Vec<Found> = Vec::new();
         for from in (0..self.frames.len()).step_by(AT_A_TIME) {
             let windows = self.windows(from);
-            for (word, takes) in words.iter().enumerate() {
+            for (word, (_, takes)) in words.iter().enumerate() {
                 found.extend(places(&windows, word, takes, enough));
             }
         }
         let mut found = most_alike(found);
         for place in &mut found {
-            self.finer(place, words[place.word]);
+            let (spelling, takes) = words[place.word];
+            let print = self.print(&(place.start..place.end));
+            place.alike -= ORDINARY * ordinary(&print, spelling);
+            self.finer(place, takes);
         }
+        found.retain(|place| place.alike >= enough);
         // Two can turn out to be of the same sound only now.
         let mut found = most_alike(found);
         found.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -357,6 +376,18 @@ fn alike(print: &[f32; PRINT], takes: &[Take]) -> f32 {
     } else {
         (best + second) / 2.0
     }
+}
+
+/// How alike a print is to the ordinary word that is most like it. The taught
+/// word can be on that list itself, as "Eliquis" is, and then doesn't count.
+fn ordinary(print: &[f32; PRINT], spelling: &str) -> f32 {
+    let mut alike = vec![0.0; LEARNED.ordinary_words.len()];
+    for (&value, words) in print.iter().zip(LEARNED.ordinary.chunks(alike.len())) {
+        add(&mut alike, words, value);
+    }
+    let words = alike.iter().zip(&LEARNED.ordinary_words);
+    let others = words.filter(|(_, word)| !word.eq_ignore_ascii_case(spelling));
+    others.map(|(&alike, _)| alike).fold(0.0, f32::max)
 }
 
 /// The places that sound like one word, the most alike first.
@@ -557,10 +588,10 @@ pub(super) mod tests {
             vec![taught(&one), taught(&stretched(&one, 19))],
             vec![taught(&other)],
         ];
-        let words: Vec<&[Take]> = words.iter().map(Vec::as_slice).collect();
+        let words: Vec<_> = words.iter().map(|takes| ("", takes.as_slice())).collect();
         // The first word, faster, between other sounds.
         let frames = [sound(3, 40), stretched(&one, 13), sound(4, 40)].concat();
-        let found = Heard { frames }.find(&words, 0.7);
+        let found = Heard { frames }.find(&words, 0.5);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].word, 0);
         let place = seconds(40..53);
@@ -568,10 +599,10 @@ pub(super) mod tests {
         assert!((found[0].end - place.end).abs() < 0.05, "{found:?}");
         // Neither of them.
         let frames = sound(5, 120);
-        assert_eq!(Heard { frames }.find(&words, 0.7), []);
+        assert_eq!(Heard { frames }.find(&words, 0.5), []);
         // In a long recording, where one search ends and the next starts.
         let frames = [sound(3, AT_A_TIME - 6), one.clone(), sound(4, 40)].concat();
-        let found = Heard { frames }.find(&words, 0.7);
+        let found = Heard { frames }.find(&words, 0.5);
         assert_eq!(found.len(), 1, "{found:?}");
         let place = seconds(AT_A_TIME - 6..AT_A_TIME + 10);
         assert!((found[0].start - place.start).abs() < 0.05, "{found:?}");
@@ -581,10 +612,23 @@ pub(super) mod tests {
             Heard {
                 frames: sound(6, 3)
             }
-            .find(&words, 0.7),
+            .find(&words, 0.5),
             []
         );
-        assert_eq!(Heard { frames: vec![] }.find(&words, 0.7), []);
+        assert_eq!(Heard { frames: vec![] }.find(&words, 0.5), []);
+    }
+
+    #[test]
+    fn an_ordinary_word_is_known() {
+        let words = &LEARNED.ordinary_words;
+        assert_eq!(LEARNED.ordinary.len(), words.len() * PRINT);
+        for word in [0, words.len() / 2, words.len() - 1] {
+            let numbers = LEARNED.ordinary.iter().skip(word).step_by(words.len());
+            let mut numbers = numbers.copied();
+            let print = std::array::from_fn(|_| numbers.next().unwrap());
+            assert!(ordinary(&print, "Zednik") > 0.99);
+            assert!(ordinary(&print, &words[word].to_uppercase()) < 0.95);
+        }
     }
 
     #[test]

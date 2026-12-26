@@ -39,8 +39,13 @@ src-tauri/src/taught_words/sound_print.bin, the numbers by which Aesplin compare
 how words sound, was learned from what the inner layers of MedASR give for
 recordings of LibriSpeech (https://www.openslr.org/12), by Vassil Panayotov and
 others, CC BY 4.0, with the word times of
-https://huggingface.co/datasets/gilkeyio/librispeech-alignments, CC BY 4.0. It
-holds no recording and no part of MedASR. Because it was made with MedASR:
+https://huggingface.co/datasets/gilkeyio/librispeech-alignments, CC BY 4.0.
+src-tauri/src/taught_words/ordinary_words.bin, how the words in ordinary_words.txt
+sound, was made in the same way from words of LibriSpeech, and from medical and
+everyday words spoken by computer voices: Piper's en_US-libritts_r-medium
+(https://huggingface.co/rhasspy/piper-voices), made from LibriTTS-R
+(https://www.openslr.org/141/), CC BY 4.0. Neither file holds a recording or a
+part of MedASR. Because they were made with MedASR:
 
 HAI-DEF is provided under and subject to the Health AI Developer Foundations
 Terms of Use found at

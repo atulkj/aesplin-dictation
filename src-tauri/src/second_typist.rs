@@ -14,7 +14,7 @@
 //!   the text waits for it no longer than `PATIENCE`. It hears the rest when
 //!   the text is in, and what it finds then is only listed.
 //! - It also says what it heard where a word that was taught by voice may have
-//!   been said (`around`, see `taught_words::decide`).
+//!   been said, and right before that (`around`, for `taught_words`).
 //! - The text goes in as MedASR wrote it when the second typist isn't ready,
 //!   takes too long or fails.
 //! - It is in memory only while MedASR is, so Everyday Dictation with the same
@@ -62,7 +62,7 @@ const SECOND: usize = WHISPER_SAMPLE_RATE as usize;
 const PATIENCE: Duration = Duration::from_secs(2);
 /// How often to look whether the person has stopped speaking.
 const TICK: Duration = Duration::from_millis(50);
-/// What it hears before and after a garbled word.
+/// What it hears before and after a garbled or taught word.
 const AROUND: usize = 2 * SECOND;
 
 /// How long the list is held.
@@ -187,10 +187,16 @@ impl Dictation {
     }
 
     /// What it writes around `place`, in seconds, of a piece that MedASR has
-    /// just written from `audio`: for `taught_words`, before `go_over`.
-    pub fn around(&mut self, audio: &[f32], place: Range<f32>) -> Option<Transcript> {
+    /// just written from `audio`: for `taught_words`, before `go_over`. `None`
+    /// if the text would have to wait for it and that isn't `worth_the_wait`.
+    pub fn around(
+        &mut self,
+        audio: &[f32],
+        place: Range<f32>,
+        worth_the_wait: bool,
+    ) -> Option<Transcript> {
         self.hear_piece(audio);
-        if self.heard.is_some() {
+        if self.heard.is_some() || !worth_the_wait {
             return self.heard.clone();
         }
         ENGINE.loaded()?;

@@ -22,10 +22,10 @@ use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 const ALONE: usize = 2;
 const SENTENCES: usize = 2;
 /// How alike two recordings of the word alone have to be.
-const SAME: f32 = 0.6;
+const SAME: f32 = 0.55;
 /// How alike the word in a sentence has to be to those. That is less, because
 /// it is known to be in there.
-const IN_SENTENCE: f32 = 0.5;
+const IN_SENTENCE: f32 = 0.33;
 
 /// How sure it has to be that something is speech, and how long a pause can
 /// be inside the word (in frames), for the places where the word may lie.
@@ -122,7 +122,7 @@ impl Lesson {
         };
         if self.agree {
             let known: Vec<Take> = self.good().map(|(_, place)| place.take.clone()).collect();
-            let found = heard.find(&[&known], IN_SENTENCE);
+            let found = heard.find(&[(&self.text, &known)], IN_SENTENCE);
             let best = found.iter().max_by(|a, b| a.alike.total_cmp(&b.alike));
             let best = best.and_then(|best| place(best.start..best.end));
             let places = vec![best.ok_or(TeachProblem::NotInSentence)?];
