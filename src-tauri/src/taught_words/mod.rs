@@ -42,6 +42,7 @@ use tauri::{AppHandle, Manager};
 use transcribe_cpp::{Token, Transcript};
 
 use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
+use crate::caret_context::ends_in_abbreviation;
 use crate::dictation_modes::{model_for, DictationMode};
 use crate::garbled_words::RealWords;
 use crate::managers::model::ModelManager;
@@ -53,10 +54,7 @@ use crate::settings::{get_settings, AppSettings};
 use decide::{was_said, written_right, ENOUGH_FOR_TWO};
 use ear::Ear;
 use sound_print::{Found, Heard, Take};
-use swap::{joined, swap, words, Piece, MARKS};
-
-/// How long an "'s" lasts, in seconds.
-const POSSESSIVE: f32 = 0.1;
+use swap::{joined, swap, words, Piece, HYPHENS, MARKS};
 
 /// The first word's stand-in; the others follow. These are Yi syllables,
 /// which no model here writes.
@@ -65,8 +63,10 @@ const STAND_INS: char = '\u{A000}';
 const MOST_WORDS: usize = 1000;
 
 /// An "a" and the stand-in after it.
-static ARTICLE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\ba ([\u{A000}-\u{A3E7}])").unwrap());
-const VOWELS: [char; 8] = ['a', 'e', 'i', 'o', 'A', 'E', 'I', 'O'];
+static ARTICLE: Lazy<Regex> = Lazy::new(|| {
+    let last = stand_in(MOST_WORDS - 1);
+    Regex::new(&format!(r"(?i)\ba ([{STAND_INS}-{last}])")).unwrap()
+});
 
 /// How much of MedASR the ear runs. Words taught with another number would
 /// have to be taught again.
@@ -283,31 +283,41 @@ impl Taught {
         let text = ARTICLE.replace_all(text, |found: &Captures| {
             let word = found[1].chars().next().and_then(stands_for);
             let word = word.and_then(|word| self.words.get(word));
-            let vowel = word.is_some_and(|word| word.text.starts_with(VOWELS));
-            found[if vowel { 1 } else { 0 }].to_string()
+            let an = word.is_some_and(|word| takes_an(&word.text));
+            found[if an { 1 } else { 0 }].to_string()
         });
         let chars: Vec<char> = text.chars().collect();
         let mut spelled = String::with_capacity(text.len());
         let mut i = 0;
         while let Some(&c) = chars.get(i) {
             let word = stands_for(c).and_then(|word| self.words.get(word));
+            let after_title = || ends_in_abbreviation(spelled.trim_end());
             match word {
-                Some(word) if sentence_starts_at(&chars, i) => {
+                Some(word) if sentence_starts_at(&chars, i) && !after_title() => {
                     spelled.push_str(&capitalised(&word.text));
                 }
                 Some(word) => spelled.push_str(&word.text),
                 None => spelled.push(c),
             }
             i += 1;
-            // That was the end of the word: "Cardiomed's" for "CardioMEMS".
-            if word.is_some_and(|word| word.text.ends_with(['s', 'S']))
-                && chars[i..].starts_with(&['\'', 's'])
-            {
+            let ends_with = |c| word.is_some_and(|word| word.text.to_lowercase().ends_with(c));
+            if ends_with('s') && chars[i..].starts_with(&['\'', 's']) {
+                // That was the end of the word: "Cardiomed's" for "CardioMEMS".
                 i += 2;
+            } else if ends_with('.') && chars.get(i) == Some(&'.') {
+                // The sentence ends with "Jr.".
+                i += 1;
             }
         }
         spelled
     }
+}
+
+/// Whether "an" goes before it, by how it starts.
+fn takes_an(word: &str) -> bool {
+    let word = word.to_lowercase();
+    let starts = |starts: &[&str]| starts.iter().any(|start| word.starts_with(start));
+    starts(&["a", "e", "i", "o"]) && !starts(&["eu", "ew", "one", "once"])
 }
 
 fn stand_in(word: usize) -> char {
@@ -346,26 +356,30 @@ fn pieces(written: &Transcript) -> Vec<Piece> {
     pieces.collect()
 }
 
-/// The Everyday Dictation model gives whole words: "Kalam's," is "Kalam",
-/// "'s" and ",".
+/// The Everyday Dictation model gives whole words: "non-Kalam's," is "non",
+/// "-", "Kalam", "'s" and ",". Their times go by their letters.
 fn of_word(word: &transcribe_cpp::Word) -> Vec<Piece> {
     let (start, end) = (seconds(word.t0_ms), seconds(word.t1_ms));
     let text = word.text.trim();
-    let bare = text.trim_end_matches(|c| MARKS.contains(c));
-    let name = bare.trim_end_matches("'s").trim_end_matches("\u{2019}s");
-    let parts = [
-        (name, start),
-        (&bare[name.len()..], end - POSSESSIVE),
-        (&text[bare.len()..], end),
-    ];
-    let parts = parts.into_iter().filter(|(text, _)| !text.is_empty());
-    let pieces = parts.enumerate().map(|(i, (text, start))| Piece {
-        text: text.to_string(),
-        starts_word: i == 0,
-        start,
-        end,
-    });
-    pieces.collect()
+    let letter = (end - start) / text.len().max(1) as f32;
+    let mut pieces = Vec::new();
+    let mut before = 0;
+    for part in text.split_inclusive(HYPHENS) {
+        let bare = part.trim_end_matches(|c| MARKS.contains(c));
+        let name = bare.trim_end_matches("'s");
+        for text in [name, &bare[name.len()..], &part[bare.len()..]] {
+            if !text.is_empty() {
+                pieces.push(Piece {
+                    text: text.to_string(),
+                    starts_word: pieces.is_empty(),
+                    start: start + letter * before as f32,
+                    end,
+                });
+            }
+            before += text.len();
+        }
+    }
+    pieces
 }
 
 fn seconds(ms: i64) -> f32 {
@@ -432,6 +446,8 @@ mod tests {
             "pH probe",
             "St. John's",
             "CardioMEMS",
+            "Euflexxa",
+            "Borg Jr.",
         ]);
         for (raw, expected) in [
             (
@@ -452,6 +468,10 @@ mod tests {
                 "pH probe placed. pH probe out",
             ),
             (
+                "saw Dr. {2} {comma} not {7} {period}",
+                "Saw Dr. de la Cruz, not Borg Jr.",
+            ),
+            (
                 "[PLAN] {colon} see {4}'s {new paragraph} rest",
                 "PLAN: see St. John's\n\nRest",
             ),
@@ -460,8 +480,9 @@ mod tests {
                 "[PLAN] {colon} a {1} dose {comma} a {5}'s report {comma} a {0}'s",
                 "PLAN: Apixaban dose, a CardioMEMS report, a Zednik's",
             ),
+            ("she had a {6} dose", "She had a Euflexxa dose"),
         ] {
-            let raw = (0..6).fold(raw.to_string(), |raw, word| {
+            let raw = (0..8).fold(raw.to_string(), |raw, word| {
                 raw.replace(&format!("{{{word}}}"), &stand_in(word).to_string())
             });
             assert_eq!(taught.spell_out(&format(&raw).text), expected);
@@ -551,6 +572,29 @@ mod tests {
                 1.05,
                 1.69,
                 "Dr. @ that",
+            ),
+            // The words beside it that are one with it stay too.
+            (
+                "a@7.46-7.54 non-Atruby@7.54-8.53 patient@8.53-8.9",
+                "Attruby",
+                7.93,
+                8.49,
+                "a non-@ patient",
+            ),
+            (
+                "not@15.92-16.24 Olezarcin-related,@16.24-17.31 period@17.31-17.7",
+                "Olezarsen",
+                16.21,
+                16.89,
+                "not @-related, period",
+            ),
+            // Of the words that go, only the last leaves its marks.
+            (
+                "by@0.2-0.3 Dr.@0.3-0.6 Bork@0.6-1 today.@1-1.4",
+                "Dr. Borg",
+                0.33,
+                0.98,
+                "by @ today.",
             ),
             // Two words ran into it, and one is a drug. So it stays to be seen.
             (

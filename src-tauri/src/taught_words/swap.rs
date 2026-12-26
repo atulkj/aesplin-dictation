@@ -12,14 +12,16 @@
 //!   while "Dr." is still being said.
 //! - Words that exist and lie in the place, or partly, go as far as that fits
 //!   the time and the spelling best: "a tobacco" for "Etobicoke", but only
-//!   "Aver" of "the Aver" for "Aveir".
+//!   "Aver" of "the Aver" for "Aveir". One that can turn the meaning round,
+//!   such as "no", only goes if nearly all of it lies in the place.
 //! - Dictated punctuation always stays, also when a garbled word ran into it:
 //!   "[unintelligibleperiod}" gives "Zednik {period}".
-//! - A full stop or comma after the word stays on it, and so does an "'s"
-//!   that was said after it.
+//! - A full stop, comma or hyphen after the word stays on it, and so does an
+//!   "'s". "Non-" and "-related" are words beside it.
 
 use std::ops::Range;
 
+use crate::garbled_words::turns_meaning;
 use crate::medical_format::token_value;
 
 /// A piece of a word, as the model wrote it. Times are in seconds.
@@ -37,22 +39,23 @@ const NEAR: f32 = 0.1;
 /// If not, its pieces go from this long before the place to this long before
 /// its end.
 const BEFORE: f32 = 0.05;
-const BEFORE_END: f32 = 0.03;
 /// What is left of it goes too if it is shorter than this and isn't a word.
 const REST: f32 = 0.25;
-/// If it is one piece, this much of it has to lie in the place.
+/// How much of a word has to lie in the place: of a garbled one that is one
+/// piece, of a word that exists, and of one that can turn the meaning round.
 const SOME: f32 = 0.4;
-/// How much the spelling counts, against the time, for which of the words that
-/// exist were written for the taught one.
-const SPELLING: f32 = 1.5;
+const HALF: f32 = 0.5;
+const MOST: f32 = 0.8;
 /// How long before the place MedASR's tag for it may end.
 const TAG_REACH: f32 = 0.5;
 /// A letter that lasts no longer than this wasn't said by itself.
 const NO_LETTER: f32 = 0.07;
 /// MedASR sometimes runs the start of a name into them: "Dr.a".
 const TITLES: [&str; 4] = ["Dr.", "Mr.", "Mrs.", "Ms."];
+/// They join words: "non-verbal", "mg/dL".
+pub const HYPHENS: [char; 2] = ['-', '/'];
 /// What can stand right after a word.
-pub const MARKS: &str = ".,;:?!";
+pub const MARKS: &str = ".,;:?!-/";
 
 /// What the model wrote.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,15 +112,22 @@ pub fn swap(
     }
 
     let mut text: Vec<Piece> = Vec::new();
+    let put = |text: &mut Vec<Piece>, place: &Piece| {
+        let joins = |last: &Piece| !last.starts_word && last.text.ends_with(HYPHENS);
+        let starts_word = !text.last().is_some_and(joins);
+        text.push(Piece {
+            starts_word,
+            ..place.clone()
+        });
+    };
     let mut waiting = found.iter().map(|(_, place)| place).enumerate().peekable();
     for word in &words {
         let of_word = &pieces[word.pieces.clone()];
         // A place where the model wrote nothing.
-        let unwritten = |(n, place): &(usize, &Piece)| {
-            place.start < word.start + 0.02 && !taken.contains(&Some(*n))
-        };
+        let unwritten =
+            |(n, place): &(usize, &Piece)| place.start < word.start && !taken.contains(&Some(*n));
         while let Some((_, place)) = waiting.next_if(unwritten) {
-            text.push(place.clone());
+            put(&mut text, place);
         }
         if word.kind == Kind::Command {
             let first = text.len();
@@ -138,7 +148,7 @@ pub fn swap(
             match taken[run[0]] {
                 Some(taker) => {
                     while let Some((_, place)) = waiting.next_if(|(n, _)| *n <= taker) {
-                        text.push(place.clone());
+                        put(&mut text, place);
                     }
                 }
                 None if run.len() == all.len() => text.extend_from_slice(of_run),
@@ -146,7 +156,9 @@ pub fn swap(
             }
         }
     }
-    text.extend(waiting.map(|(_, place)| place.clone()));
+    for (_, place) in waiting {
+        put(&mut text, place);
+    }
     text
 }
 
@@ -155,7 +167,7 @@ pub fn swap(
 fn leave(text: &mut Vec<Piece>, rest: &[Piece]) {
     let all = joined(rest);
     let mut marks = all.as_str();
-    if let Some(after) = marks.strip_prefix(['\'', '\u{2019}']) {
+    if let Some(after) = marks.strip_prefix('\'') {
         marks = after.strip_prefix('s').unwrap_or(after);
     }
     let on_the_word = marks.chars().all(|c| MARKS.contains(c));
@@ -166,7 +178,8 @@ fn leave(text: &mut Vec<Piece>, rest: &[Piece]) {
     }
 }
 
-/// Groups pieces into words. Dictated punctuation is a word of its own.
+/// Groups pieces into words. Dictated punctuation is a word of its own, and
+/// so are the parts of "non-verbal".
 pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
     // MedASR sometimes leaves a bracket open: "{period There was {comma}".
     let closed = |open: usize| {
@@ -182,10 +195,12 @@ pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
         // MedASR sometimes starts a word twice: "b Barostim".
         let starts = |word: &Range<usize>| {
             let begun = joined(&pieces[word.clone()]);
-            let letter = begun.chars().count() <= 1 && !matches!(&*begun, "a" | "I" | "i");
+            let letter = begun.chars().count() <= 1 && !matches!(&*begun, "a" | "A" | "I" | "i");
             let again = letter && piece.start - pieces[word.start].start < NO_LETTER;
             let name = |c: char| c.is_alphanumeric() || c == '[';
-            piece.starts_word && !again || TITLES.contains(&&*begun) && piece.text.starts_with(name)
+            piece.starts_word && !again
+                || TITLES.contains(&&*begun) && piece.text.starts_with(name)
+                || begun.ends_with(HYPHENS) && !begun.contains('[')
         };
         match words.last_mut() {
             Some((word, _)) if in_command => word.end = i + 1,
@@ -262,83 +277,78 @@ struct Spot<'a> {
 
 impl<'a> Spot<'a> {
     fn new(pieces: &'a [Piece], words: &'a [Word], place: &Piece) -> Self {
-        let start = place.start;
-        // A command is never part of the word.
-        let mut commands = words.iter().filter(|word| word.kind == Kind::Command);
-        let command = commands.find(|word| word.start > start + NEAR);
-        let end = command.map_or(place.end, |word| word.start.min(place.end));
         let near = |edge: f32| {
             let starts = words.iter().map(|word| word.start);
             let near = starts.filter(|start| (start - edge).abs() <= NEAR);
-            near.min_by(|a, b| (a - edge).abs().total_cmp(&(b - edge).abs()))
+            let nearest = near.min_by(|a, b| (a - edge).abs().total_cmp(&(b - edge).abs()));
+            nearest.unwrap_or(edge - BEFORE)
         };
-        let starts = near(start).unwrap_or(start - BEFORE)..near(end).unwrap_or(end - BEFORE_END);
         Self {
             pieces,
             words,
-            start,
-            end,
-            starts,
+            start: place.start,
+            end: place.end,
+            starts: near(place.start)..near(place.end),
         }
     }
 
     /// The pieces that the model wrote for the taught word, of each word.
     fn covered(&self, spelling: &str, is_real: impl Fn(&str) -> bool) -> Vec<Range<usize>> {
         let words = self.words;
-        // Garbled words and tags in the place were written for it.
-        let sure = |n: usize| match words[n].kind {
-            Kind::Garbled => self.of_garbled(n, spelling, &is_real),
-            Kind::Tag => self.of_tag(n),
-            _ => 0..0,
+        let least = |word: &Word| match turns_meaning(&letters(&word.text)) {
+            true => MOST,
+            false => HALF,
         };
-        let mut goes: Vec<Range<usize>> = (0..words.len()).map(sure).collect();
-        let sure = |n: &usize| !goes[*n].is_empty();
-        // Words that exist can have been too, if they lie in it by half.
-        let half_in = |n: &usize| {
-            let word = &words[*n];
-            word.kind == Kind::Real && word.share(self.start, self.end) >= 0.5
+        let of_word = |n: usize| {
+            let word = &words[n];
+            let real = || word.share(self.start, self.end) >= least(word);
+            match word.kind {
+                Kind::Garbled => self.of_garbled(n, spelling, &is_real),
+                Kind::Tag => self.of_tag(n),
+                Kind::Real if real() => self.whole(n),
+                _ => 0..0,
+            }
         };
-        let there: Vec<usize> = (0..words.len()).filter(|n| sure(n) || half_in(n)).collect();
+        let mut goes: Vec<Range<usize>> = (0..words.len()).map(of_word).collect();
+        let there: Vec<usize> = (0..words.len()).filter(|&n| !goes[n].is_empty()).collect();
+        // Garbled words and tags in the place were written for the word. Of
+        // those that exist beside them, the ones go that fit best.
+        let sure = |n: &&usize| words[**n].kind != Kind::Real;
         let runs = there
             .iter()
             .flat_map(|&first| there.iter().map(move |&last| first..last + 1));
-        let all_sure =
-            |run: &Range<usize>| there.iter().filter(|n| sure(n)).all(|n| run.contains(n));
-        let runs = runs.filter(|run| !run.is_empty() && all_sure(run));
+        let runs = runs
+            .filter(|run| !run.is_empty() && there.iter().filter(sure).all(|n| run.contains(n)));
         let fits = |run: &Range<usize>| self.fits(spelling, &goes, run.clone());
         let best = runs.max_by(|a, b| fits(a).total_cmp(&fits(b)));
-        for n in best.unwrap_or(0..0) {
-            if words[n].kind == Kind::Real {
-                goes[n] = self.whole(n);
+        let best = best.unwrap_or(0..0);
+        for (n, goes) in goes.iter_mut().enumerate() {
+            if !best.contains(&n) {
+                *goes = 0..0;
+            } else if !goes.is_empty() && n + 1 < best.end {
+                // "Dr. Bork" for "Dr. Borg", with its full stop.
+                goes.end = words[n].pieces.end;
             }
         }
         goes
     }
 
-    /// How well some words in a row fit the place and the spelling.
-    fn fits(&self, spelling: &str, sure: &[Range<usize>], run: Range<usize>) -> f32 {
-        let real = |n: &usize| self.words[*n].kind == Kind::Real;
-        let inside_not_outside = |n: usize| {
-            let word = &self.words[n];
-            2.0 * word.between(self.start, self.end) - (word.end - word.start)
+    /// How well some words in a row fit the place and the spelling: a letter
+    /// that is wrong counts as much as a letter's time outside the place.
+    fn fits(&self, spelling: &str, goes: &[Range<usize>], run: Range<usize>) -> f32 {
+        let real = self.words[run.clone()].iter();
+        let real = real.filter(|word| word.kind == Kind::Real);
+        let inside_not_outside = |word: &Word| {
+            let inside = word.between(self.start, self.end);
+            2.0 * inside - (word.end - word.start)
         };
-        let time: f32 = run.clone().filter(real).map(inside_not_outside).sum();
-        // A tag says nothing about the spelling.
-        let tag = run.clone().any(|n| self.words[n].kind == Kind::Tag);
-        let written = run.map(|n| {
-            if real(&n) {
-                self.whole(n)
-            } else {
-                sure[n].clone()
-            }
-        });
-        let written: String = written.map(|word| joined(&self.pieces[word])).collect();
-        let spelled = if tag {
-            0.0
-        } else {
-            spelled_alike(spelling, &written)
-        };
-        time / (self.end - self.start) + SPELLING * spelled
+        let time: f32 = real.map(inside_not_outside).sum();
+        let written = goes[run]
+            .iter()
+            .map(|goes| joined(&self.pieces[goes.clone()]));
+        let (spelling, written) = (letters(spelling), letters(&written.collect::<String>()));
+        let wrong = strsim::damerau_levenshtein(&spelling, &written);
+        time / (self.end - self.start) - wrong as f32 / spelling.chars().count() as f32
     }
 
     fn whole(&self, word: usize) -> Range<usize> {
@@ -360,31 +370,24 @@ impl<'a> Spot<'a> {
         spelling: &str,
         is_real: impl Fn(&str) -> bool,
     ) -> Range<usize> {
-        let all = self.whole(word);
-        let share = self.words[word].share(self.start, self.end);
+        let (all, word) = (self.whole(word), &self.words[word]);
         if all.len() == 1 {
-            return if share >= SOME { all } else { 0..0 };
+            let some = word.share(self.start, self.end) >= SOME;
+            return if some { all } else { 0..0 };
         }
         let Some((first, last)) = self.within(all.clone()) else {
-            // MedASR can write it early.
-            return if share >= 0.5 { all } else { 0..0 };
+            return 0..0;
         };
-        let alike = |pieces: Range<usize>| spelled_alike(spelling, &joined(&self.pieces[pieces]));
-        let too = |rest: Range<usize>, with_it: Range<usize>, seconds: f32| {
-            let text = joined(&self.pieces[rest]);
-            let means_nothing = || !text.starts_with(['\'', '\u{2019}']) && !is_real(&text);
-            seconds < REST && (means_nothing() || alike(with_it) > alike(first..last + 1))
-        };
-        let word = &self.words[word];
-        let before = self.pieces[first].start - word.start;
-        let from = match too(all.start..first, all.start..last + 1, before) {
-            true => all.start,
-            false => first,
-        };
-        match too(last + 1..all.end, first..all.end, word.end - self.end) {
-            true => from..all.end,
-            false => from..last + 1,
-        }
+        let spelling = letters(spelling);
+        let text = |rest: Range<usize>| joined(&self.pieces[rest]);
+        let means_nothing = |rest: &str| !rest.starts_with('\'') && !is_real(rest);
+        let (before, after) = (text(all.start..first), text(last + 1..all.end));
+        let too_before = self.pieces[first].start - word.start < REST
+            && (means_nothing(&before) || spelling.starts_with(&letters(&before)));
+        let too_after = word.end - self.end < REST
+            && (means_nothing(&after) || spelling.ends_with(&letters(&after)));
+        let from = if too_before { all.start } else { first };
+        from..if too_after { all.end } else { last + 1 }
     }
 
     /// What goes of a tag: all of it, if it was written for the word.
@@ -410,23 +413,18 @@ impl<'a> Spot<'a> {
     }
 }
 
-/// How much like the taught word something is spelled: 1 is the same.
-pub fn spelled_alike(spelling: &str, written: &str) -> f32 {
-    strsim::normalized_damerau_levenshtein(&letters(spelling), &letters(written)) as f32
-}
-
 /// Letters and digits only, in lower case.
 pub fn letters(text: &str) -> String {
     let letters = text.chars().filter(|c| c.is_alphanumeric());
     letters.flat_map(char::to_lowercase).collect()
 }
 
-/// A word's pieces without an "'s" and full stops and commas at its end.
+/// A word's pieces without an "'s", full stops, commas and hyphens at its end.
 pub fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
     let ends = |&i: &usize| {
         let rest = joined(&pieces[i..word.pieces.end]);
         let rest = rest.trim_end_matches(|c| MARKS.contains(c));
-        matches!(rest, "" | "'s" | "\u{2019}s")
+        matches!(rest, "" | "'s")
     };
     word.pieces.start..word.pieces.clone().find(ends).unwrap_or(word.pieces.end)
 }
@@ -462,8 +460,9 @@ mod tests {
             };
             (spelling, word)
         });
-        let real = "a affected around at be by dose dr dra eg from i in is me near noon of plan \
-                    princeless saw se see she still the today was who with";
+        let real = "5 a affected around at be by chest dose dr dra eg from i in is letter me mg \
+                    name near no non noon of on patient plan princeless related saw se see she \
+                    still the this today was who with";
         let is_real = |word: &str| {
             let letters: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
             real.split(' ')
@@ -524,6 +523,60 @@ mod tests {
             ),
             "by Hester Prynne was"
         );
+    }
+
+    /// What MedASR wrote, and where the word was found.
+    #[test]
+    fn words_that_exist_stay_beside_it() {
+        for (written, found, expected) in [
+            (
+                "_name@0.4 _is@0.6 _Ch@0.8 ro@0.84 ke@0.96 hi@1.16 .@1.32",
+                ("Chokichi", 0.59, 1.39),
+                "name is Chokichi.",
+            ),
+            (
+                "_letter@5.95 _from@6.2 _@6.36 ph@6.4 al@6.48 or@6.72",
+                ("Falander", 6.21, 7.01),
+                "letter from Falander",
+            ),
+            // It ran into the name.
+            (
+                "_with@5.04 un@5.24 low@5.28 _ho@5.48 se@5.56 _this@5.72",
+                ("Vlahos", 5.19, 5.73),
+                "with Vlahos this",
+            ),
+            // The name and it are one word.
+            (
+                "_F@13.76 ar@13.84 a@13.88 p@14 ul@14.08 se@14.16 -@14.24 re@14.32 l@14.4 \
+                 ated@14.48 _in@14.72",
+                ("Farapulse", 13.77, 14.31),
+                "Farapulse-related in",
+            ),
+            (
+                "_a@7.46 _no@7.54 n@7.62 -@7.7 A@7.94 tru@8.02 b@8.18 _patient@8.53",
+                ("Attruby", 7.93, 8.49),
+                "a non-Attruby patient",
+            ),
+            // These can turn the meaning round, so less than all of one in
+            // the place isn't enough.
+            (
+                "_is@0.24 _on@0.36 _no@0.5 _today@1.4",
+                ("Leqvio", 0.6, 1.2),
+                "is on no Leqvio today",
+            ),
+            (
+                "_Dr@0.1 .@0.18 _[@0.3 Med@0.42 ic@0.55 al@0.62 ]@0.7 _no@1.02 _chest@1.2",
+                ("Zednik", 0.42, 1.14),
+                "Dr. Zednik no chest",
+            ),
+            (
+                "_on@0.1 _@0.98 5@1.02 _mg@1.2",
+                ("Leqvio", 0.42, 1.14),
+                "on Leqvio 5 mg",
+            ),
+        ] {
+            assert_eq!(swapped(written, &[found]), expected);
+        }
     }
 
     /// What MedASR wrote, and where the word was found.

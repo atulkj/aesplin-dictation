@@ -125,7 +125,7 @@ fn ends_sentence(text: &str) -> bool {
 }
 
 /// Whether the period at the end of `text` belongs to an abbreviation.
-fn ends_in_abbreviation(text: &str) -> bool {
+pub fn ends_in_abbreviation(text: &str) -> bool {
     let word = text
         .rsplit(|c: char| c.is_whitespace() || OPENERS.contains(&c))
         .next()

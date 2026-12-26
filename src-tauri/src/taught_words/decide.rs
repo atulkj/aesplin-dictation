@@ -12,7 +12,7 @@
 //!   (`ENOUGH_FOR_TWO`). It is only asked where the sound alone isn't enough.
 
 use super::sound_print::Found;
-use super::swap::{self, bare, letters, Kind, Piece, Word};
+use super::swap::{bare, letters, Kind, Piece, Word};
 use crate::garbled_words::RealWords;
 
 const ENOUGH: f32 = 0.65;
@@ -61,16 +61,17 @@ pub fn was_said(
 /// When the model wrote the taught word itself where it was heard, if it did.
 pub fn written_right(words: &[Word], place: &Found, spelling: &str) -> Option<(f32, f32)> {
     let spelling = letters(spelling);
-    (0..words.len())
-        .filter(|&first| words[first].between(place.start, place.end) > 0.0)
-        .find_map(|first| {
-            let mut written = String::new();
-            let last = words[first..].iter().find(|word| {
-                written += &letters(&word.text);
-                written.len() >= spelling.len()
-            })?;
-            (written == spelling).then_some((words[first].start, last.end))
-        })
+    (0..words.len()).find_map(|first| {
+        let mut written = String::new();
+        let last = words[first..].iter().find(|word| {
+            written += &letters(&word.text);
+            written.len() >= spelling.len()
+        })?;
+        let (start, end) = (words[first].start, last.end);
+        let both = end.min(place.end) - start.max(place.start);
+        let there = both >= (end - start).min(place.end - place.start) / 2.0;
+        (there && written == spelling).then_some((start, end))
+    })
 }
 
 /// The words at the place, but no dictated punctuation. Of a word beside it,
@@ -114,13 +115,14 @@ fn goes_on(word: &[Piece], place: &Found) -> bool {
 /// is the same. It never learned the word either, but it guesses better than
 /// MedASR: "Widjay Singha" for "Wijesinghe".
 fn spelled_alike(spelling: &str, other: &[&Word]) -> f32 {
+    let spelling = letters(spelling);
     let alike = |words: &[&Word]| {
-        let written: String = words.iter().map(|word| &*word.text).collect();
-        swap::spelled_alike(spelling, &written)
+        let written: String = words.iter().map(|word| letters(&word.text)).collect();
+        strsim::normalized_damerau_levenshtein(&spelling, &written)
     };
     // Any of its words in a row, since one beside the place can be with them.
     let runs = (1..=other.len()).flat_map(|count| other.windows(count));
-    runs.map(alike).fold(0.0, f32::max)
+    runs.map(alike).fold(0.0, f64::max) as f32
 }
 
 #[cfg(test)]
@@ -234,9 +236,10 @@ mod tests {
         let (_, words) = written("_takes _Eli quis _daily");
         let exactly = written_right(&words, &found(0.3, 0.5, 0.6), "Eliquis");
         assert_eq!(exactly, Some((0.2, 0.6)));
-        assert_eq!(
-            written_right(&words, &found(0.6, 0.8, 0.6), "Eliquis"),
-            None
-        );
+        // Not if it was found in what was said beside that.
+        for (start, end) in [(0.6, 0.8), (0.55, 1.0)] {
+            let beside = written_right(&words, &found(start, end, 0.6), "Eliquis");
+            assert_eq!(beside, None);
+        }
     }
 }

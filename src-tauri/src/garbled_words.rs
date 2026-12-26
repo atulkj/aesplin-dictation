@@ -32,6 +32,12 @@ static TURNS_MEANING: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
+/// Whether a word can turn the meaning round, as "no" and "5" can. It is in
+/// lower case.
+pub fn turns_meaning(word: &str) -> bool {
+    TURNS_MEANING.is_match(word)
+}
+
 /// The words that exist: the list, and the doctor's own.
 pub struct RealWords {
     own: HashSet<String>,
@@ -122,10 +128,7 @@ pub fn fill_in(typed: &mut [String], heard: &str, real: &RealWords) -> Vec<Place
         if misheard
             || !old.iter().any(|word| real.is_garbled(word.text))
             || new.iter().any(|word| real.is_garbled(word.text))
-            || old
-                .iter()
-                .chain(new)
-                .any(|word| TURNS_MEANING.is_match(&word.key))
+            || old.iter().chain(new).any(|word| turns_meaning(&word.key))
         {
             continue;
         }
