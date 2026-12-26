@@ -1,0 +1,62 @@
+name: Installer on Windows
+
+# TEMPORARY, never merged: installs a new version over the last one.
+
+on:
+  push:
+    branches: [test/windows-installer]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      OLD_RUN: 51370147769 # v0.6.0
+      NEW_RUN: 51846899312 # a trial of this test itself
+      NEW_VERSION: 0.6.0
+      # A version tag's build has a zip, any other build the folder.
+      PORTABLE: Aesplin-windows-portable
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-windows-installer
+          path: old
+          run-id: ${{ env.OLD_RUN }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Aesplin-windows-installer
+          path: new
+          run-id: ${{ env.NEW_RUN }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ env.PORTABLE }}
+          path: portable
+          run-id: ${{ env.NEW_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Install the new version over the old one
+        shell: pwsh
+        run: |
+          Get-ChildItem old, new, portable -File | ForEach-Object { "$($_.Name) $($_.Length) $((Get-FileHash $_.FullName).Hash)" }
+          $portable = 'portable'
+          if (Test-Path portable/*.zip) {
+            Expand-Archive (Get-Item portable/*.zip).FullName unzipped
+            $portable = (Get-Item unzipped/*).FullName
+          }
+          ./scripts/ci/installer-test/run.ps1 -Old (Get-Item old/*.exe).FullName -New (Get-Item new/*.exe).FullName -Portable $portable -OldVersion 0.6.0 -NewVersion $env:NEW_VERSION
