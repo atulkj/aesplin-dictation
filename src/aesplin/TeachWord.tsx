@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Channel } from "@tauri-apps/api/core";
 import { AudioLines, Trash2 } from "lucide-react";
 import { commands, type TeachProgress } from "@/bindings";
 import { Button } from "@/components/ui/Button";
@@ -21,7 +22,9 @@ export const TeachWord: React.FC = () => {
   // The word being taught, and how far that is.
   const [word, setWord] = useState<string | null>(null);
   const [progress, setProgress] = useState<TeachProgress | null>(null);
-  const [listening, setListening] = useState(false);
+  const [recording, setRecording] = useState(false);
+  // A microphone can take a while to start.
+  const [hears, setHears] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // Goes up with each start and cancel, so an older lesson stops.
   const lesson = useRef(0);
@@ -31,7 +34,9 @@ export const TeachWord: React.FC = () => {
   const cancel = () => {
     lesson.current += 1;
     setWord(null);
-    commands.cancelTeaching();
+    setMessage(null);
+    // It may have been saved just before.
+    commands.cancelTeaching().then(refresh);
   };
 
   useEffect(() => {
@@ -48,24 +53,25 @@ export const TeachWord: React.FC = () => {
     const mine = ++lesson.current;
     setMessage(null);
     for (;;) {
-      setListening(true);
-      const result = await commands.teachWord(word);
+      setRecording(true);
+      setHears(false);
+      const microphone = new Channel<null>(
+        () => mine === lesson.current && setHears(true),
+      );
+      const progress = await commands.teachWord(word, microphone);
       if (mine !== lesson.current) return;
-      setListening(false);
-      if (result.status === "error") {
-        setMessage(result.error);
-        return;
-      }
-      setProgress(result.data);
-      if (result.data.done) {
+      setRecording(false);
+      setHears(false);
+      setProgress(progress);
+      if (progress.done) {
         setWord(null);
         setText("");
         setMessage(S.teach.done(word));
         await refresh();
         return;
       }
-      if (result.data.problem) {
-        setMessage(S.teach.problems[result.data.problem]);
+      if (progress.problem) {
+        setMessage(S.teach.problems[progress.problem]);
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
@@ -80,13 +86,16 @@ export const TeachWord: React.FC = () => {
   };
 
   const forget = async (word: string) => {
-    await commands.forgetTaughtWord(word);
-    setMessage(null);
+    const result = await commands.forgetTaughtWord(word);
+    setMessage(result.status === "error" ? S.teach.problems.failed : null);
     await refresh();
   };
 
   const canTeach =
-    modelDownloaded && !dictating && word === null && text.trim() !== "";
+    modelDownloaded &&
+    !dictating &&
+    word === null &&
+    /[\p{L}\p{N}]/u.test(text);
 
   return (
     <SettingsGroup title={S.teach.title} description={S.teach.note}>
@@ -145,18 +154,19 @@ export const TeachWord: React.FC = () => {
             <div className="flex flex-col gap-1">
               <span className="text-xs text-ink-3">
                 {S.teach.step((progress?.said ?? 0) + 1)}
+                {hears && ` · ${S.teach.speak}`}
               </span>
               <span className="flex items-center gap-2 text-sm">
                 <span
                   className={`inline-block shrink-0 w-2.5 h-2.5 rounded-full ${
-                    listening ? "bg-background-ui animate-pulse" : "bg-line"
+                    hears ? "bg-background-ui animate-pulse" : "bg-line"
                   }`}
                 />
                 {S.teach.say[progress?.said ?? 0](word)}
               </span>
             </div>
             <div className="flex gap-2">
-              {!listening && message && (
+              {!recording && message && (
                 <Button
                   variant="secondary"
                   size="sm"

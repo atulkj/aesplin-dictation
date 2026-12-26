@@ -13,9 +13,9 @@ use std::ops::Range;
 
 use anyhow::{Context, Result};
 
+use super::list::TaughtWord;
 use super::sound_print::{Heard, Take};
 use super::teach::TeachProblem;
-use super::TaughtWord;
 use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 
 /// How often it is said alone, then read in a sentence.
@@ -82,6 +82,11 @@ impl Lesson {
 
     pub fn done(&self) -> bool {
         self.sentences.len() == SENTENCES
+    }
+
+    /// The last sentence has to be read again.
+    pub fn forget_last(&mut self) {
+        self.sentences.pop();
     }
 
     /// The good recordings, each with the word's place.

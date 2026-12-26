@@ -36,7 +36,7 @@ use once_cell::sync::Lazy;
 use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, Manager};
-use transcribe_cpp::{RunOptions, TimestampKind, Transcript};
+use transcribe_cpp::{RunOptions, Transcript};
 
 use crate::audio_toolkit::chunking::ChunkLength;
 use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
@@ -332,7 +332,6 @@ fn hear(audio: Vec<f32>) -> Option<Transcript> {
     let (length, started) = (duration(&audio), Instant::now());
     let options = RunOptions {
         language: Some("en".into()),
-        timestamps: TimestampKind::Word, // For `around`.
         ..Default::default()
     };
     match ENGINE.transcribe(audio, options) {

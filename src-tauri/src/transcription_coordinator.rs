@@ -904,7 +904,8 @@ fn discard(app: &AppHandle) {
 /// Execute a start effect; returns whether recording actually began, so the
 /// state machine can roll back its optimistic transition on failure.
 fn start(app: &AppHandle, binding_id: &str, hotkey_string: &str) -> bool {
-    crate::taught_words::teach::give_way(app); // Aesplin
+    // Aesplin: a word that is being taught isn't recorded meanwhile.
+    let _microphone = crate::taught_words::teach::give_way(app);
     let Some(action) = ACTION_MAP.get(binding_id) else {
         warn!("No action in ACTION_MAP for '{binding_id}'");
         return false;

@@ -1179,9 +1179,6 @@ impl TranscriptionManager {
                 self.stream_router(),
                 setup.taught.clone(),
             );
-        } else if setup.taught.is_some() {
-            // To know where the words are that a taught one replaces.
-            setup.run_options.timestamps = transcribe_cpp::TimestampKind::Word;
         }
         setup
     }
@@ -1229,13 +1226,14 @@ impl TranscriptionManager {
                 )
                 .map_err(engine_error)?,
                 BatchDecode::Whole => {
-                    // Aesplin: for the taught words.
-                    let listen = setup.taught.clone().map(|taught| (taught, audio.clone()));
+                    // Aesplin: for the taught words, while the model writes.
+                    let taught = setup.taught.as_ref();
+                    let write_in = taught.map(|taught| taught.listen(&self.app_handle, &audio));
                     let mut transcript = self
                         .run_batch(mark, audio, &setup.run_options, &active_model)
                         .map_err(engine_error)?;
-                    if let Some((taught, audio)) = listen {
-                        taught.write_in(&self.app_handle, &mut transcript, &audio, None);
+                    if let Some(write_in) = write_in {
+                        write_in(&mut transcript);
                     }
                     (vec![transcript], setup)
                 }

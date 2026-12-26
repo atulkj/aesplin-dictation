@@ -16,20 +16,19 @@
 //! - Until all formatting is done, the text holds a stand-in for the word: a
 //!   letter of a script that has no capitals (`STAND_INS`). So nothing
 //!   rewrites the spelling, and `spell_out` types it as it was taught.
-//! - `taught_words.json` keeps the spelling, and numbers for how the word
-//!   sounded each time. The recordings aren't kept. No word is logged.
+//! - What is kept of a word is in `list`. The recordings aren't, and no word
+//!   is logged.
 
 mod decide;
 mod ear;
 mod lesson;
+mod list;
 mod sound_print;
 mod swap;
 pub mod teach;
 
 use std::borrow::Cow;
-use std::fs;
 use std::ops::Range;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -37,7 +36,6 @@ use anyhow::{Context, Result};
 use log::{info, warn};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use transcribe_cpp::{Token, Transcript};
 
@@ -46,13 +44,13 @@ use crate::caret_context::ends_in_abbreviation;
 use crate::dictation_modes::{model_for, DictationMode};
 use crate::garbled_words::RealWords;
 use crate::managers::model::ModelManager;
-use crate::portable::resolve_app_data;
 use crate::replacements::{capitalised, sentence_starts_at};
 use crate::second_typist::Dictation;
 use crate::settings::{get_settings, AppSettings};
 
 use decide::{was_said, written_right, ENOUGH_FOR_TWO};
 use ear::Ear;
+use list::{taught_words, TaughtWord};
 use sound_print::{Found, Heard, Take};
 use swap::{joined, swap, words, Piece, HYPHENS, MARKS};
 
@@ -72,53 +70,8 @@ static ARTICLE: Lazy<Regex> = Lazy::new(|| {
 /// have to be taught again.
 const BLOCKS: usize = 12;
 
-#[derive(Clone, Serialize, Deserialize)]
-struct TaughtWord {
-    text: String,
-    takes: Vec<Take>,
-}
-
-// --- The list -----------------------------------------------------------------
-
-/// Read from the disk once.
-static WORDS: Mutex<Option<Arc<Vec<TaughtWord>>>> = Mutex::new(None);
-
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn file(app: &AppHandle) -> Result<PathBuf> {
-    Ok(resolve_app_data(app, "taught_words.json")?)
-}
-
-fn taught_words(app: &AppHandle) -> Arc<Vec<TaughtWord>> {
-    let read = || -> Result<Vec<TaughtWord>> {
-        let file = file(app)?;
-        if !file.exists() {
-            return Ok(Vec::new());
-        }
-        Ok(serde_json::from_slice(&fs::read(file)?)?)
-    };
-    let words = || match read() {
-        Ok(words) => Arc::new(words),
-        Err(e) => {
-            warn!("The taught words can't be read: {e:#}");
-            Arc::default()
-        }
-    };
-    lock(&WORDS).get_or_insert_with(words).clone()
-}
-
-/// Changes the list, on the disk first.
-fn change(app: &AppHandle, change: impl FnOnce(&mut Vec<TaughtWord>)) -> Result<()> {
-    let mut words = taught_words(app).to_vec();
-    change(&mut words);
-    let file = file(app)?;
-    let partial = file.with_extension("json.partial");
-    fs::write(&partial, serde_json::to_vec(&words)?).context("writing the taught words")?;
-    fs::rename(&partial, &file).context("saving the taught words")?;
-    *lock(&WORDS) = Some(Arc::new(words));
-    Ok(())
 }
 
 // --- The ear --------------------------------------------------------------------
@@ -197,7 +150,7 @@ impl Taught {
     }
 
     /// Puts a stand-in where a taught word is heard in `audio`, from which
-    /// the model has just written `written`.
+    /// MedASR has just written `written`.
     pub fn write_in(
         &self,
         app: &AppHandle,
@@ -205,36 +158,54 @@ impl Taught {
         audio: &[f32],
         mut second_typist: Option<&mut Dictation>,
     ) {
+        let ask = |place| second_typist.as_mut()?.around(audio, place);
+        self.put_in(written, self.find(app, audio), ask);
+    }
+
+    /// The same for Everyday Dictation, whose model is the second typist and
+    /// hears all of a dictation at once. This listens while it writes, and
+    /// what is returned then puts the words in.
+    pub fn listen(
+        self: &Arc<Self>,
+        app: &AppHandle,
+        audio: &[f32],
+    ) -> impl FnOnce(&mut Transcript) {
+        let (taught, app, audio) = (self.clone(), app.clone(), audio.to_vec());
+        let listening = std::thread::spawn(move || taught.find(&app, &audio));
+        let taught = self.clone();
+        move |written| {
+            let found = listening.join().unwrap_or_default();
+            let heard = (!written.words.is_empty()).then(|| written.clone());
+            taught.put_in(written, found, |_| heard.clone());
+        }
+    }
+
+    /// Where in `audio` the words may have been said.
+    fn find(&self, app: &AppHandle, audio: &[f32]) -> Vec<Found> {
         let started = Instant::now();
         let heard = match hear(app, audio) {
             Ok(heard) => heard,
             Err(e) => {
                 warn!("Can't listen for taught words: {e:#}");
-                return;
+                return Vec::new();
             }
         };
         let takes: Vec<&[Take]> = self.words.iter().map(|word| &*word.takes).collect();
         let found = heard.find(&takes, ENOUGH_FOR_TWO);
-        // The Everyday Dictation model is the second typist, and gives words.
-        let everyday = (!written.words.is_empty()).then(|| written.clone());
-        let took = started.elapsed();
-        let ask = |place: Range<f32>| match &mut second_typist {
-            Some(typist) => typist.around(audio, place),
-            None => everyday.clone(),
-        };
-        let count = self.put_in(written, found, ask);
         let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
-        info!("Heard {count} taught words in {seconds:.1} s of audio, in {took:.1?}");
+        let took = started.elapsed();
+        info!("Listened for taught words in {seconds:.1} s of audio, in {took:.1?}");
+        found
     }
 
-    /// Puts in what was found, where it is alike enough. Returns how many.
-    /// `ask` gives what the second typist wrote around a place.
+    /// Puts in what was found, where it is alike enough. `ask` gives what the
+    /// second typist wrote around a place.
     fn put_in(
         &self,
         written: &mut Transcript,
         mut found: Vec<Found>,
         mut ask: impl FnMut(Range<f32>) -> Option<Transcript>,
-    ) -> usize {
+    ) {
         let pieces = pieces(written);
         let letters = |text: &str| {
             text.replace("</s>", "")
@@ -244,7 +215,7 @@ impl Taught {
         if letters(&joined(&pieces)) != letters(&written.text) {
             // Nothing that was dictated may go missing.
             warn!("The model didn't say when it heard each word");
-            return 0;
+            return;
         }
         let is_real = |word: &str| !self.real.is_garbled(word);
         let all = words(&pieces, is_real);
@@ -259,21 +230,22 @@ impl Taught {
                 Some(words(&self::pieces(&other), is_real))
             })
         });
-        if !found.is_empty() {
-            let stand_ins = found.iter().map(|place| {
-                let stand_in = Piece {
-                    text: stand_in(place.word).to_string(),
-                    starts_word: true,
-                    start: place.start,
-                    end: place.end,
-                };
-                (&*self.words[place.word].text, stand_in)
-            });
-            let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real);
-            written.text = joined(&pieces);
-            written.tokens = pieces.iter().map(token).collect();
+        info!("{} taught words were said", found.len());
+        if found.is_empty() {
+            return;
         }
-        found.len()
+        let stand_ins = found.iter().map(|place| {
+            let stand_in = Piece {
+                text: stand_in(place.word).to_string(),
+                starts_word: true,
+                start: place.start,
+                end: place.end,
+            };
+            (&*self.words[place.word].text, stand_in)
+        });
+        let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real);
+        written.text = joined(&pieces);
+        written.tokens = pieces.iter().map(token).collect();
     }
 
     /// Types the spelling in the place of each stand-in, with a capital where
@@ -493,10 +465,7 @@ mod tests {
     fn text_and_pieces_still_agree() {
         let taught = taught(&["Zednik"]);
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
-        assert_eq!(
-            taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_| None),
-            1
-        );
+        taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_| None);
         let word = stand_in(0);
         assert_eq!(written.text, format!("saw {word} {{new paragraph}}"));
         assert_eq!(joined(&pieces(&written)), written.text);
@@ -635,7 +604,7 @@ mod tests {
         let mut written = transcript(&["▁saw", "▁zedni"]);
         written.text = "saw zedni today".to_string();
         let found = vec![found(0, 0.2, 0.4, 0.9)];
-        assert_eq!(taught(&["Zednik"]).put_in(&mut written, found, |_| None), 0);
+        taught(&["Zednik"]).put_in(&mut written, found, |_| None);
         assert_eq!(written.text, "saw zedni today");
     }
 

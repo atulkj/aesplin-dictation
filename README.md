@@ -130,11 +130,12 @@ there.
   that couldn't be written can be tried again the same way. Esc
   doesn't discard a dictation; it goes to the app you are in.
 - If Aesplin gets a name wrong, or another word it never learned, teach it by
-  voice. In the **Auto Text** tab, type the word and choose **Teach**. Say it
-  twice, then read out the two short sentences that appear. From then on it is
-  typed that way wherever you say it, in both kinds of dictation. Very short
-  words are easily mistaken for others, so teach them with the word before,
-  such as "Dr. Borg".
+  voice. In the **Auto Text** tab, type the word and choose **Teach**. When it
+  says **Speak now**, say the word. Say it once more, then read out the two
+  short sentences that appear. From then on it is typed that way nearly every
+  time you say it, in both kinds of dictation. Still check names when you
+  proofread. Very short words are easily mistaken for others, so teach them
+  with the word before, such as "Dr. Borg".
 - If a word always comes out wrong in the same way, you can also add your own
   replacement in the
   **Auto Text** tab, such as "a pixa ban" → "apixaban" or "afib" →
@@ -201,7 +202,7 @@ while Dragon is running, close Dragon and try again.
 | Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin Dictation`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                                                                                                                                      |
 | Data kept on the PC  | Settings and the text of the last 5 Everyday dictations; nothing from Medical Dictation (each is adjustable in Settings → Privacy; Delete all history now clears it) under `%APPDATA%\com.aesplin.dictation`. A portable copy keeps no dictations unless changed. Logs, with dictated text left out, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
 | Taught words         | Kept in the same folder (`taught_words.json`) until the user removes them: how each is spelled, and numbers for how it sounded, no recording.                                                                                                                                                                                                                                                                                                                                       |
-| Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written. So is the second typist's list of words to check, until it is dismissed.                           |
+| Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written. So are the second typist's list, until it is dismissed, and what you say while you teach a word.   |
 | Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V, or Shift+Insert or typed keys if chosen in Settings. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                                                                                                      |
 | Clipboard            | Text is pasted through the clipboard. Once it has gone in, 1 to 8 seconds later, the previous clipboard text is restored. If no program reads it, the clipboard is emptied and Aesplin says so. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.      |
 | Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                                                                                                                                                     |

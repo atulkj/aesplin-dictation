@@ -393,12 +393,14 @@ export const S = {
 
   teach: {
     title: "Teach a word by voice",
-    note: `For names and other words that ${APP_NAME} gets wrong. Type the word, then say it a few times. From then on it is typed that way whenever you say it, in Medical and Everyday Dictation.`,
+    note: `For names and other words that ${APP_NAME} gets wrong. Type the word, then say it a few times. From then on it is typed that way nearly every time you say it, in Medical and Everyday Dictation. Still check names when you proofread.`,
     placeholder: "Type the word as it should be written…",
     start: "Teach",
     again: "Teach again",
     forget: (word: string) => `Forget “${word}”`,
     step: (n: number) => `${n} of 4`,
+    /** Beside that, once the microphone hears. */
+    speak: "Speak now",
     /** What to say, by the good recordings so far. The sentences are read out,
      * because a word sounds different in the middle of one. */
     say: [
@@ -417,11 +419,13 @@ export const S = {
       silent: "No sound came from the microphone. Is it muted?",
       no_microphone: "The microphone couldn't be opened.",
       different: "That sounded different from the time before. Say it again.",
-      not_in_sentence: "The word wasn't heard in that sentence. Read it again.",
-      stopped: "Stopped, because a dictation started.",
+      not_in_sentence:
+        "The word wasn't heard in that sentence. Read it again, or cancel and start over.",
+      stopped: "Stopped. Choose Try again to go on.",
+      too_many: "No more words can be taught. Forget one first.",
       failed: "Something went wrong. Please try again.",
     } satisfies Record<TeachProblem, string>,
-    tip: "Very short words are easily mistaken for others. Teach them with the word before, such as “Dr. Borg”.",
+    tip: "Very short words are easily mistaken for others. Teach them with the word before, such as “Dr. Borg”. If a word is typed where you didn't say it, forget it and teach it again.",
   },
 
   help: {

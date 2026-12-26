@@ -1232,18 +1232,15 @@ async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> 
 },
 /**
  * Records the next time the doctor says `text`, alone or in a sentence, and
- * says how far the lesson is. It starts over when `text` is another word.
+ * says how far the lesson is. `hears` gets a message once the microphone
+ * hears. It starts over when `text` is another word.
  */
-async teachWord(text: string) : Promise<Result<TeachProgress, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("teach_word", { text }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
+async teachWord(text: string, hears: TAURI_CHANNEL<null>) : Promise<TeachProgress> {
+    return await TAURI_INVOKE("teach_word", { text, hears });
 },
 /**
- * Ends the lesson. Nothing of it is kept.
+ * Ends the lesson. Nothing of it is kept. `async`, so that the window doesn't
+ * wait for the ear.
  */
 async cancelTeaching() : Promise<void> {
     await TAURI_INVOKE("cancel_teaching");
@@ -1986,9 +1983,13 @@ export type TeachProblem =
  */
 "not_in_sentence" | 
 /**
- * Cancelled, or a dictation has the microphone.
+ * Cancelled, a dictation has the microphone, or the window was closed.
  */
-"stopped" | "failed"
+"stopped" | 
+/**
+ * There is no room for another word.
+ */
+"too_many" | "failed"
 /**
  * How far a lesson is.
  */

@@ -325,7 +325,7 @@ impl<'a> Spot<'a> {
         for (n, goes) in goes.iter_mut().enumerate() {
             if !best.contains(&n) {
                 *goes = 0..0;
-            } else if !goes.is_empty() && n + 1 < best.end {
+            } else if goes.start < goes.end && n + 1 < best.end {
                 // "Dr. Bork" for "Dr. Borg", with its full stop.
                 goes.end = words[n].pieces.end;
             }
