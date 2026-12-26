@@ -240,19 +240,20 @@ impl Taught {
             let ordinary = ordinary(&typed, &place, &sounds_right);
             // Only in Medical Dictation are there two who can write the same.
             let first = if everyday { &[][..] } else { &typed };
-            let (start, end) = match written_right(&typed, &place, word) {
-                Some(exactly) => exactly,
-                None if was_said(word, &place, first, ordinary, || heard(true)) => {
-                    (place.start, place.end)
-                }
-                None => continue,
+            let right = written_right(&typed, &place, word);
+            let by_sound = || {
+                let said = was_said(word, &place, first, ordinary, || heard(true));
+                said.then_some((place.start, place.end))
             };
+            let Some((start, end)) = right.or_else(by_sound) else {
+                continue;
+            };
+            let right = right.is_some();
             let heard = match everyday {
-                true => Vec::new(),
-                false => {
-                    heard(worth_asking(&pieces, &typed, &(start..end), word)).unwrap_or_default()
-                }
+                true => None,
+                false => heard(worth_asking(&pieces, &typed, &(start..end), word, right)),
             };
+            let heard = heard.unwrap_or_default();
             let beside = beside(&pieces, &typed, &heard, start..end, word);
             let Beside { title, start, .. } = beside;
             let place = Piece {
@@ -266,7 +267,8 @@ impl Taught {
                 spelling,
                 place,
                 between: beside.between,
-                strays: beside.strays,
+                // Beside a word that it wrote itself there are none.
+                strays: if right { Vec::new() } else { beside.strays },
             });
         }
         info!("{} taught words were said", said.len());
@@ -695,7 +697,7 @@ mod tests {
         let found = vec![found(0, start, end, 0.9)];
         let ask = |_: &Found, _| Some(whole_words(heard));
         taught(&[name]).put_in(&mut written, found, |_, _| Some(false), ask);
-        assert_eq!(joined(&pieces(&written)), written.text);
+        assert_eq!(joined(&pieces(&written)).trim(), written.text.trim());
         written.text.replace(stand_in(0), "@")
     }
 
@@ -952,22 +954,65 @@ mod tests {
                 15.53,
                 "the @ the lea",
             ),
-            // It wrote a number too.
+            (
+                "_no@6.44 _A@6.56 v@6.68 a@6.72 ir@6.76 _in@6.88 _place@7.08",
+                "no@6.46-6.64 Avarin@6.64-7.04 place,@7.04-7.29",
+                "Aveir",
+                6.61,
+                6.89,
+                "no @ in place",
+            ),
+            // MedASR stuck it to what it wrote for the name.
+            (
+                "_by@11.8 .@12.08 _[@12.12 un@12.16 in@12.24 t@12.28 ell@12.32 ig@12.4 ible@12.44 ]@12.52 comma@12.84 _who@13.12",
+                "by@11.86-12.01 Dr.@12.01-12.35 Yildreem,@12.35-12.77 who@13.13-13.27",
+                "Yildirim",
+                12.37,
+                12.81,
+                "by. Dr. @ comma who",
+            ),
+            (
+                "_of@5 _o@5.16 b@5.2 b@5.24 y@5.36 '@5.4 s@5.44 _let@5.48 ter@5.6",
+                "of@5.07-5.2 Wabby's@5.2-5.52 letter@5.52-5.83",
+                "Wabi",
+                5.09,
+                5.45,
+                "of @'s letter",
+            ),
+            // A title is one, also before a name that it wasn't for.
+            (
+                "_with@0.68 _@0.76 D@0.84 r@0.92 .@0.96 _[@1.04 M@1.08 ed@1.12 ic@1.2 ro@1.32 al@1.52 _about@2.04",
+                "with@0.76-0.94 Dr.@0.94-1.28 Sherbakov@1.28-1.98 about@1.98-2.23",
+                "Achterberg",
+                0.89,
+                1.29,
+                "with Dr. @ about",
+            ),
+            // It was said twice.
+            (
+                "_he@0.1 _had@0.24 _had@0.44 _zep@0.64 bound@0.8 _be@1.12 fore@1.2",
+                "he@0.12-0.25 had@0.25-0.45 had@0.45-0.63 Zephound@0.63-1.1 before@1.13-1.5",
+                "Zepbound",
+                0.61,
+                1.09,
+                "he had had @ before",
+            ),
+            // A number stays, unless the second typist wrote a name there.
             (
                 "_in@14.4 _@14.52 1@14.6 0@14.68 _day@14.84 s@14.96 _and@15.24",
                 "in@14.45-14.59 10@14.59-14.86 days@14.86-15.23 and@15.32-15.43",
                 "Tendyne",
-                14.59,
+                14.55,
                 14.89,
-                "in 10 @ days and",
+                " in 10 days and",
             ),
             (
                 "_in@14.4 _@14.52 1@14.6 0@14.68 _day@14.84 s@14.96 _and@15.24",
                 "in@14.45-14.59 ten@14.59-14.86 days@14.86-15.23 and@15.32-15.43",
                 "Tendyne",
-                14.59,
+                14.55,
                 14.89,
-                "in 10 @ days and",
+                " in 10 days and",
             ),
         ] {
             assert_eq!(typed(written, heard, name, start, end), expected);

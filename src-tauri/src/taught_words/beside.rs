@@ -11,6 +11,8 @@
 //!   agaragean carries" for "His brother Nagarajan carries". If the second
 //!   typist heard "brother" right before the name, or "carries" right after it,
 //!   what lies in between was written for the name, so it goes (`strays`).
+//!   It can also have been said and run into the name by the second typist, so
+//!   it stays if that lasts longer than the taught word did.
 //! - A short name is best taught with its title: "Dr. Borg". The title that was
 //!   written before it stays, since it can be another one ("Mrs. Borg"), and
 //!   `after` leaves out its own there. If none was written, the word before is
@@ -18,6 +20,7 @@
 
 use std::ops::Range;
 
+use super::decide::is_number;
 use super::swap::{bare, joined, letters, Kind, Piece, Word, HYPHENS, MARKS};
 use crate::garbled_words::turns_meaning;
 
@@ -39,8 +42,9 @@ const APART: f32 = 0.25;
 /// How much of a word can lie outside the place if MedASR wrote it for how the
 /// taught one starts or ends, in seconds.
 const STRAY: f32 = 0.2;
-/// The same for a tag. MedASR starts those early.
-const TAG: f32 = 0.5;
+/// How far what the second typist wrote for the taught word can reach out of
+/// the place, if there is no other word in it.
+const LONGER: f32 = 0.12;
 /// How close to where the taught word starts MedASR starts a stray, at most.
 const EDGE: f32 = 0.1;
 /// MedASR's times are multiples of this.
@@ -60,7 +64,7 @@ pub struct Beside {
 }
 
 /// Some doctors write "Dr" without a full stop.
-fn is_title(word: &str) -> bool {
+pub fn is_title(word: &str) -> bool {
     let title = |title: &&str| word == *title || word == title.trim_end_matches('.');
     TITLES.iter().any(title) || word.eq_ignore_ascii_case("doctor")
 }
@@ -111,8 +115,15 @@ fn last_sure(typed: &[Word], start: f32) -> Option<&Word> {
 ///   last that is sure, if that is no title. Or it didn't write the title that
 ///   the word was taught with.
 /// - It wrote a word that exists, or a number, where the taught one was said,
-///   or an "s" on the word before. That can be a stray.
-pub fn worth_asking(pieces: &[Piece], typed: &[Word], place: &Range<f32>, spelling: &str) -> bool {
+///   or an "s" on the word before. That can be a stray, unless it wrote the
+///   taught word itself there (`right`).
+pub fn worth_asking(
+    pieces: &[Piece],
+    typed: &[Word],
+    place: &Range<f32>,
+    spelling: &str,
+    right: bool,
+) -> bool {
     let last = last_sure(typed, place.start);
     let end = last.map_or(0.0, |word| word.end);
     let room = place.start - end >= ROOM && !last.is_some_and(|word| is_title(&word.text));
@@ -131,7 +142,7 @@ pub fn worth_asking(pieces: &[Piece], typed: &[Word], place: &Range<f32>, spelli
             && !is_title(&word.text)
             && (is_number(word) || !stays(word))
     };
-    room || no_title || typed.iter().any(stray)
+    room || no_title || !right && typed.iter().any(stray)
 }
 
 /// Which of the words that the second typist `heard` it wrote for the taught
@@ -168,19 +179,18 @@ fn written_for(heard: &[Word], place: &Range<f32>, spelling: &str) -> Range<usiz
 
 /// The pieces that MedASR wrote for a word that the second typist heard, if it
 /// wrote that by itself or as the start of another, which can exist too: "nob"
-/// for "no" and the start of a name.
+/// for "no" and the start of a name. Of a word that was said twice, the nearer.
 fn written_by_both(word: &Word, pieces: &[Piece], typed: &[Word]) -> Option<Range<usize>> {
-    let near = |typed: &&Word| (typed.start - word.start).abs() <= APART;
-    let parts = |typed: &Word| {
+    let apart = |typed: &Word| (typed.start - word.start).abs();
+    let part = |typed: &Word| {
         let start = typed.pieces.start;
-        typed.pieces.clone().map(move |i| start..i + 1)
+        let mut parts = typed.pieces.clone().map(|i| start..i + 1);
+        parts.find(|part| letters(&joined(&pieces[part.clone()])) == letters(&word.text))
     };
-    let mut parts = typed.iter().filter(near).flat_map(parts);
-    parts.find(|part| letters(&joined(&pieces[part.clone()])) == letters(&word.text))
-}
-
-fn is_number(word: &Word) -> bool {
-    word.text.contains(|c: char| c.is_ascii_digit())
+    let near = typed.iter().filter(|typed| apart(typed) <= APART);
+    let same = near.filter_map(|typed| Some((apart(typed), part(typed)?)));
+    let nearest = same.min_by(|a, b| a.0.total_cmp(&b.0));
+    nearest.map(|(_, part)| part)
 }
 
 /// What is never taken for a part of a name's sound: dictated punctuation,
@@ -265,9 +275,17 @@ pub fn beside(
     let no_number = !written.is_empty() && written.iter().all(is_name);
     let stays = |word: &Word| match is_number(word) {
         true => !no_number,
-        false => stays(word) || word.kind == Kind::Real && ran_in(word),
+        false => stays(word) || is_title(&word.text) || word.kind == Kind::Real && ran_in(word),
     };
-    let known = (word_before.is_some(), to < pieces.len());
+    // So was one that makes its word for the name last longer than that did:
+    // "Avarin place" for "Aveir in place".
+    let (first, last) = (written.first(), written.last());
+    let early = first.map_or(0.0, |word| place.start - word.start);
+    let late = last.map_or(0.0, |word| word.end - place.end);
+    let known = (
+        word_before.is_some() && early <= LONGER,
+        to < pieces.len() && late <= LONGER,
+    );
     Beside {
         title,
         start,
@@ -294,13 +312,13 @@ fn strays(
             false => (bare(pieces, word), known.1),
         };
         let own = all.start.max(between.start)..all.end.min(between.end);
-        if !known || own.is_empty() || stays(word) {
+        // `swap` cuts garbled words and tags, which a word can be stuck to.
+        if !known || own.is_empty() || word.kind != Kind::Real || stays(word) {
             return 0..0;
         }
         let before = (place.start - pieces[own.start].start).max(0.0);
         let after = (word.end - place.end).max(0.0);
-        let most = if word.kind == Kind::Tag { TAG } else { STRAY };
-        if before + after <= most {
+        if before + after <= STRAY {
             own
         } else {
             0..0
@@ -330,7 +348,7 @@ mod tests {
         let pieces: Vec<Piece> = typed.split(' ').enumerate().map(piece).collect();
         let real = RealWords::with([]);
         let typed = words(&pieces, |word| !real.is_garbled(word));
-        worth_asking(&pieces, &typed, &(start..start + 0.6), spelling)
+        worth_asking(&pieces, &typed, &(start..start + 0.6), spelling, false)
     }
 
     #[test]

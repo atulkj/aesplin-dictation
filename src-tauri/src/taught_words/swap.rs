@@ -13,7 +13,7 @@
 //! - Words that exist and lie in the place, or partly, go as far as that fits
 //!   the time and the spelling best: "a tobacco" for "Etobicoke", but only
 //!   "Aver" of "the Aver" for "Aveir". One that can turn the meaning round,
-//!   such as "no", only goes if nearly all of it lies in the place.
+//!   such as "no", and a title only go if nearly all of it lies in the place.
 //! - Dictated punctuation always stays, also when a garbled word ran into it:
 //!   "[unintelligibleperiod}" gives "Zednik {period}".
 //! - A full stop, comma or hyphen after the word stays on it, and so does an
@@ -21,7 +21,7 @@
 
 use std::ops::Range;
 
-use super::beside::TITLES;
+use super::beside::{is_title, TITLES};
 use crate::garbled_words::turns_meaning;
 use crate::medical_format::token_value;
 
@@ -54,7 +54,8 @@ const BEFORE: f32 = 0.05;
 /// What is left of it goes too if it is shorter than this and isn't a word.
 const REST: f32 = 0.25;
 /// How much of a word has to lie in the place: of a garbled one that is one
-/// piece, of a word that exists, and of one that can turn the meaning round.
+/// piece, of a word that exists, and of a title or one that can turn the
+/// meaning round.
 const SOME: f32 = 0.4;
 const HALF: f32 = 0.5;
 const MOST: f32 = 0.8;
@@ -318,7 +319,8 @@ impl<'a> Spot<'a> {
     /// The pieces that the model wrote for the taught word, of each word.
     fn covered(&self, spelling: &str, is_real: impl Fn(&str) -> bool) -> Vec<Range<usize>> {
         let words = self.words;
-        let least = |word: &Word| match turns_meaning(&letters(&word.text)) {
+        let matters = |word: &Word| turns_meaning(&letters(&word.text)) || is_title(&word.text);
+        let least = |word: &Word| match matters(word) {
             true => MOST,
             false => HALF,
         };

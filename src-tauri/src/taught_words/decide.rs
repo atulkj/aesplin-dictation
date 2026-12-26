@@ -8,6 +8,8 @@
 //! - If the second typist wrote something like the taught word there, less
 //!   will do (`ENOUGH_FOR_TWO`). It is only asked where the sound alone
 //!   doesn't tell.
+//! - A number that the model wrote there stays, unless the second typist wrote
+//!   something like the taught word: "in 10 days" isn't "in Tendyne".
 
 use super::sound_print::Found;
 use super::swap::{letters, Kind, Word};
@@ -36,11 +38,16 @@ pub fn was_said(
     ask: impl FnOnce() -> Option<Vec<Word>>,
 ) -> bool {
     let alone = ENOUGH + MORE * ordinary;
-    if place.alike < ENOUGH_FOR_TWO || place.alike >= alone.max(BOTH) {
-        return place.alike >= ENOUGH_FOR_TWO;
+    let typed = over(typed, place);
+    let number = typed.iter().any(|word| is_number(word));
+    let sure = place.alike >= alone.max(BOTH) && !number;
+    if place.alike < ENOUGH_FOR_TWO || sure {
+        return sure;
     }
-    let other = ask().unwrap_or_default();
-    let (typed, other) = (all_letters(&over(typed, place)), over(&other, place));
+    let other = ask();
+    let answered = other.is_some();
+    let other = other.unwrap_or_default();
+    let (typed, other) = (all_letters(&typed), over(&other, place));
     let spelling = letters(spelling);
     // It never learned the word either, but it guesses better than MedASR:
     // "Widjay Singha" for "Wijesinghe". Words that exist are most often just
@@ -58,6 +65,8 @@ pub fn was_said(
     let same = || !typed.is_empty() && spelled_alike(&typed, &all_letters(&other));
     let enough = if runs(&other).any(heard_it) {
         ENOUGH_FOR_TWO
+    } else if number && answered {
+        return false;
     } else if !runs(&other).any(like_it) && same() {
         alone.max(BOTH)
     } else {
@@ -75,9 +84,8 @@ pub fn ordinary(
 ) -> f32 {
     let counts = |word: &Word| match sounds_right(word, place) {
         Some(right) => f32::from(right),
-        // It doesn't know how a number sounds, and that must not go missing:
-        // "in 10 days" isn't "in Tendyne".
-        None if word.text.starts_with(|c: char| c.is_ascii_digit()) => 1.0,
+        // It doesn't know how a number sounds, and that must not go missing.
+        None if is_number(word) => 1.0,
         // For a name that it doesn't know, a model often writes one that it
         // does: "Abdul Rahman" for "Abdelrahman".
         None if is_a_name(&word.text) => 0.0,
@@ -88,6 +96,11 @@ pub fn ordinary(
         there => there * counts(word),
     };
     words.iter().map(there).sum::<f32>() / (place.end - place.start)
+}
+
+/// "10" and "10dine", but not "Q8".
+pub fn is_number(word: &Word) -> bool {
+    word.text.starts_with(|c: char| c.is_ascii_digit())
 }
 
 fn is_a_name(word: &str) -> bool {
