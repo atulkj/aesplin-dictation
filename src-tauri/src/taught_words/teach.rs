@@ -117,6 +117,10 @@ fn window_open(app: &AppHandle) -> bool {
 
 /// Records until they stop speaking. Says through `hears` when they can start.
 fn record(app: &AppHandle, number: u64, hears: &Channel<()>) -> Result<Vec<f32>, TeachProblem> {
+    // Self-test only.
+    if let Some(samples) = crate::selftest::said(hears) {
+        return Ok(samples);
+    }
     let audio = app.state::<Arc<AudioRecordingManager>>();
     let open = window_open(app);
     let mut microphone = lock(&MICROPHONE);
