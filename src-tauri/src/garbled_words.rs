@@ -90,10 +90,16 @@ pub fn garbled(typed: &[String], real: &RealWords) -> Vec<usize> {
 }
 
 /// Puts words from `heard`, the second typist's text for the same few
-/// seconds, in the place of garbled ones in `typed`. Returns each place, with
-/// what MedASR wrote and what went in. In `typed`, the first word there then
-/// holds all of what went in, and the others are empty.
-pub fn fill_in(typed: &mut [String], heard: &str, real: &RealWords) -> Vec<Place> {
+/// seconds, in the place of garbled ones in `typed` that it heard `in_full`.
+/// Returns each place, with what MedASR wrote and what went in. In `typed`,
+/// the first word there then holds all of what went in, and the others are
+/// empty.
+pub fn fill_in(
+    typed: &mut [String],
+    heard: &str,
+    real: &RealWords,
+    in_full: impl Fn(usize) -> bool,
+) -> Vec<Place> {
     let words = typed_words(typed.iter().map(String::as_str));
     let heard = heard_words(heard);
     let mut filled = Vec::new();
@@ -106,10 +112,11 @@ pub fn fill_in(typed: &mut [String], heard: &str, real: &RealWords) -> Vec<Place
             continue;
         };
         let (old, new) = (&words[place.clone()], &heard[other]);
+        let garbled = |i: usize| real.is_garbled(words[i].text) && in_full(i);
         // Extra words may be the punctuation, misheard: "call on" for "colon".
         let misheard = old.len() < whole && new.len() > old.len();
         if misheard
-            || !old.iter().any(|word| real.is_garbled(word.text))
+            || !place.clone().any(garbled)
             || new.iter().any(|word| real.is_garbled(word.text))
             || old.iter().chain(new).any(|word| turns_meaning(&word.key))
         {
@@ -165,7 +172,7 @@ mod tests {
     fn filled(typed: &str, heard: &str, own: &[&str]) -> (String, usize) {
         let mut words: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
         let real = RealWords::with(own.iter().copied());
-        let filled = fill_in(&mut words, heard, &real);
+        let filled = fill_in(&mut words, heard, &real, |_| true);
         words.retain(|word| !word.is_empty());
         (words.join(" "), filled.len())
     }
@@ -228,9 +235,9 @@ mod tests {
         let mut words = ["the", "mildtomoderate", "stenosis"].map(String::from);
         let heard = "The mild to moderate stenosis.";
         let real = RealWords::with([]);
-        assert_eq!(fill_in(&mut words, heard, &real).len(), 1);
+        assert_eq!(fill_in(&mut words, heard, &real, |_| true).len(), 1);
         assert_eq!(words, ["the", "mild to moderate", "stenosis"]);
-        assert_eq!(fill_in(&mut words, heard, &real), []);
+        assert_eq!(fill_in(&mut words, heard, &real, |_| true), []);
     }
 
     #[test]

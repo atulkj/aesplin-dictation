@@ -14,7 +14,8 @@
 //!   the text waits for it no longer than `PATIENCE`. It hears the rest when
 //!   the text is in, and what it finds then is only listed.
 //! - It also says what it heard where a word that was taught by voice may have
-//!   been said, and right beside that (`around`, for `taught_words`).
+//!   been said, and right beside that (`around`, for `taught_words`). It hears
+//!   garbled and taught words that are close together at once (`together`).
 //! - The text goes in as MedASR wrote it when the second typist isn't ready,
 //!   takes too long or fails.
 //! - It is in memory only while MedASR is, so Everyday Dictation with the same
@@ -64,6 +65,9 @@ const PATIENCE: Duration = Duration::from_secs(2);
 const TICK: Duration = Duration::from_millis(50);
 /// What it hears before and after a garbled or taught word.
 const AROUND: usize = 2 * SECOND;
+/// As much as it hears at once for several of them. An old PC takes about as
+/// long as `PATIENCE` for it.
+const TOGETHER: usize = 8 * SECOND;
 
 /// How long the list is held.
 const KEEP_FOR: Duration = Duration::from_secs(10 * 60);
@@ -75,9 +79,10 @@ static ENGINE: Lazy<EngineSupervisor> = Lazy::new(|| {
     EngineSupervisor::new(gpu_allowed)
 });
 
+static LOADING: AtomicBool = AtomicBool::new(false);
+
 /// Loads it in the background, if it is switched on and downloaded.
 pub fn load(app: &AppHandle) {
-    static LOADING: AtomicBool = AtomicBool::new(false);
     let settings = get_settings(app);
     if !settings.second_typist || ENGINE.loaded().is_some() {
         return;
@@ -151,8 +156,8 @@ pub struct Dictation {
     /// Spells out the taught words in the list.
     taught: Option<Arc<Taught>>,
     patience: Duration,
-    /// All of the piece that MedASR has just written, once heard.
-    heard: Option<Transcript>,
+    /// The parts it has heard of the piece that MedASR has just written.
+    heard: Vec<(Range<usize>, Transcript)>,
     found: Vec<Check>,
     left: Vec<Piece>,
 }
@@ -168,7 +173,7 @@ impl Dictation {
         if !settings.second_typist {
             return None;
         }
-        // Normally loaded with MedASR, but it may have been downloaded since.
+        // Normally loaded with MedASR. This is for after a failure.
         load(app);
         let own = settings.replacements.iter();
         let own = own.flat_map(|own| [&*own.from, &*own.to]);
@@ -180,89 +185,77 @@ impl Dictation {
             real: RealWords::with(own.chain(spellings)),
             taught: taught.clone(),
             patience: PATIENCE,
-            heard: None,
+            heard: Vec::new(),
             found: Vec::new(),
             left: Vec::new(),
         })
     }
 
-    /// What it writes around `place`, in seconds, of a piece that MedASR has
-    /// just written from `audio`: for `taught_words`, before `go_over`. `None`
-    /// if the text would have to wait for it and that isn't `worth_the_wait`.
-    pub fn around(
-        &mut self,
-        audio: &[f32],
-        place: Range<f32>,
-        worth_the_wait: bool,
-    ) -> Option<Transcript> {
-        self.hear_piece(audio);
-        if self.heard.is_some() || !worth_the_wait {
-            return self.heard.clone();
+    /// Listens to a piece that MedASR has just written from `audio`: to all of
+    /// it while the person speaks. Once they have stopped, only around `places`,
+    /// in seconds, and the garbled words in `written`, and to nothing twice.
+    pub fn listen(&mut self, audio: &[f32], written: &Transcript, places: &[Range<f32>]) {
+        if ENGINE.loaded().is_none() {
+            return;
         }
-        ENGINE.loaded()?;
-        let sample = |seconds: f32| (seconds * SECOND as f32) as usize;
-        let start = sample(place.start).saturating_sub(AROUND);
-        let end = (sample(place.end) + AROUND).min(audio.len());
-        let mut heard = self.hear(audio.get(start..end)?.to_vec())?;
-        let earlier = (start * 1000 / SECOND) as i64;
+        if self.heard.is_empty() && self.recording.is_open() {
+            self.hear_part(audio, 0..audio.len());
+        }
+        let mut places: Vec<_> = places.iter().map(samples).collect();
+        if let Some((words, times)) = timed_words(written) {
+            let garbled = garbled(&words, &self.real).into_iter();
+            places.extend(garbled.map(|word| times[word].clone()));
+        }
+        places.retain(|place| {
+            let mut heard = self.heard.iter();
+            !heard.any(|(part, _)| holds(part, place, audio.len()))
+        });
+        for part in together(places, audio.len()) {
+            if self.hear_part(audio, part).is_none() {
+                return;
+            }
+        }
+    }
+
+    /// What it wrote for the seconds around `place`, in seconds of a piece
+    /// that is `length` samples long. `None` if it hasn't heard them all.
+    pub fn around(&self, place: &Range<f32>, length: usize) -> Option<&Transcript> {
+        let mut heard = self.heard.iter();
+        let part = heard.find(|(part, _)| holds(part, &samples(place), length));
+        part.map(|(_, heard)| heard)
+    }
+
+    fn hear_part(&mut self, audio: &[f32], part: Range<usize>) -> Option<()> {
+        let mut heard = self.hear(audio.get(part.clone())?.to_vec())?;
+        let earlier = (part.start * 1000 / SECOND) as i64;
         for word in &mut heard.words {
             word.t0_ms += earlier;
             word.t1_ms += earlier;
         }
-        Some(heard)
-    }
-
-    /// Hears all of a piece while the person speaks, once.
-    fn hear_piece(&mut self, audio: &[f32]) {
-        if self.heard.is_none() && ENGINE.loaded().is_some() && self.recording.is_open() {
-            self.heard = self.hear(audio.to_vec());
-        }
+        self.heard.push((part, heard));
+        Some(())
     }
 
     /// Goes over a piece that MedASR has just written from `audio`.
     pub fn go_over(&mut self, written: &mut Transcript, audio: Vec<f32>) {
-        self.hear_piece(&audio);
-        let heard = self.heard.take().map(|heard| heard.text);
+        self.listen(&audio, written, &[]);
+        let heard = std::mem::take(&mut self.heard);
         let Some((mut words, times)) = timed_words(written) else {
             return;
         };
-        let ready = ENGINE.loaded().is_some();
-        let changed = match &heard {
-            Some(heard) => fill_in(&mut words, heard, &self.real),
-            None if ready => self.fill_in_seconds(&mut words, &times, &audio),
-            None => Vec::new(),
-        };
+        let changed = correct(&mut words, &times, &heard, audio.len(), &self.real);
         if !changed.is_empty() {
             words.retain(|word| !word.is_empty());
             written.text = words.join(" ");
         }
         let taught = self.taught.as_deref();
         self.found.extend(checks(changed, true, taught));
-        if let Some(heard) = heard {
-            let differs = disagreements(&words, &heard);
+        if let Some((_, heard)) = heard.iter().find(|(part, _)| part.len() == audio.len()) {
+            let differs = disagreements(&words, &heard.text);
             self.found.extend(checks(differs, false, taught));
         } else {
             self.left.push(Piece { words, audio });
         }
-    }
-
-    /// Hears only the seconds around garbled words.
-    fn fill_in_seconds(
-        &mut self,
-        words: &mut [String],
-        times: &[Range<usize>],
-        audio: &[f32],
-    ) -> Vec<Place> {
-        let mut changed = Vec::new();
-        for window in windows(words, times, &self.real, audio.len()) {
-            let Some(heard) = self.hear(audio[window.clone()].to_vec()) else {
-                break;
-            };
-            let first = times.partition_point(|at| at.end <= window.start);
-            let last = times.partition_point(|at| at.start < window.end);
-            changed.extend(fill_in(&mut words[first..last], &heard.text, &self.real));
-        }
-        changed
     }
 
     /// `None` if it fails or takes too long. It then hears nothing more until
@@ -306,11 +299,15 @@ impl Dictation {
         list(app, self.found, since);
         let app = app.clone();
         std::thread::spawn(move || {
+            // A short dictation can be over before it is ready.
+            while LOADING.load(Ordering::SeqCst) {
+                std::thread::sleep(TICK);
+            }
             for Piece { mut words, audio } in self.left {
                 let Some(heard) = hear(audio).map(|heard| heard.text) else {
                     break;
                 };
-                let mut differs = fill_in(&mut words, &heard, &real);
+                let mut differs = fill_in(&mut words, &heard, &real, |_| true);
                 differs.extend(disagreements(&words, &heard));
                 list(&app, checks(differs, false, taught.as_deref()), since);
             }
@@ -394,23 +391,62 @@ fn timed_words(transcript: &Transcript) -> Option<(Vec<String>, Vec<Range<usize>
         .then_some((words, times))
 }
 
-/// The seconds around each garbled word, joined where they touch.
-fn windows(
-    words: &[String],
-    times: &[Range<usize>],
-    real: &RealWords,
-    samples: usize,
-) -> Vec<Range<usize>> {
-    let mut windows: Vec<Range<usize>> = Vec::new();
-    for word in garbled(words, real) {
-        let start = times[word].start.saturating_sub(AROUND);
-        let end = (times[word].end + AROUND).min(samples);
-        match windows.last_mut() {
-            Some(last) if start <= last.end => last.end = end,
-            _ => windows.push(start.min(end)..end),
+fn samples(place: &Range<f32>) -> Range<usize> {
+    let sample = |seconds: f32| (seconds * SECOND as f32) as usize;
+    sample(place.start)..sample(place.end)
+}
+
+/// What it hears for `place` in a piece that is `length` samples long.
+fn seconds_around(place: &Range<usize>, length: usize) -> Range<usize> {
+    let end = (place.end + AROUND).min(length);
+    place.start.saturating_sub(AROUND).min(end)..end
+}
+
+/// Whether all of that is in `part`.
+fn holds(part: &Range<usize>, place: &Range<usize>, length: usize) -> bool {
+    let seconds = seconds_around(place, length);
+    part.start <= seconds.start && seconds.end <= part.end
+}
+
+/// The parts of a piece to hear for `places`. Where the seconds around them
+/// touch, they are one part, up to `TOGETHER`.
+fn together(mut places: Vec<Range<usize>>, length: usize) -> Vec<Range<usize>> {
+    places.sort_by_key(|place| place.start);
+    let mut parts: Vec<Range<usize>> = Vec::new();
+    for place in places {
+        let seconds = seconds_around(&place, length);
+        match parts.last_mut() {
+            Some(last)
+                if seconds.start <= last.end
+                    && seconds.end.max(last.end) - last.start <= TOGETHER =>
+            {
+                last.end = seconds.end.max(last.end);
+            }
+            _ => parts.push(seconds),
         }
     }
-    windows
+    parts
+}
+
+/// Fills in garbled `words` of a piece that is `length` samples long, with what
+/// was `heard` in its parts.
+fn correct(
+    words: &mut [String],
+    times: &[Range<usize>],
+    heard: &[(Range<usize>, Transcript)],
+    length: usize,
+    real: &RealWords,
+) -> Vec<Place> {
+    let mut changed = Vec::new();
+    for (part, heard) in heard {
+        let first = times.partition_point(|at| at.end <= part.start);
+        let last = times.partition_point(|at| at.start < part.end);
+        // Those at its ends can be cut off. Another part has all of them.
+        let in_full = |word: usize| holds(part, &times[first + word], length);
+        let words = &mut words[first..last];
+        changed.extend(fill_in(words, &heard.text, real, in_full));
+    }
+    changed
 }
 
 // --- The list of what to check ------------------------------------------------
@@ -542,26 +578,54 @@ mod tests {
     }
 
     #[test]
-    fn it_hears_two_seconds_around_garbled_words() {
-        let windows = |text: &str| {
-            let words: Vec<String> = text.split_whitespace().map(str::to_string).collect();
-            // Each word lasts a second.
-            let times: Vec<_> = (0..words.len())
-                .map(|i| i * SECOND..(i + 1) * SECOND)
-                .collect();
-            let samples = words.len() * SECOND;
-            let windows = windows(&words, &times, &RealWords::with([]), samples);
-            let seconds = windows
-                .into_iter()
-                .map(|w| w.start / SECOND..w.end / SECOND);
-            seconds.collect::<Vec<_>>()
+    fn it_hears_two_seconds_around_a_word() {
+        // Each word lasts half a second.
+        let parts = |words: &[usize], seconds: usize| {
+            let half = SECOND / 2;
+            let places = words.iter().map(|word| word * half..(word + 1) * half);
+            let parts = together(places.collect(), seconds * SECOND).into_iter();
+            let halves = parts.map(|part| (part.start / half, part.end / half));
+            halves.collect::<Vec<_>>()
         };
-        assert!(windows("all of this is well").is_empty());
-        assert_eq!(windows("one two three four anjina six seven eight"), [2..7]);
-        // Cut at the ends, and joined where they touch.
+        assert_eq!(parts(&[], 20), []);
+        assert_eq!(parts(&[8], 20), [(4, 13)]);
+        // Cut at the ends, and joined where they touch, in any order.
+        assert_eq!(parts(&[0, 6, 39], 20), [(0, 11), (35, 40)]);
+        assert_eq!(parts(&[9, 8, 8], 20), [(4, 14)]);
+        // But not for longer than an old PC can take.
+        assert_eq!(parts(&[4, 10, 16, 18], 20), [(0, 15), (12, 23)]);
+    }
+
+    #[test]
+    fn one_part_serves_a_taught_and_a_garbled_word() {
+        // Until the end, this is what stands in the place of a taught word.
+        let name = "\u{a000}";
+        let typed = |words: &str, heard: &[(Range<usize>, &str)]| {
+            let words = words.replace('@', name);
+            let mut words: Vec<String> = words.split(' ').map(str::to_string).collect();
+            // Each word lasts a second.
+            let times = (0..words.len()).map(|i| i * SECOND..(i + 1) * SECOND);
+            let times: Vec<_> = times.collect();
+            let heard = heard.iter().map(|(seconds, text)| {
+                let part = seconds.start * SECOND..seconds.end * SECOND;
+                (part, transcript(&[], text))
+            });
+            let (heard, length) = (heard.collect::<Vec<_>>(), words.len() * SECOND);
+            correct(&mut words, &times, &heard, length, &RealWords::with([]));
+            words.join(" ").replace(name, "@")
+        };
+        let heard = [(0..5, "Send the report to MedASR.")];
+        assert_eq!(typed("Snd the report to @", &heard), "Send the report to @");
+        // The end of the first part cuts "metoprolol" off.
+        let heard = [
+            (0..7, "Send the list to MedASR and met"),
+            (4..9, "MedASR and metoprolol was stopped."),
+        ];
+        let words = "Snd the list to @ and metopralal was not stopped";
+        assert_eq!(typed(words, &heard[..1]), words.replace("Snd", "Send"));
         assert_eq!(
-            windows("anjina is one and this fatige was all of it at the hospitl"),
-            [0..8, 10..13]
+            typed(words, &heard),
+            "Send the list to @ and metoprolol was not stopped"
         );
     }
 }

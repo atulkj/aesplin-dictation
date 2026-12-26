@@ -160,13 +160,30 @@ impl Taught {
         audio: &[f32],
         mut second_typist: Option<&mut Dictation>,
     ) {
-        let ask = |place: &Found, worth_the_wait: bool| {
-            let second_typist = second_typist.as_mut()?;
-            second_typist.around(audio, place.start..place.end, worth_the_wait)
+        let Some((heard, found)) = self.find(app, audio) else {
+            return;
         };
-        if let Some((heard, found)) = self.find(app, audio) {
-            self.put_in(written, found, sounds_right(&heard), ask);
+        let sounds_right = sounds_right(&heard);
+        if let Some(second_typist) = &mut second_typist {
+            // Once without it, to see where it has to listen.
+            let (mut first, mut places) = (written.clone(), Vec::new());
+            self.put_in(
+                &mut first,
+                &found,
+                &sounds_right,
+                |place, worth_the_wait| {
+                    places.extend(worth_the_wait.then_some(place.start..place.end));
+                    None
+                },
+            );
+            second_typist.listen(audio, &first, &places);
         }
+        let said = self.put_in(written, &found, &sounds_right, |place, _| {
+            let second_typist = second_typist.as_ref()?;
+            let heard = second_typist.around(&(place.start..place.end), audio.len());
+            heard.cloned()
+        });
+        info!("{said} taught words were said");
     }
 
     /// The same for Everyday Dictation, whose model is the second typist and
@@ -185,7 +202,8 @@ impl Taught {
                 return;
             };
             let other = (!written.words.is_empty()).then(|| written.clone());
-            taught.put_in(written, found, sounds_right(&heard), |_, _| other.clone());
+            let said = taught.put_in(written, &found, sounds_right(&heard), |_, _| other.clone());
+            info!("{said} taught words were said");
         }
     }
 
@@ -203,17 +221,17 @@ impl Taught {
         Some((heard, found))
     }
 
-    /// Puts in what was found, where it is alike enough. `sounds_right` tells
-    /// whether an ordinary word that was written there is what was said. `ask`
-    /// gives what the second typist wrote around a place, if it has or that is
-    /// worth the wait.
+    /// Puts in what was found, where it is alike enough, and returns how many
+    /// that were. `sounds_right` tells whether an ordinary word that was
+    /// written there is what was said. `ask` gives what the second typist wrote
+    /// around a place, if it has or that is worth the wait.
     fn put_in(
         &self,
         written: &mut Transcript,
-        found: Vec<Found>,
+        found: &[Found],
         sounds_right: impl Fn(&Word, &Found) -> Option<bool>,
         mut ask: impl FnMut(&Found, bool) -> Option<Transcript>,
-    ) {
+    ) -> usize {
         let pieces = pieces(written);
         let letters = |text: &str| {
             text.replace("</s>", "")
@@ -223,7 +241,7 @@ impl Taught {
         if letters(&joined(&pieces)) != letters(&written.text) {
             // Nothing that was dictated may go missing.
             warn!("The model didn't say when it heard each word");
-            return;
+            return 0;
         }
         let is_real = |word: &str| !self.real.is_garbled(word);
         let typed = words(&pieces, is_real);
@@ -234,15 +252,15 @@ impl Taught {
             let word = &self.words[place.word].text;
             let mut answer = None;
             let mut heard = |worth_the_wait| {
-                answer = answer.take().or_else(|| ask(&place, worth_the_wait));
+                answer = answer.take().or_else(|| ask(place, worth_the_wait));
                 Some(words(&self::pieces(answer.as_ref()?), is_real))
             };
-            let ordinary = ordinary(&typed, &place, &sounds_right);
+            let ordinary = ordinary(&typed, place, &sounds_right);
             // Only in Medical Dictation are there two who can write the same.
             let first = if everyday { &[][..] } else { &typed };
-            let right = written_right(&typed, &place, word);
+            let right = written_right(&typed, place, word);
             let by_sound = || {
-                let said = was_said(word, &place, first, ordinary, || heard(true));
+                let said = was_said(word, place, first, ordinary, || heard(true));
                 said.then_some((place.start, place.end))
             };
             let Some((start, end)) = right.or_else(by_sound) else {
@@ -271,13 +289,12 @@ impl Taught {
                 strays: if right { Vec::new() } else { beside.strays },
             });
         }
-        info!("{} taught words were said", said.len());
-        if said.is_empty() {
-            return;
+        if !said.is_empty() {
+            let pieces = swap(&pieces, &said, is_real);
+            written.text = joined(&pieces);
+            written.tokens = pieces.iter().flat_map(tokens).collect();
         }
-        let pieces = swap(&pieces, &said, is_real);
-        written.text = joined(&pieces);
-        written.tokens = pieces.iter().flat_map(tokens).collect();
+        said.len()
     }
 
     /// Types the spelling in the place of each stand-in, with a capital where
@@ -545,7 +562,7 @@ mod tests {
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
         taught.put_in(
             &mut written,
-            vec![found(0, 0.2, 0.6, 0.9)],
+            &[found(0, 0.2, 0.6, 0.9)],
             |_, _| Some(false),
             |_, _| None,
         );
@@ -674,8 +691,8 @@ mod tests {
             ),
         ] {
             let mut written = whole_words(written);
-            let found = vec![found(0, start, end, 0.9)];
-            taught(&[spelling]).put_in(&mut written, found, |_, _| Some(false), |_, _| None);
+            let found = [found(0, start, end, 0.9)];
+            taught(&[spelling]).put_in(&mut written, &found, |_, _| Some(false), |_, _| None);
             assert_eq!(written.text.replace(stand_in(0), "@"), expected);
         }
     }
@@ -694,9 +711,9 @@ mod tests {
         for (token, start) in written.tokens.iter_mut().zip(starts) {
             token.t0_ms = (start * 1000.0) as i64;
         }
-        let found = vec![found(0, start, end, 0.9)];
+        let found = [found(0, start, end, 0.9)];
         let ask = |_: &Found, _| Some(whole_words(heard));
-        taught(&[name]).put_in(&mut written, found, |_, _| Some(false), ask);
+        taught(&[name]).put_in(&mut written, &found, |_, _| Some(false), ask);
         assert_eq!(joined(&pieces(&written)).trim(), written.text.trim());
         written.text.replace(stand_in(0), "@")
     }
@@ -1024,8 +1041,8 @@ mod tests {
         // The model said when it heard two of the three.
         let mut written = transcript(&["▁saw", "▁zedni"]);
         written.text = "saw zedni today".to_string();
-        let found = vec![found(0, 0.2, 0.4, 0.9)];
-        taught(&["Zednik"]).put_in(&mut written, found, |_, _| Some(false), |_, _| None);
+        let found = [found(0, 0.2, 0.4, 0.9)];
+        taught(&["Zednik"]).put_in(&mut written, &found, |_, _| Some(false), |_, _| None);
         assert_eq!(written.text, "saw zedni today");
     }
 
@@ -1034,7 +1051,7 @@ mod tests {
         let filled = |typed: &str, heard: &str| {
             let typed = typed.replace('@', &stand_in(0).to_string());
             let mut words: Vec<String> = typed.split(' ').map(str::to_string).collect();
-            fill_in(&mut words, heard, &RealWords::with([]));
+            fill_in(&mut words, heard, &RealWords::with([]), |_| true);
             words.join(" ").replace(stand_in(0), "@")
         };
         assert_eq!(
