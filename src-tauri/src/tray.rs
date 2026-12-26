@@ -73,6 +73,8 @@ struct MenuInputs {
     paste_last: Option<crate::paste_last::MenuEntry>,
     /// Aesplin: the recording Bring Back Last Recording would write.
     bring_back: Option<crate::paste_last::MenuEntry>,
+    /// Aesplin: the paste method in use.
+    paste_method: settings::PasteMethod,
 }
 
 /// What the language submenu shows: `(code, name)` entries, with codes as
@@ -406,6 +408,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             bring_back: (!icon_state.is_busy())
                 .then(crate::bring_back::menu_entry)
                 .flatten(),
+            paste_method: settings.paste_method,
         },
     }
 }
@@ -759,6 +762,9 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         if let Some(language) = &inputs.language {
             menu.insert(&language_submenu(app, &strings, language)?, 2)?;
         }
+        // Aesplin: above the language.
+        let method = crate::paste_method_menu::submenu(app, &strings, inputs.paste_method)?;
+        menu.insert(&method, 2)?;
         // Aesplin: second, when there is a recording to bring back.
         if let Some(entry) = &inputs.bring_back {
             let label = crate::bring_back::menu_label(&strings, entry);
@@ -1075,6 +1081,7 @@ mod tests {
             language: None,
             paste_last: None,
             bring_back: None,
+            paste_method: crate::settings::PasteMethod::CtrlV,
         }
     }
 
