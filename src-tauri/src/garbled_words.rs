@@ -5,7 +5,8 @@
 //!   (`real_words.txt`) nor one of the doctor's own. A word with a digit in
 //!   it is left alone.
 //! - Where the two texts differ around a garbled word, the second typist's
-//!   words go in, if all of them are real.
+//!   words go in, if all of them are real. If there are more of them than
+//!   MedASR wrote, the letters must be about the same too (`nonsense`).
 //! - Nothing goes in where that would touch a number, or a word that can turn
 //!   the meaning round, such as "no", "new", "left" or "hypotension"
 //!   (`TURNS_MEANING`).
@@ -21,6 +22,7 @@ use std::ops::Range;
 
 use once_cell::sync::Lazy;
 use regex::Regex;
+use strsim::normalized_levenshtein;
 
 use crate::second_opinion::says_no;
 use crate::word_diff::{differences, heard_words, typed_words, Place, Word};
@@ -35,6 +37,9 @@ static TURNS_MEANING: Lazy<Regex> = Lazy::new(|| {
     )
     .unwrap()
 });
+
+/// From 0 to 1, as `strsim` counts it.
+const ALIKE: f64 = 0.8;
 
 /// Whether a word can turn the meaning round, as "no" and "5" can. It is in
 /// lower case, without an apostrophe.
@@ -113,7 +118,6 @@ pub fn fill_in(
     let heard = heard_words(heard);
     let mut filled = Vec::new();
     for (place, other) in differences(&words, &heard) {
-        let whole = place.len();
         let (Some(place), Some(other)) = (
             without_commands(&words, place),
             without_commands(&heard, other),
@@ -122,10 +126,8 @@ pub fn fill_in(
         };
         let (old, new) = (&words[place.clone()], &heard[other]);
         let garbled = |i: usize| real.is_garbled(words[i].text) && in_full(i);
-        // Extra words may be the punctuation, misheard: "call on" for "colon".
-        let misheard = old.len() < whole && new.len() > old.len();
         let better = place.clone().any(garbled)
-            && !misheard
+            && !nonsense(old, new)
             && !new.iter().any(|word| real.is_garbled(word.text))
             && !old.iter().chain(new).any(|word| turns_meaning(&word.key));
         if !better && !(was_now(old, new) && in_full(place.start)) {
@@ -140,6 +142,15 @@ pub fn fill_in(
         typed[place.start] = spot.heard.clone();
     }
     filled.into_iter().map(|(_, spot)| spot).collect()
+}
+
+/// More words than MedASR wrote are often nonsense, such as "age of hibernation"
+/// for "attrial fibrillation", or punctuation: "call on" for "colon". They are
+/// only good if the letters are about the same: "mild to moderate" for
+/// "mildtomoderate".
+fn nonsense(old: &[Word], new: &[Word]) -> bool {
+    let letters = |words: &[Word]| -> String { words.iter().map(|word| &*word.key).collect() };
+    new.len() > old.len() && normalized_levenshtein(&letters(old), &letters(new)) < ALIKE
 }
 
 /// "Now" or "new", where MedASR wrote "no".
@@ -246,6 +257,8 @@ mod tests {
             // Dictated punctuation is in the way, or was misheard.
             ("anjina {comma} fatige", "angina with fatigue"),
             ("[MEDIKATIONS] {colon} rest", "Medications call on rest"),
+            // More words, and other letters.
+            ("attrial fibrillation.", "Age of Hibernation."),
         ] {
             assert_eq!(filled(typed, heard, &[]), (typed.to_string(), 0));
         }

@@ -9,10 +9,13 @@
 //! 2. "Hyper..." against "hypo...".
 //! 3. One number against another, such as 15 against 50.
 //! 4. Speech that MedASR left out: at least [`LEFT_OUT`] more words there.
+//! 5. MedASR wrote a word that doesn't exist, and what the second typist heard
+//!    wasn't good enough to go in (`garbled_words`).
 
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use crate::garbled_words::RealWords;
 use crate::word_diff::{differences, heard_words, plain, typed_words, Place, Word};
 
 const LEFT_OUT: usize = 6;
@@ -33,13 +36,19 @@ pub fn says_no(word: &str) -> bool {
 
 /// Compares MedASR's words, as they go in, with the second typist's text for
 /// the same speech.
-pub fn disagreements(typed: &[String], heard: &str) -> Vec<Place> {
+pub fn disagreements(typed: &[String], heard: &str, real: &RealWords) -> Vec<Place> {
     // A place that was filled in holds several words.
     let typed = typed_words(typed.iter().flat_map(|words| words.split_whitespace()));
     let heard = heard_words(heard);
     differences(&typed, &heard)
         .into_iter()
-        .filter(|(place, other)| matters(&typed[place.clone()], &heard[other.clone()]))
+        .filter(|(place, other)| {
+            let (typed, heard) = (&typed[place.clone()], &heard[other.clone()]);
+            matters(typed, heard)
+                || typed
+                    .iter()
+                    .any(|word| !word.command && real.is_garbled(word.text))
+        })
         .map(|(place, other)| Place::new(&typed, &place, &heard[other]))
         .collect()
 }
@@ -110,7 +119,7 @@ mod tests {
 
     fn found(typed: &str, heard: &str) -> Vec<(String, String)> {
         let typed: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
-        let places = disagreements(&typed, heard).into_iter();
+        let places = disagreements(&typed, heard, &RealWords::with([])).into_iter();
         places.map(|place| (place.typed, place.heard)).collect()
     }
 
@@ -135,6 +144,11 @@ mod tests {
                 ("hypokalemia", "hyperkalemia,"),
             ),
             ("take 15 mg", "Take 50 mg.", ("15", "50")),
+            (
+                "attrial fibrillation.",
+                "Age of Hibernation.",
+                ("attrial fibrillation.", "Age of Hibernation."),
+            ),
             (
                 "he is well {period}",
                 "He is well and walks two miles every day, period.",

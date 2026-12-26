@@ -259,7 +259,7 @@ impl Dictation {
         let taught = self.taught.as_deref();
         self.found.extend(checks(changed, true, taught));
         if let Some((_, heard)) = heard.iter().find(|(part, _)| part.len() == audio.len()) {
-            let differs = disagreements(&words, &heard.text);
+            let differs = disagreements(&words, &heard.text, &self.real);
             self.found.extend(checks(differs, false, taught));
         } else {
             self.left.push(Piece { words, audio });
@@ -311,12 +311,11 @@ impl Dictation {
             while LOADING.load(Ordering::SeqCst) {
                 std::thread::sleep(TICK);
             }
-            for Piece { mut words, audio } in self.left {
-                let Some(heard) = hear(audio).map(|heard| heard.text) else {
+            for Piece { words, audio } in self.left {
+                let Some(heard) = hear(audio) else {
                     break;
                 };
-                let mut differs = fill_in(&mut words, &heard, &real, |_| true);
-                differs.extend(disagreements(&words, &heard));
+                let differs = disagreements(&words, &heard.text, &real);
                 list(&app, checks(differs, false, taught.as_deref()), since);
             }
         });
