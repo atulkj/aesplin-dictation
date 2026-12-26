@@ -16,7 +16,7 @@ const ENOUGH: f32 = 0.43;
 /// How much more that is where such ordinary words take up all of the place.
 const MORE: f32 = 0.15;
 /// How much a word counts of which the ear can't tell whether it sounds right.
-const UNSURE: f32 = 0.33;
+const UNSURE: f32 = 0.5;
 /// What is enough where both typists wrote the same other word.
 const BOTH: f32 = 0.5;
 /// A place that is less alike isn't looked at.
@@ -73,11 +73,23 @@ pub fn ordinary(
     place: &Found,
     sounds_right: impl Fn(&Word, &Found) -> Option<bool>,
 ) -> f32 {
+    let counts = |word: &Word| match sounds_right(word, place) {
+        Some(right) => f32::from(right),
+        // For a name that it doesn't know, a model often writes one that it
+        // does: "Abdul Rahman" for "Abdelrahman".
+        None if is_a_name(&word.text) => 0.0,
+        None => UNSURE,
+    };
     let there = |word: &Word| match word.between(place.start, place.end) {
         there if word.kind != Kind::Real || there <= 0.0 => 0.0,
-        there => there * sounds_right(word, place).map_or(UNSURE, f32::from),
+        there => there * counts(word),
     };
     words.iter().map(there).sum::<f32>() / (place.end - place.start)
+}
+
+fn is_a_name(word: &str) -> bool {
+    let first = word.chars().find(|c| c.is_alphabetic());
+    first.is_some_and(char::is_uppercase)
 }
 
 /// When the model wrote the taught word itself where it was heard, if it did.
@@ -218,8 +230,10 @@ mod tests {
         assert!((half - 0.5).abs() < 0.01);
         let garbled = found(0.6, 0.8, ENOUGH);
         assert_eq!(ordinary(&words, &garbled, |_, _| Some(true)), 0.0);
-        // The ear can't tell.
+        // The ear can't tell, and what a model writes for "Abdelrahman".
         assert!((ordinary(&words, &place, |_, _| None) - UNSURE).abs() < 0.01);
+        let names = written("_saw _Abdul _Rahman");
+        assert_eq!(ordinary(&names, &place, |_, _| None), 0.0);
         assert!(!was_said("Sellen", &place, &words, half, || None));
         let place = found(0.2, 0.6, ENOUGH + MORE);
         assert!(was_said("Sellen", &place, &words, half, || None));
