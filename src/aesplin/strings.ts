@@ -50,6 +50,12 @@ const EVERYDAY_MIC_LABEL: typeof MIC_LABEL = {
   writing: "Everyday Dictation is writing…",
 };
 
+/** The sentences in which a word that is taught is read out. */
+const THIS_MORNING = (word: string) =>
+  `“We talked about ${word} again this morning.”`;
+const THE_REPORT = (word: string) =>
+  `“Please send the ${word} report to me today.”`;
+
 export const S = {
   tagline: "Medical dictation that runs on this computer",
 
@@ -398,18 +404,20 @@ export const S = {
     start: "Teach",
     again: "Teach again",
     forget: (word: string) => `Forget “${word}”`,
-    step: (n: number) => `${n} of 4`,
+    step: (n: number) => `${n} of ${n > 4 ? 6 : 4}`,
     /** Beside that, once the microphone hears. */
     speak: "Speak now",
     /** What to say, by the good recordings so far. The sentences are read out,
-     * because a word sounds different in the middle of one. */
+     * because a word sounds different in the middle of one. The last two are
+     * only for a word that comes out different each time. */
     say: [
       (word: string) => `Say “${word}”.`,
       (word: string) => `Say “${word}” again.`,
+      (word: string) => `Now read this out: ${THIS_MORNING(word)}`,
+      (word: string) => `And this: ${THE_REPORT(word)}`,
       (word: string) =>
-        `Now read this out: “We talked about ${word} again this morning.”`,
-      (word: string) =>
-        `And this: “Please send the ${word} report to me today.”`,
+        `It sounded different each time. Read this again: ${THIS_MORNING(word)}`,
+      (word: string) => `And this again: ${THE_REPORT(word)}`,
     ],
     tryAgain: "Try again",
     cancel: "Cancel",

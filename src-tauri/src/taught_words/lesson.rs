@@ -5,6 +5,7 @@
 //!   isn't certain, so all likely places are compared.
 //! - Then it is read out in `SENTENCES` sentences, because a word sounds
 //!   different in running speech. It is found in them by the two recordings.
+//!   If it sounds different each time (`STEADY`), there are up to `MOST`.
 //! - At the end the ear listens to all of them once more, joined into one.
 //!   What it hears of a word depends a little on what is said around it, and
 //!   this comes closer to how the word sounds in a dictation.
@@ -21,6 +22,10 @@ use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 /// How often it is said alone, then read in a sentence.
 const ALONE: usize = 2;
 const SENTENCES: usize = 2;
+/// How alike the recordings have to be to each other, on average. If they are
+/// less so, the word is easily missed later, and more takes of it help.
+const STEADY: f32 = 0.75;
+const MOST: usize = 4;
 /// How alike two recordings of the word alone have to be.
 const SAME: f32 = 0.55;
 /// How alike the word in a sentence has to be to those. That is less, because
@@ -81,7 +86,18 @@ impl Lesson {
     }
 
     pub fn done(&self) -> bool {
-        self.sentences.len() == SENTENCES
+        let read = self.sentences.len();
+        read >= MOST || read >= SENTENCES && self.steady()
+    }
+
+    /// Whether the word sounded much the same each time.
+    fn steady(&self) -> bool {
+        let takes: Vec<Take> = self.good().map(|(_, place)| place.take.clone()).collect();
+        let alike = (0..takes.len()).map(|one| {
+            let mut others = takes.clone();
+            others.remove(one).alike_to(&others)
+        });
+        alike.sum::<f32>() >= STEADY * takes.len() as f32
     }
 
     /// The last sentence has to be read again.
@@ -235,6 +251,21 @@ mod tests {
         let word = lesson.learned(|audio| Ok(hear(audio))).unwrap();
         assert_eq!((word.text.as_str(), word.takes.len()), ("Zednik", 4));
         assert!(is_the_word(&word));
+    }
+
+    #[test]
+    fn a_word_that_sounds_different_each_time_is_read_more_often() {
+        let mut lesson = Lesson::new("Zednik");
+        while !lesson.done() {
+            // Its end changes.
+            let word = [WORD, (21 + lesson.said() as u32, 14)];
+            let recording = match lesson.said() {
+                0 | 1 => [&[PAUSE], &word[..], &[PAUSE]].concat(),
+                _ => [&[PAUSE, (7, 30)], &word[..], &[(8, 25), PAUSE]].concat(),
+            };
+            assert_eq!(say(&mut lesson, &recording), Ok(()));
+        }
+        assert!((5..=6).contains(&lesson.said()));
     }
 
     #[test]

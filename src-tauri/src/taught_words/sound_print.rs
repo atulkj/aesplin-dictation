@@ -61,6 +61,10 @@ const USUAL: f32 = 0.43;
 /// is less, but still this much `MORE_ALIKE` than it is to the taught word.
 const SURE: f32 = 0.85;
 const MORE_ALIKE: f32 = 0.1;
+/// What is taken off a find each time the word was taught twice as often as
+/// `USUALLY`. With more takes, something else is sooner like one of them.
+const MORE_TAKES: f32 = 0.04;
+const USUALLY: f32 = 4.0;
 
 /// What was learned. All of it is `f32`s, one after the other.
 struct Learned {
@@ -134,6 +138,11 @@ impl Take {
     /// How alike it is to another: 1 is the same, 0 is nothing alike.
     pub fn alike(&self, other: &Take) -> f32 {
         dot(&self.print, &other.print)
+    }
+
+    /// How alike it is to others, as a place in a dictation is.
+    pub fn alike_to(&self, others: &[Take]) -> f32 {
+        alike(&self.print, others)
     }
 }
 
@@ -290,6 +299,7 @@ impl Heard {
             let print = self.print(&(place.start..place.end));
             let itself = ordinary(&mean(takes), spelling, MOST_LIKE) - USUAL;
             place.alike -= ORDINARY * (ordinary(&print, spelling, 1) + itself);
+            place.alike -= MORE_TAKES * (takes.len() as f32 / USUALLY).max(1.0).log2();
             self.finer(place, takes);
         }
         found.retain(|place| place.alike >= enough);
@@ -300,18 +310,16 @@ impl Heard {
     }
 
     /// Whether an ordinary word was said at about this place, and not a taught
-    /// one with this `sound`, as far as the ear can tell. For a word that isn't
-    /// in `ordinary_words.txt` it can't.
-    pub fn says(&self, word: &str, place: &Range<f32>, sound: f32) -> bool {
+    /// one with this `sound`. `None` if the word isn't in `ordinary_words.txt`:
+    /// then the ear can't tell.
+    pub fn says(&self, word: &str, place: &Range<f32>, sound: f32) -> Option<bool> {
         let enough = SURE.min(sound + MORE_ALIKE);
         let words = &LEARNED.ordinary_words;
         let mut all = words.iter();
-        let word = all.position(|other| other.eq_ignore_ascii_case(word));
-        word.is_some_and(|word| {
-            let print = LEARNED.ordinary.iter().skip(word).step_by(words.len());
-            let print: Vec<f32> = print.copied().collect();
-            self.near(place).any(|other| dot(&other, &print) >= enough)
-        })
+        let word = all.position(|other| other.eq_ignore_ascii_case(word))?;
+        let print = LEARNED.ordinary.iter().skip(word).step_by(words.len());
+        let print: Vec<f32> = print.copied().collect();
+        Some(self.near(place).any(|other| dot(&other, &print) >= enough))
     }
 
     /// The prints of all places that start and end at about these times. The
@@ -682,8 +690,9 @@ pub(super) mod tests {
         assert!(known(place.start - 0.1..place.end + 0.1));
         assert!(!known(place.start - 0.6..place.end - 0.6));
         // Nothing was heard, or not a word that has a print.
-        assert!(!Heard { frames: vec![] }.says("strange", &place, 0.0));
-        assert!(!heard.says("Zednik", &place, 0.0));
+        let nothing = Heard { frames: vec![] };
+        assert_eq!(nothing.says("strange", &place, 0.0), Some(false));
+        assert_eq!(heard.says("Zednik", &place, 0.0), None);
     }
 
     #[test]
@@ -700,8 +709,9 @@ pub(super) mod tests {
         let alike = heard.near(&place).map(|other| dot(&other, &print));
         let alike = alike.fold(0.0, f32::max);
         assert!(alike < SURE);
-        assert!(heard.says(words[0], &place, alike - MORE_ALIKE - 0.01));
-        assert!(!heard.says(words[0], &place, alike - MORE_ALIKE + 0.01));
+        let says = |taught| heard.says(words[0], &place, taught);
+        assert_eq!(says(alike - MORE_ALIKE - 0.01), Some(true));
+        assert_eq!(says(alike - MORE_ALIKE + 0.01), Some(false));
     }
 
     #[test]

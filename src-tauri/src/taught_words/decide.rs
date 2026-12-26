@@ -3,9 +3,11 @@
 //! - It is where it sounds enough like it (`ENOUGH`).
 //! - Where the model wrote ordinary words, and those sound right, it has to
 //!   sound more like it (`MORE`): "and so on" is seldom "Sellen".
+//! - So it does where both typists wrote much the same and that isn't spelled
+//!   like the taught word (`BOTH`): "engineer" is seldom "Jeanne".
 //! - If the second typist wrote something like the taught word there, less
-//!   will do (`ENOUGH_FOR_TWO`). It is only asked where the sound alone isn't
-//!   enough.
+//!   will do (`ENOUGH_FOR_TWO`). It is only asked where the sound alone
+//!   doesn't tell.
 
 use super::sound_print::Found;
 use super::swap::{letters, Kind, Word};
@@ -13,54 +15,69 @@ use super::swap::{letters, Kind, Word};
 const ENOUGH: f32 = 0.43;
 /// How much more that is where such ordinary words take up all of the place.
 const MORE: f32 = 0.15;
+/// How much a word counts of which the ear can't tell whether it sounds right.
+const UNSURE: f32 = 0.33;
+/// What is enough where both typists wrote the same other word.
+const BOTH: f32 = 0.5;
 /// A place that is less alike isn't looked at.
-pub const ENOUGH_FOR_TWO: f32 = 0.28;
-/// Nor is one below this if the text would have to wait for the second
-/// typist's answer, which is seldom yes.
-pub const WORTH_THE_WAIT: f32 = 0.32;
+pub const ENOUGH_FOR_TWO: f32 = 0.32;
 
-/// How much of the spelling the second typist has to get right, when it wrote
-/// something garbled ("cardiomeopathy" isn't "CardioMEMS") or words that
-/// exist. Those are most often just what was said: "slander me" isn't
-/// "Falander", and "Ferrero" isn't "Ferreira".
-const SPELLED_ALIKE: f32 = 0.6;
-const SPELLED_ALIKE_BY_REAL: f32 = 0.8;
+/// How much of the letters two spellings have to share to be alike.
+const SPELLED_ALIKE: f64 = 0.6;
 
-/// Whether the taught word was said at `place`. `ordinary` is how much of it
-/// ordinary words take up, and `ask` gives the words that the second typist
-/// wrote around it.
+/// Whether the taught word was said at `place`. `typed` is what the model
+/// wrote, and `ordinary` is how much of the place ordinary words take up in
+/// it. `ask` gives the words that the second typist wrote around it.
 pub fn was_said(
     spelling: &str,
     place: &Found,
+    typed: &[Word],
     ordinary: f32,
     ask: impl FnOnce() -> Option<Vec<Word>>,
 ) -> bool {
-    let asked = || {
-        let words = ask()?;
-        let words = over(&words, place);
-        let exist = words.iter().all(|word| word.kind == Kind::Real);
-        let enough = match exist {
-            true => SPELLED_ALIKE_BY_REAL,
-            false => SPELLED_ALIKE,
-        };
-        Some(spelled_alike(spelling, &words) >= enough)
+    let alone = ENOUGH + MORE * ordinary;
+    if place.alike < ENOUGH_FOR_TWO || place.alike >= alone.max(BOTH) {
+        return place.alike >= ENOUGH_FOR_TWO;
+    }
+    let other = ask().unwrap_or_default();
+    let (typed, other) = (all_letters(&over(typed, place)), over(&other, place));
+    let spelling = letters(spelling);
+    // It never learned the word either, but it guesses better than MedASR:
+    // "Widjay Singha" for "Wijesinghe". Words that exist are most often just
+    // what was said, so they have to be the word itself: "the squire" isn't
+    // "Esquire".
+    let heard_it = |run: &[&Word]| {
+        let exist = run.iter().all(|word| word.kind == Kind::Real);
+        let run = all_letters(run);
+        match exist {
+            true => run == spelling || run.strip_suffix('s') == Some(&spelling),
+            false => spelled_alike(&spelling, &run),
+        }
     };
-    let enough = ENOUGH + MORE * ordinary;
-    place.alike >= enough || place.alike >= ENOUGH_FOR_TWO && asked() == Some(true)
+    let like_it = |run: &[&Word]| spelled_alike(&spelling, &all_letters(run));
+    let same = || !typed.is_empty() && spelled_alike(&typed, &all_letters(&other));
+    let enough = if runs(&other).any(heard_it) {
+        ENOUGH_FOR_TWO
+    } else if !runs(&other).any(like_it) && same() {
+        alone.max(BOTH)
+    } else {
+        alone
+    };
+    place.alike >= enough
 }
 
 /// How much of the place is taken up by ordinary words that the model wrote
-/// and that `sounds_right`: 1 is all of it.
+/// and that `sounds_right`, if the ear can tell: 1 is all of it.
 pub fn ordinary(
     words: &[Word],
     place: &Found,
-    sounds_right: impl Fn(&Word, &Found) -> bool,
+    sounds_right: impl Fn(&Word, &Found) -> Option<bool>,
 ) -> f32 {
-    let there = |word: &Word| word.between(place.start, place.end);
-    let words = words
-        .iter()
-        .filter(|word| word.kind == Kind::Real && there(word) > 0.0 && sounds_right(word, place));
-    words.map(there).sum::<f32>() / (place.end - place.start)
+    let there = |word: &Word| match word.between(place.start, place.end) {
+        there if word.kind != Kind::Real || there <= 0.0 => 0.0,
+        there => there * sounds_right(word, place).map_or(UNSURE, f32::from),
+    };
+    words.iter().map(there).sum::<f32>() / (place.end - place.start)
 }
 
 /// When the model wrote the taught word itself where it was heard, if it did.
@@ -90,18 +107,17 @@ fn over<'a>(words: &'a [Word], place: &Found) -> Vec<&'a Word> {
     words.iter().filter(over).collect()
 }
 
-/// How much like the taught word the words of the second typist are spelled: 1
-/// is the same. It never learned the word either, but it guesses better than
-/// MedASR: "Widjay Singha" for "Wijesinghe".
-fn spelled_alike(spelling: &str, other: &[&Word]) -> f32 {
-    let spelling = letters(spelling);
-    let alike = |words: &[&Word]| {
-        let written: String = words.iter().map(|word| letters(&word.text)).collect();
-        strsim::normalized_damerau_levenshtein(&spelling, &written)
-    };
-    // Any of its words in a row, since one beside the place can be with them.
-    let runs = (1..=other.len()).flat_map(|count| other.windows(count));
-    runs.map(alike).fold(0.0, f64::max) as f32
+/// Any of the words in a row, since one beside the place can be with them.
+fn runs<'a, 'b>(words: &'a [&'b Word]) -> impl Iterator<Item = &'a [&'b Word]> {
+    (1..=words.len()).flat_map(|count| words.windows(count))
+}
+
+fn all_letters(words: &[&Word]) -> String {
+    words.iter().map(|word| letters(&word.text)).collect()
+}
+
+fn spelled_alike(one: &str, other: &str) -> bool {
+    strsim::normalized_damerau_levenshtein(one, other) >= SPELLED_ALIKE
 }
 
 #[cfg(test)]
@@ -145,24 +161,52 @@ mod tests {
             ("Zednik", "_the", false),
             ("Zednik", "_", false),
             ("CardioMEMS", "_cardiomeopathy", false),
-            // Words that exist have to be more like it.
+            // Words that exist have to be the word itself.
             ("Aesplin", "_aspirin,", false),
             ("Falander", "_slander _me.", false),
-            ("Ferreira", "_Ferrero", false),
-            ("Abdelrahman", "_Abdul _Rahman", true),
+            ("Esquire", "_the _squire", false),
+            ("Afore", "_books _for _Yulka", false),
+            ("Pierre", "_over _Pierre's", true),
         ] {
             let end = other.split(' ').count() as f32 * 0.2;
             let said = |alike| {
                 let place = found(0.0, end, alike);
-                was_said(spelling, &place, 0.0, || Some(written(other)))
+                was_said(spelling, &place, &[], 0.0, || Some(written(other)))
             };
             assert_eq!(said(ENOUGH_FOR_TWO), expected, "{other} for {spelling}");
             assert!(!said(ENOUGH_FOR_TWO - 0.01));
             assert!(said(ENOUGH));
         }
         // It is off, or too late.
-        assert!(!was_said("Zednik", &found(0.0, 0.4, 0.4), 0.0, || None));
-        assert!(was_said("Zednik", &found(0.0, 0.4, ENOUGH), 0.0, || None));
+        let place = |alike| found(0.0, 0.4, alike);
+        assert!(!was_said("Zednik", &place(0.4), &[], 0.0, || None));
+        assert!(was_said("Zednik", &place(ENOUGH), &[], 0.0, || None));
+    }
+
+    /// What both typists wrote for words of real people that sounded like a
+    /// taught one, and for taught ones.
+    #[test]
+    fn what_both_typists_wrote_was_said() {
+        for (spelling, typed, other, expected) in [
+            ("Jeanne", "_engineor", "_Engineer,\"", false),
+            ("Pierre", "_speers", "_spears", false),
+            ("Bracelets", "_our _pressure", "_our _treasure", false),
+            // They heard different things, or something like the word.
+            ("Jeanne", "_eb", "_engineer,", true),
+            ("Rezaei", "_tigible", "_Rizai", true),
+            ("Mansouri", "_Mensary", "_Mansuri", true),
+            ("Zednik", "_", "_", true),
+        ] {
+            let end = other.split(' ').count() as f32 * 0.2;
+            let said = |alike| {
+                let place = found(0.0, end, alike);
+                was_said(spelling, &place, &written(typed), 0.0, || {
+                    Some(written(other))
+                })
+            };
+            assert_eq!(said(ENOUGH), expected, "{typed}, {other} for {spelling}");
+            assert!(said(BOTH));
+        }
     }
 
     #[test]
@@ -170,12 +214,15 @@ mod tests {
         let words = written("_and _so _on _zenvoqa _now");
         // Half of it is "so". "On" doesn't sound right, "zenvoqa" is garbled.
         let place = found(0.2, 0.6, ENOUGH);
-        let half = ordinary(&words, &place, |word, _| word.text != "on");
+        let half = ordinary(&words, &place, |word, _| Some(word.text != "on"));
         assert!((half - 0.5).abs() < 0.01);
-        assert_eq!(ordinary(&words, &found(0.6, 0.8, ENOUGH), |_, _| true), 0.0);
-        assert!(!was_said("Sellen", &place, half, || None));
+        let garbled = found(0.6, 0.8, ENOUGH);
+        assert_eq!(ordinary(&words, &garbled, |_, _| Some(true)), 0.0);
+        // The ear can't tell.
+        assert!((ordinary(&words, &place, |_, _| None) - UNSURE).abs() < 0.01);
+        assert!(!was_said("Sellen", &place, &words, half, || None));
         let place = found(0.2, 0.6, ENOUGH + MORE);
-        assert!(was_said("Sellen", &place, half, || None));
+        assert!(was_said("Sellen", &place, &words, half, || None));
     }
 
     #[test]
