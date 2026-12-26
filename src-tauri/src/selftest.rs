@@ -21,7 +21,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::bring_back::{self, Recording};
 use crate::card;
-use crate::dictation_modes::{DictationMode, EVERYDAY_MODELS};
+use crate::dictation_modes::{self, DictationMode, EVERYDAY_MODELS};
 use crate::managers::transcription::TranscriptionManager;
 use crate::notices::{self, NoticeSource};
 use crate::paste_last;
@@ -397,6 +397,15 @@ impl Test {
         if !self.report("both models load", loaded) {
             return;
         }
+        // As in Settings, where Everyday Dictation is turned on.
+        let on = dictation_modes::change_everyday_model_setting(
+            self.app.clone(),
+            EVERYDAY_MODELS[0].to_string(),
+        );
+        let on = on.map(|()| EVERYDAY_MODELS[0].to_string());
+        if !self.report("Everyday Dictation is turned on", on) {
+            return;
+        }
         let list = std::fs::read_to_string(self.folder.join("speech/list.txt"));
         let list: Vec<Vec<String>> = list
             .unwrap_or_default()
@@ -490,7 +499,7 @@ impl Test {
                 _ => DictationMode::Everyday,
             };
             let file = self.folder.join("speech").join(file);
-            let written = self.limited(180, move |test| {
+            let written = self.limited(60, move |test| {
                 test.reset()?;
                 let samples = crate::audio_toolkit::read_wav_samples(&file)
                     .map_err(|e| format!("can't be read: {e}"))?;
@@ -657,7 +666,8 @@ impl Test {
     /// Waits until the page says `text`.
     fn page_says(&self, text: &str, limit_ms: u64) -> Result<Duration, String> {
         wait(limit_ms, || {
-            let says = self.page().contains(text);
+            // Headings are shown in capitals.
+            let says = self.page().to_lowercase().contains(&text.to_lowercase());
             if !says {
                 sleep(Duration::from_millis(50));
             }
@@ -830,12 +840,12 @@ fn dictate(test: &Arc<Test>, samples: &[f32], mode: DictationMode) -> Result<Wri
     bring_back::discard(app, recording);
     let start = Instant::now();
     bring_back::request(app);
-    let text = wait(200_000, || {
+    let text = wait(50_000, || {
         os::text(state.text_box).filter(|text| !text.is_empty())
     });
     let Some((text, _)) = text else {
         return Err(format!(
-            "no text after 200 s; notice {:?}, card {:?}, still held {}",
+            "no text after 50 s; notice {:?}, card {:?}, still held {}",
             notices::tray_headline(app).map(|n| n.code),
             card::current_card(),
             bring_back::menu_entry().is_some()
