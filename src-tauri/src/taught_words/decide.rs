@@ -1,6 +1,8 @@
 //! Aesplin: decides whether a place that sounds like a taught word is one.
 //!
 //! - It is where it sounds enough like it (`ENOUGH`).
+//! - Where the model wrote ordinary words, and those sound right, it has to
+//!   sound more like it (`MORE`): "and so on" is seldom "Sellen".
 //! - If the second typist wrote something like the taught word there, less
 //!   will do (`ENOUGH_FOR_TWO`). It is only asked where the sound alone isn't
 //!   enough.
@@ -8,7 +10,9 @@
 use super::sound_print::Found;
 use super::swap::{letters, Kind, Word};
 
-const ENOUGH: f32 = 0.44;
+const ENOUGH: f32 = 0.43;
+/// How much more that is where such ordinary words take up all of the place.
+const MORE: f32 = 0.15;
 /// A place that is less alike isn't looked at.
 pub const ENOUGH_FOR_TWO: f32 = 0.28;
 /// Nor is one below this if the text would have to wait for the second
@@ -22,9 +26,15 @@ pub const WORTH_THE_WAIT: f32 = 0.32;
 const SPELLED_ALIKE: f32 = 0.6;
 const SPELLED_ALIKE_BY_REAL: f32 = 0.8;
 
-/// Whether the taught word was said at `place`. `ask` gives the words that
-/// the second typist wrote around it.
-pub fn was_said(spelling: &str, place: &Found, ask: impl FnOnce() -> Option<Vec<Word>>) -> bool {
+/// Whether the taught word was said at `place`. `ordinary` is how much of it
+/// ordinary words take up, and `ask` gives the words that the second typist
+/// wrote around it.
+pub fn was_said(
+    spelling: &str,
+    place: &Found,
+    ordinary: f32,
+    ask: impl FnOnce() -> Option<Vec<Word>>,
+) -> bool {
     let asked = || {
         let words = ask()?;
         let words = over(&words, place);
@@ -35,7 +45,18 @@ pub fn was_said(spelling: &str, place: &Found, ask: impl FnOnce() -> Option<Vec<
         };
         Some(spelled_alike(spelling, &words) >= enough)
     };
-    place.alike >= ENOUGH || place.alike >= ENOUGH_FOR_TWO && asked() == Some(true)
+    let enough = ENOUGH + MORE * ordinary;
+    place.alike >= enough || place.alike >= ENOUGH_FOR_TWO && asked() == Some(true)
+}
+
+/// How much of the place is taken up by ordinary words that the model wrote
+/// and that `sounds_right`: 1 is all of it.
+pub fn ordinary(words: &[Word], place: &Found, sounds_right: impl Fn(&Word) -> bool) -> f32 {
+    let there = |word: &Word| word.between(place.start, place.end);
+    let words = words
+        .iter()
+        .filter(|word| word.kind == Kind::Real && there(word) > 0.0 && sounds_right(word));
+    words.map(there).sum::<f32>() / (place.end - place.start)
 }
 
 /// When the model wrote the taught word itself where it was heard, if it did.
@@ -128,15 +149,28 @@ mod tests {
             let end = other.split(' ').count() as f32 * 0.2;
             let said = |alike| {
                 let place = found(0.0, end, alike);
-                was_said(spelling, &place, || Some(written(other)))
+                was_said(spelling, &place, 0.0, || Some(written(other)))
             };
             assert_eq!(said(ENOUGH_FOR_TWO), expected, "{other} for {spelling}");
             assert!(!said(ENOUGH_FOR_TWO - 0.01));
             assert!(said(ENOUGH));
         }
         // It is off, or too late.
-        assert!(!was_said("Zednik", &found(0.0, 0.4, 0.4), || None));
-        assert!(was_said("Zednik", &found(0.0, 0.4, ENOUGH), || None));
+        assert!(!was_said("Zednik", &found(0.0, 0.4, 0.4), 0.0, || None));
+        assert!(was_said("Zednik", &found(0.0, 0.4, ENOUGH), 0.0, || None));
+    }
+
+    #[test]
+    fn ordinary_words_can_be_what_was_said() {
+        let words = written("_and _so _on _zenvoqa _now");
+        // Half of it is "so". "On" doesn't sound right, "zenvoqa" is garbled.
+        let place = found(0.2, 0.6, ENOUGH);
+        let half = ordinary(&words, &place, |word| word.text != "on");
+        assert!((half - 0.5).abs() < 0.01);
+        assert_eq!(ordinary(&words, &found(0.6, 0.8, ENOUGH), |_| true), 0.0);
+        assert!(!was_said("Sellen", &place, half, || None));
+        let place = found(0.2, 0.6, ENOUGH + MORE);
+        assert!(was_said("Sellen", &place, half, || None));
     }
 
     #[test]

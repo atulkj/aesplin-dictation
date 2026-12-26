@@ -25,7 +25,7 @@ const SENTENCES: usize = 2;
 const SAME: f32 = 0.55;
 /// How alike the word in a sentence has to be to those. That is less, because
 /// it is known to be in there.
-const IN_SENTENCE: f32 = 0.33;
+const IN_SENTENCE: f32 = 0.31;
 
 /// How sure it has to be that something is speech, and how long a pause can
 /// be inside the word (in frames), for the places where the word may lie.

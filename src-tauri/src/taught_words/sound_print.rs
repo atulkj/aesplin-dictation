@@ -12,8 +12,9 @@
 //! - To find a word, the print of every stretch of about its length is
 //!   compared with the prints of the times it was taught.
 //! - A stretch that also sounds like an ordinary word counts for less. That
-//!   tells more than how alike it is, which noise lowers for every word. The
-//!   prints of the 6,000 words in `ordinary_words.txt` are in
+//!   tells more than how alike it is, which noise lowers for every word. So
+//!   does any stretch if the taught word itself sounds much like ordinary
+//!   ones. The prints of the 6,000 words in `ordinary_words.txt` are in
 //!   `ordinary_words.bin`.
 //! - The best stretches are then laid over the taught ones frame by frame,
 //!   to get their exact start and end.
@@ -50,8 +51,14 @@ const LONGER: f32 = 1.3;
 /// Two finds this far over each other are of the same sound, so only the
 /// better one counts.
 const SAME_PLACE: f32 = 0.35;
-/// How much of its likeness to an ordinary word is taken off a find.
+/// How much of its likeness to an ordinary word is taken off a find, and of
+/// the taught word's own to the ordinary words that are `MOST_LIKE` it, as far
+/// as that is more than `USUAL`.
 const ORDINARY: f32 = 0.4;
+const MOST_LIKE: usize = 20;
+const USUAL: f32 = 0.43;
+/// How alike a place is to an ordinary word that was said there.
+const SURE: f32 = 0.85;
 
 /// What was learned. All of it is `f32`s, one after the other.
 struct Learned {
@@ -277,7 +284,8 @@ impl Heard {
         for place in &mut found {
             let (spelling, takes) = words[place.word];
             let print = self.print(&(place.start..place.end));
-            place.alike -= ORDINARY * ordinary(&print, spelling);
+            let itself = ordinary(&mean(takes), spelling, MOST_LIKE) - USUAL;
+            place.alike -= ORDINARY * (ordinary(&print, spelling, 1) + itself);
             self.finer(place, takes);
         }
         found.retain(|place| place.alike >= enough);
@@ -285,6 +293,30 @@ impl Heard {
         let mut found = most_alike(found);
         found.sort_by(|a, b| a.start.total_cmp(&b.start));
         found
+    }
+
+    /// Whether an ordinary word was said at about this place, as far as its
+    /// sound tells. For a word that isn't in `ordinary_words.txt` it can't.
+    pub fn says(&self, word: &str, place: &Range<f32>) -> bool {
+        let words = &LEARNED.ordinary_words;
+        let mut all = words.iter();
+        let word = all.position(|other| other.eq_ignore_ascii_case(word));
+        word.is_some_and(|word| {
+            let print = LEARNED.ordinary.iter().skip(word).step_by(words.len());
+            let print: Vec<f32> = print.copied().collect();
+            self.near(place).any(|other| dot(&other, &print) >= SURE)
+        })
+    }
+
+    /// The prints of all places that start and end at about these times. The
+    /// models don't tell exactly when they heard a word.
+    fn near(&self, place: &Range<f32>) -> impl Iterator<Item = [f32; PRINT]> + '_ {
+        let near = |time: f32| (-3..=3).map(move |frames| time + frames as f32 * FRAME);
+        let (starts, ends) = (near(place.start), near(place.end));
+        let places = starts.flat_map(move |start| ends.clone().map(move |end| start..end));
+        places
+            .filter(|place| place.end - place.start > 2.0 * FRAME && !self.frames.is_empty())
+            .map(|place| self.print(&place))
     }
 
     /// The print of every stretch: one of each length from every frame on, for
@@ -378,16 +410,28 @@ fn alike(print: &[f32; PRINT], takes: &[Take]) -> f32 {
     }
 }
 
-/// How alike a print is to the ordinary word that is most like it. The taught
-/// word can be on that list itself, as "Eliquis" is, and then doesn't count.
-fn ordinary(print: &[f32; PRINT], spelling: &str) -> f32 {
+/// The middle of the times that a word was taught.
+fn mean(takes: &[Take]) -> [f32; PRINT] {
+    let mut mean = [0.0; PRINT];
+    for take in takes {
+        add(&mut mean, &take.print, 1.0 / takes.len() as f32);
+    }
+    mean
+}
+
+/// How alike a print is to the `count` ordinary words that are most like it.
+/// The taught word can be on that list itself, as "Eliquis" is, and then
+/// doesn't count.
+fn ordinary(print: &[f32; PRINT], spelling: &str, count: usize) -> f32 {
     let mut alike = vec![0.0; LEARNED.ordinary_words.len()];
     for (&value, words) in print.iter().zip(LEARNED.ordinary.chunks(alike.len())) {
         add(&mut alike, words, value);
     }
     let words = alike.iter().zip(&LEARNED.ordinary_words);
     let others = words.filter(|(_, word)| !word.eq_ignore_ascii_case(spelling));
-    others.map(|(&alike, _)| alike).fold(0.0, f32::max)
+    let mut others: Vec<f32> = others.map(|(&alike, _)| alike).collect();
+    others.select_nth_unstable_by(count - 1, |a, b| b.total_cmp(a));
+    others[..count].iter().sum::<f32>() / count as f32
 }
 
 /// The places that sound like one word, the most alike first.
@@ -619,6 +663,20 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn a_word_is_known_when_its_times_are_a_bit_off() {
+        let word = sound(1, 16);
+        let frames = [sound(3, 20), word, sound(4, 20)].concat();
+        let (heard, place) = (Heard { frames }, seconds(20..36));
+        let print = heard.print(&place);
+        let known = |place: Range<f32>| heard.near(&place).any(|other| dot(&other, &print) > 0.99);
+        assert!(known(place.start - 0.1..place.end + 0.1));
+        assert!(!known(place.start - 0.6..place.end - 0.6));
+        // Nothing was heard, or not a word that has a print.
+        assert!(!Heard { frames: vec![] }.says("strange", &place));
+        assert!(!heard.says("Zednik", &place));
+    }
+
+    #[test]
     fn an_ordinary_word_is_known() {
         let words = &LEARNED.ordinary_words;
         assert_eq!(LEARNED.ordinary.len(), words.len() * PRINT);
@@ -626,8 +684,9 @@ pub(super) mod tests {
             let numbers = LEARNED.ordinary.iter().skip(word).step_by(words.len());
             let mut numbers = numbers.copied();
             let print = std::array::from_fn(|_| numbers.next().unwrap());
-            assert!(ordinary(&print, "Zednik") > 0.99);
-            assert!(ordinary(&print, &words[word].to_uppercase()) < 0.95);
+            assert!(ordinary(&print, "Zednik", 1) > 0.99);
+            assert!(ordinary(&print, "Zednik", 20) < 0.95);
+            assert!(ordinary(&print, &words[word].to_uppercase(), 1) < 0.95);
         }
     }
 
