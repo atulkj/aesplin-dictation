@@ -10,8 +10,9 @@
 //! 2. `sound_print` compares every stretch of that with the times the word
 //!    was said while it was taught (`teach`, `lesson`).
 //! 3. `decide` settles whether it was that word.
-//! 4. `swap` puts the word in the place of what the model wrote, and `before`
-//!    sees to it that the word before it isn't lost, or a "Dr.".
+//! 4. `swap` puts the word in the place of what the model wrote, and `beside`
+//!    sees to it that the words beside it are those that were said: none is
+//!    lost, and none is written for the word's sound.
 //!
 //! - Until all formatting is done, the text holds a stand-in for the word: a
 //!   letter of a script that has no capitals (`STAND_INS`). So nothing
@@ -19,7 +20,7 @@
 //! - What is kept of a word is in `list`. The recordings aren't, and no word
 //!   is logged.
 
-mod before;
+mod beside;
 mod decide;
 mod ear;
 mod lesson;
@@ -48,7 +49,7 @@ use crate::replacements::{capitalised, sentence_starts_at};
 use crate::second_typist::Dictation;
 use crate::settings::{get_settings, AppSettings};
 
-use before::{before, may_be_lost, Before};
+use beside::{beside, worth_asking, Beside};
 use decide::{ordinary, was_said, written_right, ENOUGH_FOR_TWO};
 use ear::Ear;
 use list::{taught_words, TaughtWord};
@@ -248,9 +249,12 @@ impl Taught {
             };
             let heard = match everyday {
                 true => Vec::new(),
-                false => heard(may_be_lost(&typed, &(start..end), word)).unwrap_or_default(),
+                false => {
+                    heard(worth_asking(&pieces, &typed, &(start..end), word)).unwrap_or_default()
+                }
             };
-            let Before { title, start, from } = before(&pieces, &typed, &heard, start..end, word);
+            let beside = beside(&pieces, &typed, &heard, start..end, word);
+            let Beside { title, start, .. } = beside;
             let place = Piece {
                 text: format!("{title}{}", stand_in(place.word)),
                 starts_word: true,
@@ -261,7 +265,8 @@ impl Taught {
             said.push(Said {
                 spelling,
                 place,
-                from,
+                between: beside.between,
+                strays: beside.strays,
             });
         }
         info!("{} taught words were said", said.len());
@@ -289,7 +294,7 @@ impl Taught {
         while let Some(&c) = chars.get(i) {
             let word = stands_for(c).and_then(|word| self.words.get(word));
             let last = || spelled.split_whitespace().next_back().unwrap_or_default();
-            match word.map(|word| before::after(last(), &word.text)) {
+            match word.map(|word| beside::after(last(), &word.text)) {
                 Some(word) if sentence_starts_at(&chars, i) && !ends_in_abbreviation(last()) => {
                     spelled.push_str(&capitalised(word));
                 }
@@ -673,8 +678,27 @@ mod tests {
         }
     }
 
-    /// What MedASR wrote, with an underscore where a word starts, what the
-    /// second typist did, and where the name was found.
+    /// What is typed where a name was said at `start` to `end`, with an @ for
+    /// it. `written` is what MedASR wrote, with an underscore where a word
+    /// starts, and `heard` what the second typist did.
+    fn typed(written: &str, heard: &str, name: &str, start: f32, end: f32) -> String {
+        let of_word = written.split(' ').map(|piece| {
+            let (text, start) = piece.split_once('@').unwrap();
+            (text.replace('_', "\u{2581}"), start.parse::<f64>().unwrap())
+        });
+        let (texts, starts): (Vec<String>, Vec<f64>) = of_word.unzip();
+        let texts: Vec<&str> = texts.iter().map(|text| &**text).collect();
+        let mut written = transcript(&texts);
+        for (token, start) in written.tokens.iter_mut().zip(starts) {
+            token.t0_ms = (start * 1000.0) as i64;
+        }
+        let found = vec![found(0, start, end, 0.9)];
+        let ask = |_: &Found, _| Some(whole_words(heard));
+        taught(&[name]).put_in(&mut written, found, |_, _| Some(false), ask);
+        assert_eq!(joined(&pieces(&written)), written.text);
+        written.text.replace(stand_in(0), "@")
+    }
+
     #[test]
     fn the_words_before_it_are_there() {
         for (written, heard, name, start, end, expected) in [
@@ -845,20 +869,108 @@ mod tests {
                 "from [Medic] on @ today",
             ),
         ] {
-            let of_word = written.split(' ').map(|piece| {
-                let (text, start) = piece.split_once('@').unwrap();
-                (text.replace('_', "\u{2581}"), start.parse::<f64>().unwrap())
-            });
-            let (texts, starts): (Vec<String>, Vec<f64>) = of_word.unzip();
-            let texts: Vec<&str> = texts.iter().map(|text| &**text).collect();
-            let mut written = transcript(&texts);
-            for (token, start) in written.tokens.iter_mut().zip(starts) {
-                token.t0_ms = (start * 1000.0) as i64;
-            }
-            let found = vec![found(0, start, end, 0.9)];
-            taught(&[name]).put_in(&mut written, found, |_, _| Some(false), |_, _| Some(whole_words(heard)));
-            assert_eq!(written.text.replace(stand_in(0), "@"), expected);
-            assert_eq!(joined(&pieces(&written)), written.text);
+            assert_eq!(typed(written, heard, name, start, end), expected);
+        }
+    }
+
+    #[test]
+    fn what_was_written_for_its_sound_goes() {
+        for (written, heard, name, start, end, expected) in [
+            // Words that exist, for how it starts or ends.
+            (
+                "_b@0.44 ro@0.52 ther@0.6 _and@0.72 _a@0.8 g@0.92 ar@1 age@1.2 an@1.32 _c@1.6 ar@1.68",
+                "brother@0.45-0.77 Nagarajan@0.77-1.59 carries@1.63-2",
+                "Nagarajan",
+                0.73,
+                1.49,
+                "brother @ car",
+            ),
+            (
+                "_b@0.4 ro@0.48 ther@0.56 '@0.64 s@0.72 _G@0.8 er@0.88 s@0.96 ke@1.04 i@1.08 _the@1.6",
+                "brother@0.43-0.83 Zgurski@0.83-1.24 carries@1.24-1.63 the@1.63-1.73",
+                "Zgurski",
+                0.73,
+                1.25,
+                "brother @ the",
+            ),
+            (
+                "_b@0.36 ro@0.4 ther@0.48 _and@0.56 _[@0.6 _w@0.68 e@0.76 _who@0.84 _c@1 ar@1.04 ri@1.12 es@1.16",
+                "brother@0.4-0.64 Nwasu@0.64-1 carries@1-1.31 the@1.31-1.38",
+                "Nwosu",
+                0.59,
+                0.97,
+                "brother @ carries",
+            ),
+            // A number, if the second typist wrote only a name.
+            (
+                "_his@13.44 _@13.6 1@13.68 0@13.72 -@13.84 9@13.88 _to@14.12 ge@14.24 ther@14.36",
+                "his@13.49-13.66 tendine@13.66-14.17 together,@14.17-14.49",
+                "Tendyne",
+                13.67,
+                14.13,
+                "his @ together",
+            ),
+            (
+                "_the@9.24 _@9.32 1@9.4 0@9.44 d@9.6 in@9.64 e@9.72 ,@9.8 _the@9.88 _le@10 a@10.04",
+                "the@9.29-9.38 tendine,@9.38-9.91 the@9.91-10 leak@10-10.3",
+                "Tendyne",
+                9.39,
+                9.83,
+                "the @, the lea",
+            ),
+        ] {
+            assert_eq!(typed(written, heard, name, start, end), expected);
+        }
+    }
+
+    #[test]
+    fn what_was_said_beside_it_stays() {
+        for (written, heard, name, start, end, expected) in [
+            // Both heard it, also as the start of another word.
+            (
+                "_[@0.4 ell@0.6 ig@0.68 g@0.76 or@0.84 ic@1 _and@1.16 _I@1.24 _a@1.32 g@1.4 re@1.48",
+                "Gzegorczyk@0.6-1.23 and@1.23-1.32 I@1.32-1.42 agreed@1.42-1.66",
+                "Grzegorczyk",
+                0.57,
+                1.21,
+                "@ and I agre",
+            ),
+            (
+                "_in@0.88 v@1 ol@1.04 ve@1.12 _pa@1.24 t@1.32 i@1.4 ent@1.44 _did@1.8 _not@1.96",
+                "in@0.91-1.02 Barb@1.02-1.26 Cajun@1.26-1.72 did@1.84-1.97 not@1.97-2.17",
+                "Bobcaygeon",
+                0.99,
+                1.65,
+                "in @ did not",
+            ),
+            // The second typist ran it into the name.
+            (
+                "_the@15.08 _T@15.2 ri@15.24 ic@15.32 li@15.36 p@15.4 _the@15.48 _le@15.52 a@15.6",
+                "the@15.13-15.2 trichlithe@15.2-15.58 leak@15.58-15.76",
+                "TriClip",
+                15.17,
+                15.53,
+                "the @ the lea",
+            ),
+            // It wrote a number too.
+            (
+                "_in@14.4 _@14.52 1@14.6 0@14.68 _day@14.84 s@14.96 _and@15.24",
+                "in@14.45-14.59 10@14.59-14.86 days@14.86-15.23 and@15.32-15.43",
+                "Tendyne",
+                14.59,
+                14.89,
+                "in 10 @ days and",
+            ),
+            (
+                "_in@14.4 _@14.52 1@14.6 0@14.68 _day@14.84 s@14.96 _and@15.24",
+                "in@14.45-14.59 ten@14.59-14.86 days@14.86-15.23 and@15.32-15.43",
+                "Tendyne",
+                14.59,
+                14.89,
+                "in 10 @ days and",
+            ),
+        ] {
+            assert_eq!(typed(written, heard, name, start, end), expected);
         }
     }
 

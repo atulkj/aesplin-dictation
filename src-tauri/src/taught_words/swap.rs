@@ -21,7 +21,7 @@
 
 use std::ops::Range;
 
-use super::before::TITLES;
+use super::beside::TITLES;
 use crate::garbled_words::turns_meaning;
 use crate::medical_format::token_value;
 
@@ -39,8 +39,10 @@ pub struct Said {
     pub spelling: String,
     /// The text that goes in, and when it was said.
     pub place: Piece,
-    /// The first of the model's pieces that can have been written for it.
-    pub from: usize,
+    /// The model's pieces that can have been written for it.
+    pub between: Range<usize>,
+    /// Those that were, though they lie beside the place.
+    pub strays: Vec<usize>,
 }
 
 /// A garbled word is cut where the model starts a word, if it does so this
@@ -110,7 +112,9 @@ pub fn swap(pieces: &[Piece], said: &[Said], is_real: impl Fn(&str) -> bool) -> 
     let mut taken: Vec<Option<usize>> = vec![None; pieces.len()];
     for (n, word) in said.iter().enumerate() {
         let covered = Spot::new(pieces, &words, &word.place).covered(&word.spelling, &is_real);
-        for piece in covered.into_iter().flatten().filter(|&i| i >= word.from) {
+        let covered = covered.into_iter().flatten();
+        let covered = covered.filter(|piece| word.between.contains(piece));
+        for piece in covered.chain(word.strays.iter().copied()) {
             taken[piece].get_or_insert(n);
         }
     }
@@ -129,7 +133,7 @@ pub fn swap(pieces: &[Piece], said: &[Said], is_real: impl Fn(&str) -> bool) -> 
         let of_word = &pieces[word.pieces.clone()];
         // A place where the model wrote nothing.
         let unwritten = |(n, said): &(usize, &Said)| {
-            let before = said.place.start < word.start && said.from <= word.pieces.start;
+            let before = said.place.start < word.start && said.between.start <= word.pieces.start;
             before && !taken.contains(&Some(*n))
         };
         while let Some((_, said)) = waiting.next_if(unwritten) {
@@ -362,9 +366,10 @@ impl<'a> Spot<'a> {
             2.0 * inside - (word.end - word.start)
         };
         let time: f32 = real.map(inside_not_outside).sum();
-        let written = goes[run]
-            .iter()
-            .map(|goes| joined(&self.pieces[goes.clone()]));
+        // A tag says nothing about how the word sounded.
+        let sounds = |n: &usize| self.words[*n].kind != Kind::Tag;
+        let written = run.filter(sounds);
+        let written = written.map(|n| joined(&self.pieces[goes[n].clone()]));
         let (spelling, written) = (letters(spelling), letters(&written.collect::<String>()));
         let wrong = strsim::damerau_levenshtein(&spelling, &written);
         time / (self.end - self.start) - wrong as f32 / spelling.chars().count() as f32
@@ -412,10 +417,10 @@ impl<'a> Spot<'a> {
     /// What goes of a tag: all of it, if it was written for the word.
     fn of_tag(&self, tag: usize) -> Range<usize> {
         let (all, word) = (self.whole(tag), &self.words[tag]);
-        let last_before = self
-            .words
-            .get(tag + 1)
-            .is_none_or(|next| next.kind != Kind::Command && next.start >= self.starts.start);
+        let last_before = self.words.get(tag + 1).is_none_or(|next| match next.kind {
+            Kind::Command => next.start >= self.end,
+            _ => next.start >= self.starts.start,
+        });
         let early =
             last_before && word.start < self.starts.end && word.end > self.starts.start - TAG_REACH;
         if !early && self.within(all.clone()).is_none() {
@@ -440,7 +445,7 @@ pub fn letters(text: &str) -> String {
 
 /// A word's pieces without an "'s", full stops, commas and hyphens at its end.
 /// The full stop of "Dr." belongs to it.
-fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
+pub fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
     if TITLES.contains(&&*word.text) {
         return word.pieces.clone();
     }
@@ -481,9 +486,10 @@ mod tests {
                 start,
                 end,
             },
-            from: 0,
+            between: 0..usize::MAX,
+            strays: Vec::new(),
         });
-        let real = "5 a affected around at be by chest dose dr dra eg from i in is letter me mg \
+        let real = "5 a about affected around at be by check chest dose dr dra eg from i in is letter me mg \
                     name near no non noon of on patient plan princeless related saw se see she \
                     still the this today was who with";
         let is_real = |word: &str| {
@@ -643,6 +649,12 @@ mod tests {
                 ("Penetanguishene", 0.9, 1.75),
                 "is Penetanguishene with",
             ),
+            // What stands in a tag isn't what it sounded like.
+            (
+                "_[@9.4 M@9.48 ed@9.52 ic@9.56 M@9.64 er@9.72 _Ch@9.84 e@9.88 ck@9.96 _about@10.16",
+                ("Marczak", 9.65, 10.05),
+                "Marczak about",
+            ),
             // "se" is a word too, but here it belongs to the name.
             (
                 "_a@0.5 _F@0.7 ra@0.82 a@0.86 P@0.98 ul@1.06 se@1.14 _is@1.5",
@@ -670,6 +682,14 @@ mod tests {
                 &[("Zednik", 0.9, 1.4)]
             ),
             "saw Zednik today"
+        );
+        // Not only if a word comes next.
+        assert_eq!(
+            swapped(
+                "_[@4.16 ell@4.44 _{@5.24 period@5.32 }@5.44",
+                &[("Kinoshita", 4.57, 5.21)]
+            ),
+            "Kinoshita {period}"
         );
         // With what is stuck to it, but not what was said after it.
         for (rest, expected) in [

@@ -75,6 +75,9 @@ pub fn ordinary(
 ) -> f32 {
     let counts = |word: &Word| match sounds_right(word, place) {
         Some(right) => f32::from(right),
+        // It doesn't know how a number sounds, and that must not go missing:
+        // "in 10 days" isn't "in Tendyne".
+        None if word.text.starts_with(|c: char| c.is_ascii_digit()) => 1.0,
         // For a name that it doesn't know, a model often writes one that it
         // does: "Abdul Rahman" for "Abdelrahman".
         None if is_a_name(&word.text) => 0.0,
