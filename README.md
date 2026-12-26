@@ -56,17 +56,19 @@ For macOS 15 or later, on Macs with an Apple or an Intel chip.
 1. Download `Aesplin-Dictation_x.y.z_mac.dmg` from the [Releases](../../releases)
    page (or from a build's artifacts), open it, and drag Aesplin Dictation into
    **Applications**.
-2. Open it from Applications. The first time, macOS says it can't check the app
-   (it is not signed with Apple yet). Choose **Done**, then go to **System
-   Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
+2. Open it from Applications and choose **Open**. If macOS says that it can't
+   check the app, that build is not signed with Apple yet: choose **Done**, then
+   go to **System Settings → Privacy & Security**, scroll down and choose **Open
+   Anyway**.
 3. Aesplin walks you through the same three steps as on Windows, and asks you to
    allow two things: typing into other apps, and the microphone. macOS words the
    first as controlling your Mac, and may ask for an administrator's password.
    Without it a Mac lets no app hear a shortcut or type for you.
 
 To update, choose **Quit** in the menu of Aesplin's icon in the menu bar, then do
-steps 1 and 2 again and choose **Replace**. macOS then wants the permission to type
-once more. Aesplin's window says so and leads you there.
+steps 1 and 2 again and choose **Replace**. After a build that is not signed, macOS
+wants the permission to type once more. Aesplin's window says so and leads you
+there.
 
 ### Dictating
 
@@ -186,7 +188,7 @@ while Dragon is running, close Dragon and try again.
 | Data kept on the PC  | Settings and the text of the last 5 Everyday dictations; nothing from Medical Dictation (each is adjustable in Settings → Privacy; Delete all history now clears it) under `%APPDATA%\com.aesplin.dictation`. A portable copy keeps no dictations unless changed. Logs, with dictated text left out, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
 | Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved, even when nothing is kept, and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written.                                                                        |
 | Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V, or Shift+Insert or typed keys if chosen in Settings. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                                                                                                      |
-| Clipboard            | Text is pasted through the clipboard, then the previous clipboard text is restored. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.                                                                                                                  |
+| Clipboard            | Text is pasted through the clipboard. Once it has gone in, 1 to 8 seconds later, the previous clipboard text is restored. If no program reads it, the clipboard is emptied and Aesplin says so. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.      |
 | Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Media playback       | Off by default. With **Pause media while dictating** on, it asks Windows to pause apps that are playing (the same controls as the volume pop-up) and to resume them afterwards. It checks only whether an app is playing, never what, and logs no app names.                                                                                                                                                                                                                        |
 | Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                                                                                                                                             |
@@ -270,9 +272,22 @@ use is pinned to an exact commit. Signing does not remove SmartScreen's
 warning on day one: Windows builds reputation for the signed publisher as
 people download and run it.
 
-The Mac app is not signed with an Apple certificate yet, which is why macOS
-asks before opening it the first time and wants its permission again after an
-update.
+The Mac workflow signs the app and has Apple check it (notarization) once these
+secrets are set in the same place. They need an
+[Apple Developer Program](https://developer.apple.com/programs/) membership:
+
+| Secret                       | Value                                                                                                                                                                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`          | A [_Developer ID Application_ certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and its private key, exported as a `.p12` file, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of that file                                                                                                                                                                     |
+| `APPLE_API_KEY`              | The text of an [App Store Connect team key](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/) (the `.p8` file) with the _Developer_ role                 |
+| `APPLE_API_KEY_ID`           | That key's ID                                                                                                                                                                                 |
+| `APPLE_API_ISSUER_ID`        | The issuer ID, shown above the list of keys                                                                                                                                                   |
+
+As on Windows, only builds of `main` and of version tags are signed. Without the
+secrets the build is unsigned: macOS then asks before opening the app the first
+time, and wants its permission again after every update. The certificate lasts a
+year, and a new one from the same membership keeps the permission.
 
 ## Code signing policy
 

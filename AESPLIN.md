@@ -89,9 +89,12 @@ keep merging. Don't edit or delete them.
    before the cursor and capitalises the first word, or doesn't, and adds a
    space before it if needed. When it can't read them (Citrix, Remote Desktop)
    the text is pasted unchanged. Pasting adds a trailing space (not after a
-   line break) and uses CRLF on Windows. On a Mac what was copied before comes
-   back a second after the app has read the text (`paste_tx`), however long that
-   took.
+   line break) and uses CRLF on Windows. What was copied before comes back a
+   second after another program has read the text (`paste_tx`, Handy's reliable
+   paste), and on Windows not while the text box shows that it isn't in yet
+   (`caret_context::is_in`). When it came back on a timer, a program that was slow
+   to paste put it in instead of the dictation. If no program reads the text for 8
+   seconds, the clipboard is emptied and the card says so.
 4. Before that fitting, `paste_last::hold` keeps the text in memory for 10
    minutes. Paste Last Dictation fits it to the cursor afresh and pastes it the
    same way. The text goes nowhere else.
