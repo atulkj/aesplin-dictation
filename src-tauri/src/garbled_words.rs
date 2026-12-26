@@ -191,6 +191,12 @@ mod tests {
                 "The myocardium, comma, mild to moderate stenosis.",
                 "the myocardium {comma} mild to moderate stenosis",
             ),
+            // "mL" exists, so it stays, though the other spells it out.
+            (
+                "less than 10 mL. EstTIimated contrast",
+                "Less than 10 milliliters. Estimated contrast.",
+                "less than 10 mL. Estimated contrast",
+            ),
             // Headings and dictated punctuation stay.
             (
                 "[IMPRESION] {colon} Anjina {new paragraph} rest",

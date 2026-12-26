@@ -13,7 +13,8 @@ use crate::taught_words::is_stand_in;
 #[derive(Clone, Debug)]
 pub struct Word<'a> {
     pub text: &'a str,
-    /// Its letters and digits in lower case: all that counts.
+    /// Its letters and digits in lower case: all that counts. What MedASR
+    /// shortens and the second typist spells out has the same key.
     pub key: String,
     /// Part of dictated punctuation, such as both words of "new paragraph",
     /// or a taught word: the second typist's words never take its place.
@@ -23,9 +24,16 @@ pub struct Word<'a> {
 impl<'a> Word<'a> {
     fn new(text: &'a str) -> Self {
         let key = text.chars().filter(|c| c.is_alphanumeric());
+        let key: String = key.flat_map(char::to_lowercase).collect();
+        let key = match key.as_str() {
+            "milliliters" => "ml".to_string(),
+            "millimeters" => "mm".to_string(),
+            "doctor" => "dr".to_string(),
+            _ => key,
+        };
         Self {
             text,
-            key: key.flat_map(char::to_lowercase).collect(),
+            key,
             command: false,
         }
     }
@@ -179,6 +187,12 @@ mod tests {
             (
                 "[PLAN] {colon} rest {period} {new paragraph}",
                 "Plan colon rest, period, new paragraph.",
+                vec![],
+            ),
+            // So is what MedASR shortens.
+            (
+                "Dr. {comma} 10 mL and 5 mm",
+                "Doctor, comma, 10 milliliters and 5 millimeters.",
                 vec![],
             ),
         ] {
