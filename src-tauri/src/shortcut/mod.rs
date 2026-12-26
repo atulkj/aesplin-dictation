@@ -1017,6 +1017,12 @@ pub fn change_paste_method_setting(app: AppHandle, method: String) -> Result<(),
     };
     settings.paste_method = parsed;
     settings::write_settings(&app, settings);
+    // Aesplin: the menu shows it and can change it; keep both in step.
+    tray::update_tray_menu(&app);
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({ "setting": "paste_method", "value": parsed }),
+    );
     Ok(())
 }
 

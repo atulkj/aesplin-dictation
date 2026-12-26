@@ -49,6 +49,7 @@ mod microphone_order;
 mod notices;
 mod overlay;
 mod paste_last;
+mod paste_method_menu;
 mod paste_tx;
 pub mod permissions;
 pub mod portable;
@@ -399,6 +400,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 }
                 log::info!("Language switched to {} via tray.", language);
                 tray::rebuild_tray_menu(app);
+            }
+            // Aesplin: also the floating microphone's menu.
+            id if id.starts_with(paste_method_menu::ID_PREFIX) => {
+                paste_method_menu::choose(app, &id[paste_method_menu::ID_PREFIX.len()..]);
             }
             _ => {}
         })

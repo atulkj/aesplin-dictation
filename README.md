@@ -145,8 +145,10 @@ there.
 - If text doesn't appear in an app (some programs reached through Citrix
   ignore Ctrl+V), change **Settings → Putting text into other apps** to
   **Paste with Shift+Insert** (not on a Mac) or **Direct**, which types the
-  text instead. On a Mac, choose **Direct** for Citrix and Remote Desktop,
-  where pasting may bring in what you copied before.
+  text instead. The same choices are under **Paste Method** when you
+  right-click the floating microphone or the tray icon. On a Mac, choose
+  **Direct** for Citrix and Remote Desktop, where pasting may bring in what
+  you copied before.
 
 ### Choosing microphones
 

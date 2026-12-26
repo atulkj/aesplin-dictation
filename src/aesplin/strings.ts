@@ -182,7 +182,7 @@ export const S = {
     microphone: "Microphone and sound",
     startup: "Startup",
     pasteMethod: "Putting text into other apps",
-    pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
+    pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option. You can also change this by right-clicking the floating microphone or the ${APP_NAME} icon ${ON_A_MAC ? "in the menu bar" : "by the clock"} and choosing Paste Method.`,
     privacy: "Privacy",
     privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there. A word you teach by voice is kept until you forget it: how it is spelled, and numbers for how it sounds. Its recordings aren't kept.`,
   },
