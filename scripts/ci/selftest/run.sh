@@ -23,7 +23,8 @@ sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPL
 # list.txt has one a line: lesson|voice|word|file, or
 # note|voice|medical or everyday|file|text.
 words=('Mansouri' 'Obicetrapib' 'Dr. Borg' 'Farapulse')
-lesson=('150|%s' '185|%s' '165|We talked about %s again this morning.' '180|Please send the %s report to me today.')
+lesson=('150|%s' '185|%s' '165|We talked about %s again this morning.' '180|Please send the %s report to me today.'
+  '195|We talked about %s again this morning.' '155|Please send the %s report to me today.') # The last two only if it sounded different each time.
 notes=(
   'medical|165|Mr. Mansouri was seen in the clinic today period He denies chest pain comma shortness of breath and palpitations period I will see Mr. Mansouri again in six months period'
   'medical|175|He was started on Obicetrapib ten milligrams once daily period There are no side effects from Obicetrapib period His blood pressure was one hundred and thirty over eighty period'

@@ -735,9 +735,11 @@ fn teach(test: &Arc<Test>, word: &str, files: &[String], shots: Option<String>) 
         .collect();
     let left = SAID.lock().unwrap().len();
     test.close_main_window();
-    ensure(left == 0, format!("{left} recordings weren't asked for"))?;
+    // The last two are only asked for if it sounded different each time.
+    ensure(left <= 2, format!("{left} recordings weren't asked for"))?;
     Ok(format!(
-        "from the end of a recording to the next one (0.6 s of it a pause), and to Done: {}",
+        "{} recordings; from the end of one to the next (0.6 s of it a pause), and to Done: {}",
+        files.len() - left,
         took.join(", ")
     ))
 }
