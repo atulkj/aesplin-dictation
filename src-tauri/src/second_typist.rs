@@ -2,17 +2,18 @@
 //! model Cohere Transcribe 2 Light can listen as well, to catch MedASR's
 //! mistakes. Off unless switched on in Settings.
 //!
-//! - Where MedASR wrote a word that doesn't exist, the second typist's words
-//!   go in (`garbled_words`). Where the two disagree about something that
-//!   matters, such as a "no", the text stays as MedASR wrote it
-//!   (`second_opinion`). The card beside the floating microphone lists both,
-//!   to be checked.
+//! - Where MedASR wrote a word that doesn't exist, or "no" for "now" or "new",
+//!   the second typist's words go in (`garbled_words`). Where the two disagree
+//!   about something else that matters, such as a number, the text stays as
+//!   MedASR wrote it (`second_opinion`). The card beside the floating
+//!   microphone lists both, to be checked.
 //! - The two models take turns. At the same time, both would be far slower on
 //!   an old PC.
 //! - While the person speaks, it hears each piece after MedASR has written
-//!   it. Once they stop, it hears only the seconds around garbled words, and
-//!   the text waits for it no longer than `PATIENCE`. It hears the rest when
-//!   the text is in, and what it finds then is only listed.
+//!   it. Once they stop, it hears only the seconds around garbled words, then
+//!   those around each "no", and the text waits for it no longer than
+//!   `PATIENCE`. It hears the rest when the text is in, and what it finds then
+//!   is only listed.
 //! - It also says what it heard where a word that was taught by voice may have
 //!   been said, and right beside that (`around`, for `taught_words`). It hears
 //!   garbled and taught words that are close together at once (`together`).
@@ -44,7 +45,7 @@ use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 use crate::card::{self, Card, CardText, Message};
 use crate::dictation_modes::EVERYDAY_MODELS;
 use crate::engine_supervisor::{EngineError, EngineSupervisor, LoadSpec, LoadedInfo};
-use crate::garbled_words::{fill_in, garbled, RealWords};
+use crate::garbled_words::{fill_in, garbled, maybe_now, RealWords};
 use crate::managers::model::ModelManager;
 use crate::managers::transcription::{chosen_device, StreamRouter};
 use crate::medical_format::applies_to_arch;
@@ -195,9 +196,6 @@ impl Dictation {
     /// it while the person speaks. Once they have stopped, only around `places`,
     /// in seconds, and the garbled words in `written`, and to nothing twice.
     pub fn listen(&mut self, audio: &[f32], written: &Transcript, places: &[Range<f32>]) {
-        if ENGINE.loaded().is_none() {
-            return;
-        }
         if self.heard.is_empty() && self.recording.is_open() {
             self.hear_part(audio, 0..audio.len());
         }
@@ -206,6 +204,10 @@ impl Dictation {
             let garbled = garbled(&words, &self.real).into_iter();
             places.extend(garbled.map(|word| times[word].clone()));
         }
+        self.hear_around(audio, places);
+    }
+
+    fn hear_around(&mut self, audio: &[f32], mut places: Vec<Range<usize>>) {
         places.retain(|place| {
             let mut heard = self.heard.iter();
             !heard.any(|(part, _)| holds(part, place, audio.len()))
@@ -239,8 +241,14 @@ impl Dictation {
     /// Goes over a piece that MedASR has just written from `audio`.
     pub fn go_over(&mut self, written: &mut Transcript, audio: Vec<f32>) {
         self.listen(&audio, written, &[]);
+        let timed = timed_words(written);
+        if let Some((words, times)) = &timed {
+            // Last, because there can be many: the others need their time.
+            let noes = maybe_now(words).into_iter();
+            self.hear_around(&audio, noes.map(|word| times[word].clone()).collect());
+        }
         let heard = std::mem::take(&mut self.heard);
-        let Some((mut words, times)) = timed_words(written) else {
+        let Some((mut words, times)) = timed else {
             return;
         };
         let changed = correct(&mut words, &times, &heard, audio.len(), &self.real);
@@ -261,7 +269,7 @@ impl Dictation {
     /// `None` if it fails or takes too long. It then hears nothing more until
     /// the text is in.
     fn hear(&mut self, audio: Vec<f32>) -> Option<Transcript> {
-        if self.patience.is_zero() {
+        if self.patience.is_zero() || ENGINE.loaded().is_none() {
             return None;
         }
         // While the person speaks, MedASR needs the other half of the time.

@@ -186,10 +186,10 @@ while Dragon is running, close Dragon and try again.
 - If your computer has 8 GB of memory or more, try **Settings → Medical
   Dictation → Second typist**. Everyday Dictation's Light model (about 530 MB)
   then listens to Medical Dictation as well. Where MedASR writes a word that
-  doesn't exist, the second typist's word goes in. Where the two disagree about
-  a "no", a number, or "hyper" and "hypo", or MedASR left something out, your
-  text stays as it is. A card beside the floating microphone lists both, so that
-  you can check them.
+  doesn't exist, or "no" for "now" or "new", the second typist's word goes in.
+  Where the two disagree about any other "no", a number, or "hyper" and "hypo",
+  or MedASR left something out, your text stays as it is. A card beside the
+  floating microphone lists both, so that you can check them.
 
 ---
 

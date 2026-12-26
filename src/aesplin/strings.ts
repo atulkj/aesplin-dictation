@@ -244,7 +244,7 @@ export const S = {
   secondTypist: {
     title: "Second typist",
     description:
-      "Everyday Dictation's Light model listens as well. Where MedASR writes a word that doesn't exist, the second typist's word goes in. Where they disagree about a “no”, a number, or “hyper” and “hypo”, or MedASR left something out, nothing changes. A card beside the floating microphone lists both, so that you can check them. Needs a one-time download of about 530 MB, and up to 1 GB of memory.",
+      "Everyday Dictation's Light model listens as well. Where MedASR writes a word that doesn't exist, or “no” for “now” or “new”, the second typist's word goes in. Where they disagree about any other “no”, a number, or “hyper” and “hypo”, or MedASR left something out, nothing changes. A card beside the floating microphone lists both, so that you can check them. Needs a one-time download of about 530 MB, and up to 1 GB of memory.",
     lowMemory:
       "This computer has too little memory for the second typist. It would slow everything down.",
     noFloatingMic:

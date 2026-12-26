@@ -9,6 +9,9 @@
 //! - Nothing goes in where that would touch a number, or a word that can turn
 //!   the meaning round, such as "no", "new", "left" or "hypotension"
 //!   (`TURNS_MEANING`).
+//! - But for one mistake that MedASR makes again and again: it writes "no" for
+//!   "now" and "new", as in "There is now evidence of". Where the second typist
+//!   heard one of these, it goes in.
 //! - Nothing goes in where MedASR wrote nothing, and MedASR's words are never
 //!   dropped without others in their place.
 //! - Dictated punctuation, and MedASR's own capitals and brackets, stay.
@@ -89,11 +92,17 @@ pub fn garbled(typed: &[String], real: &RealWords) -> Vec<usize> {
     (0..words.len()).filter(|&i| garbled(&words[i])).collect()
 }
 
+/// Which words may have been "now" or "new": MedASR also writes "no" for those.
+pub fn maybe_now(typed: &[String]) -> Vec<usize> {
+    let words = typed_words(typed.iter().map(String::as_str));
+    (0..words.len()).filter(|&i| words[i].key == "no").collect()
+}
+
 /// Puts words from `heard`, the second typist's text for the same few
-/// seconds, in the place of garbled ones in `typed` that it heard `in_full`.
-/// Returns each place, with what MedASR wrote and what went in. In `typed`,
-/// the first word there then holds all of what went in, and the others are
-/// empty.
+/// seconds, in the place of garbled ones in `typed` that it heard `in_full`,
+/// and "now" or "new" in the place of "no". Returns each place, with what
+/// MedASR wrote and what went in. In `typed`, the first word there then holds
+/// all of what went in, and the others are empty.
 pub fn fill_in(
     typed: &mut [String],
     heard: &str,
@@ -115,11 +124,11 @@ pub fn fill_in(
         let garbled = |i: usize| real.is_garbled(words[i].text) && in_full(i);
         // Extra words may be the punctuation, misheard: "call on" for "colon".
         let misheard = old.len() < whole && new.len() > old.len();
-        if misheard
-            || !place.clone().any(garbled)
-            || new.iter().any(|word| real.is_garbled(word.text))
-            || old.iter().chain(new).any(|word| turns_meaning(&word.key))
-        {
+        let better = place.clone().any(garbled)
+            && !misheard
+            && !new.iter().any(|word| real.is_garbled(word.text))
+            && !old.iter().chain(new).any(|word| turns_meaning(&word.key));
+        if !better && !(was_now(old, new) && in_full(place.start)) {
             continue;
         }
         let mut spot = Place::new(&words, &place, new);
@@ -131,6 +140,12 @@ pub fn fill_in(
         typed[place.start] = spot.heard.clone();
     }
     filled.into_iter().map(|(_, spot)| spot).collect()
+}
+
+/// "Now" or "new", where MedASR wrote "no".
+fn was_now(old: &[Word], new: &[Word]) -> bool {
+    let is = |words: &[Word], key: &str| words.len() == 1 && words[0].key == key;
+    is(old, "no") && (is(new, "now") || is(new, "new"))
 }
 
 /// `place` without the dictated punctuation at its ends. `None` when that
@@ -233,6 +248,39 @@ mod tests {
             ("[MEDIKATIONS] {colon} rest", "Medications call on rest"),
         ] {
             assert_eq!(filled(typed, heard, &[]), (typed.to_string(), 0));
+        }
+    }
+
+    #[test]
+    fn no_gives_way_to_now_and_new() {
+        for (typed, heard, expected) in [
+            (
+                "There is no evidence of pneumonia {period} There are no signs",
+                "There is now evidence of pneumonia, period. There are now signs.",
+                "There is now evidence of pneumonia {period} There are now signs",
+            ),
+            (
+                "{comma} No chest pain",
+                "New chest pain.",
+                "{comma} New chest pain",
+            ),
+            // Not the other way round, nor any other word that says no.
+            (
+                "there is now pain",
+                "There is no pain.",
+                "there is now pain",
+            ),
+            ("is not tender", "Is now tender.", "is not tender"),
+            // Another word is in the way.
+            ("no murmur", "Now the murmur.", "no murmur"),
+            // Before a taught word.
+            (
+                "on no \u{a000} today",
+                "On no Leqvio today.",
+                "on no \u{a000} today",
+            ),
+        ] {
+            assert_eq!(filled(typed, heard, &[]).0, expected);
         }
     }
 
