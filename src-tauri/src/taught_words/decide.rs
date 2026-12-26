@@ -51,11 +51,15 @@ pub fn was_said(
 
 /// How much of the place is taken up by ordinary words that the model wrote
 /// and that `sounds_right`: 1 is all of it.
-pub fn ordinary(words: &[Word], place: &Found, sounds_right: impl Fn(&Word) -> bool) -> f32 {
+pub fn ordinary(
+    words: &[Word],
+    place: &Found,
+    sounds_right: impl Fn(&Word, &Found) -> bool,
+) -> f32 {
     let there = |word: &Word| word.between(place.start, place.end);
     let words = words
         .iter()
-        .filter(|word| word.kind == Kind::Real && there(word) > 0.0 && sounds_right(word));
+        .filter(|word| word.kind == Kind::Real && there(word) > 0.0 && sounds_right(word, place));
     words.map(there).sum::<f32>() / (place.end - place.start)
 }
 
@@ -124,6 +128,7 @@ mod tests {
             word: 0,
             start,
             end,
+            sound: alike,
             alike,
         }
     }
@@ -165,9 +170,9 @@ mod tests {
         let words = written("_and _so _on _zenvoqa _now");
         // Half of it is "so". "On" doesn't sound right, "zenvoqa" is garbled.
         let place = found(0.2, 0.6, ENOUGH);
-        let half = ordinary(&words, &place, |word| word.text != "on");
+        let half = ordinary(&words, &place, |word, _| word.text != "on");
         assert!((half - 0.5).abs() < 0.01);
-        assert_eq!(ordinary(&words, &found(0.6, 0.8, ENOUGH), |_| true), 0.0);
+        assert_eq!(ordinary(&words, &found(0.6, 0.8, ENOUGH), |_, _| true), 0.0);
         assert!(!was_said("Sellen", &place, half, || None));
         let place = found(0.2, 0.6, ENOUGH + MORE);
         assert!(was_said("Sellen", &place, half, || None));

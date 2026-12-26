@@ -57,8 +57,10 @@ const SAME_PLACE: f32 = 0.35;
 const ORDINARY: f32 = 0.4;
 const MOST_LIKE: usize = 20;
 const USUAL: f32 = 0.43;
-/// How alike a place is to an ordinary word that was said there.
+/// How alike a place is to an ordinary word that was said there. With noise it
+/// is less, but still this much `MORE_ALIKE` than it is to the taught word.
 const SURE: f32 = 0.85;
+const MORE_ALIKE: f32 = 0.1;
 
 /// What was learned. All of it is `f32`s, one after the other.
 struct Learned {
@@ -171,8 +173,10 @@ pub struct Found {
     pub word: usize,
     pub start: f32,
     pub end: f32,
-    /// How alike it is to the times it was taught (1 is the same, 0 is
-    /// nothing alike), less a part of how alike it is to an ordinary word.
+    /// How alike it sounds to the times it was taught: 1 is the same, 0 is
+    /// nothing alike.
+    pub sound: f32,
+    /// That, less a part of how alike it is to an ordinary word.
     pub alike: f32,
 }
 
@@ -295,16 +299,18 @@ impl Heard {
         found
     }
 
-    /// Whether an ordinary word was said at about this place, as far as its
-    /// sound tells. For a word that isn't in `ordinary_words.txt` it can't.
-    pub fn says(&self, word: &str, place: &Range<f32>) -> bool {
+    /// Whether an ordinary word was said at about this place, and not a taught
+    /// one with this `sound`, as far as the ear can tell. For a word that isn't
+    /// in `ordinary_words.txt` it can't.
+    pub fn says(&self, word: &str, place: &Range<f32>, sound: f32) -> bool {
+        let enough = SURE.min(sound + MORE_ALIKE);
         let words = &LEARNED.ordinary_words;
         let mut all = words.iter();
         let word = all.position(|other| other.eq_ignore_ascii_case(word));
         word.is_some_and(|word| {
             let print = LEARNED.ordinary.iter().skip(word).step_by(words.len());
             let print: Vec<f32> = print.copied().collect();
-            self.near(place).any(|other| dot(&other, &print) >= SURE)
+            self.near(place).any(|other| dot(&other, &print) >= enough)
         })
     }
 
@@ -442,11 +448,15 @@ fn places(windows: &[Window], word: usize, takes: &[Take], enough: f32) -> Vec<F
     let found = windows
         .iter()
         .filter(|window| (shortest..=longest).contains(&(window.length as f32)))
-        .map(|window| Found {
-            word,
-            start: window.start(),
-            end: window.end(),
-            alike: alike(&window.print, takes),
+        .map(|window| {
+            let alike = alike(&window.print, takes);
+            Found {
+                word,
+                start: window.start(),
+                end: window.end(),
+                sound: alike,
+                alike,
+            }
         })
         .filter(|place| place.alike >= enough);
     most_alike(found.collect())
@@ -672,8 +682,26 @@ pub(super) mod tests {
         assert!(known(place.start - 0.1..place.end + 0.1));
         assert!(!known(place.start - 0.6..place.end - 0.6));
         // Nothing was heard, or not a word that has a print.
-        assert!(!Heard { frames: vec![] }.says("strange", &place));
-        assert!(!heard.says("Zednik", &place));
+        assert!(!Heard { frames: vec![] }.says("strange", &place, 0.0));
+        assert!(!heard.says("Zednik", &place, 0.0));
+    }
+
+    #[test]
+    fn with_noise_an_ordinary_word_is_more_alike_than_the_taught_one() {
+        let frames = [sound(3, 20), sound(1, 16), sound(4, 20)].concat();
+        let (heard, place) = (Heard { frames }, seconds(20..36));
+        let words = &LEARNED.ordinary_words;
+        let print: Vec<f32> = LEARNED
+            .ordinary
+            .iter()
+            .step_by(words.len())
+            .copied()
+            .collect();
+        let alike = heard.near(&place).map(|other| dot(&other, &print));
+        let alike = alike.fold(0.0, f32::max);
+        assert!(alike < SURE);
+        assert!(heard.says(words[0], &place, alike - MORE_ALIKE - 0.01));
+        assert!(!heard.says(words[0], &place, alike - MORE_ALIKE + 0.01));
     }
 
     #[test]
