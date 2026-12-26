@@ -389,7 +389,9 @@ impl Test {
         }
         let loaded = self.limited(180, |test| {
             let start = Instant::now();
-            crate::commands::models::switch_active_model(&test.app, MEDICAL_MODEL)?;
+            // The app may be loading it by itself already.
+            let load = || crate::commands::models::switch_active_model(&test.app, MEDICAL_MODEL);
+            wait(60_000, || load().ok()).map_or_else(load, |_| Ok(()))?;
             wait(120_000, || second_typist::is_loaded().then_some(()))
                 .ok_or("the second typist wasn't loaded after 2 minutes")?;
             Ok(format!("after {}", ms(start.elapsed())))
