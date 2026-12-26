@@ -13,6 +13,8 @@
 //!   it. Once they stop, it hears only the seconds around garbled words, and
 //!   the text waits for it no longer than `PATIENCE`. It hears the rest when
 //!   the text is in, and what it finds then is only listed.
+//! - It also says what it heard where a word that was taught by voice may have
+//!   been said (`around`, see `taught_words::decide`).
 //! - The text goes in as MedASR wrote it when the second typist isn't ready,
 //!   takes too long or fails.
 //! - It is in memory only while MedASR is, so Everyday Dictation with the same

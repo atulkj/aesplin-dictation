@@ -4,8 +4,9 @@
 //! them into a sound print: 128 numbers that are close together for the same
 //! word and far apart for different ones, however fast it was said and
 //! whether it was said alone or in a sentence. What makes them so was learned
-//! from 48,000 words of public recordings (LibriSpeech) and is in
-//! `sound_print.bin`; `make_sound_print.py` in the research folder makes it.
+//! from 48,000 words of public recordings (LibriSpeech), by linear
+//! discriminant analysis with each word as a class. It is in
+//! `sound_print.bin`.
 //!
 //! - A word is cut into 8 equal parts, so its length hardly matters.
 //! - To find a word, the print of every stretch of about its length is

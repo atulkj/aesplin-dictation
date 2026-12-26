@@ -21,13 +21,11 @@ const ENOUGH_FOR_PART: f32 = 0.85;
 /// A place that is less alike isn't looked at.
 pub const ENOUGH_FOR_TWO: f32 = 0.55;
 
-/// How much of the spelling the second typist has to get right: when it wrote
-/// something garbled, words that exist ("Yeah La Ran" for "Oyelaran"), or
-/// words that exist and that the model wrote too ("Abdul Rahman" for
-/// "Abdelrahman").
+/// How much of the spelling the second typist has to get right, when it wrote
+/// something garbled or words that exist. Those are most often just what was
+/// said: "slander me" isn't "Falander", and "Ferrero" isn't "Ferreira".
 const SPELLED_ALIKE: f32 = 0.5;
-const SPELLED_ALIKE_BY_REAL: f32 = 0.6;
-const SPELLED_ALIKE_BY_BOTH: f32 = 0.8;
+const SPELLED_ALIKE_BY_REAL: f32 = 0.8;
 
 /// Whether the taught word was said at `place`, where the model wrote `words`.
 /// `ask` gives the words that the second typist wrote around it.
@@ -51,7 +49,6 @@ pub fn was_said(
         let other = ask()?;
         let other = over(&other, place);
         let enough = match all_exist(&other) {
-            true if text(&written) == text(&other) => SPELLED_ALIKE_BY_BOTH,
             true => SPELLED_ALIKE_BY_REAL,
             false => SPELLED_ALIKE,
         };
@@ -117,14 +114,13 @@ fn goes_on(word: &[Piece], place: &Found) -> bool {
 /// is the same. It never learned the word either, but it guesses better than
 /// MedASR: "Widjay Singha" for "Wijesinghe".
 fn spelled_alike(spelling: &str, other: &[&Word]) -> f32 {
-    let alike = |words: &[&Word]| swap::spelled_alike(spelling, &text(words));
+    let alike = |words: &[&Word]| {
+        let written: String = words.iter().map(|word| &*word.text).collect();
+        swap::spelled_alike(spelling, &written)
+    };
     // Any of its words in a row, since one beside the place can be with them.
     let runs = (1..=other.len()).flat_map(|count| other.windows(count));
     runs.map(alike).fold(0.0, f32::max)
-}
-
-fn text(words: &[&Word]) -> String {
-    words.iter().map(|word| letters(&word.text)).collect()
 }
 
 #[cfg(test)]
@@ -197,15 +193,15 @@ mod tests {
             ("Wijesinghe", "_[Medic", "_Widjay _Singha", true),
             ("Etobicoke", "_a _tobacco", "_Etobicoke", true),
             ("Mansouri", "_me _sorry", "_Dr. _Mansowri,", true),
-            ("Oyelaran", "_[unin", "_yeah, _La _Ran", true),
             // Not like it, or nothing.
             ("Farapulse", "_verapamel", "_Verapamil", false),
             ("Zednik", "_zedni", "_the", false),
             ("Zednik", "_zedni", "_", false),
             ("Aesplin", "_jest", "_chest _pain", false),
-            // Both wrote it, and it exists.
+            // Words that exist have to be more like it.
             ("Aesplin", "_aspirin", "_aspirin,", false),
-            ("Ferreira", "_Pereira", "_Pereira", false),
+            ("Falander", "_slender _me", "_slander _me.", false),
+            ("Ferreira", "_[Medic", "_Ferrero", false),
             ("Abdelrahman", "_Abdul _Rahman", "_Abdul _Rahman", true),
         ] {
             let (pieces, words) = written(medasr);
