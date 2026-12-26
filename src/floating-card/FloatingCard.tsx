@@ -3,9 +3,14 @@ import { listen } from "@tauri-apps/api/event";
 import { commands, type Card, type Check } from "@/bindings";
 import { CARD_BUTTONS, cardText, S } from "@/aesplin/strings";
 
+/** Without the brackets that MedASR writes around a heading. */
+const plain = (words: string) => words.replace(/[[\]]/g, "");
+
 /** A place to check: what the text has in bold, then the other version. */
 const CheckRow: React.FC<Check> = ({ place, changed }) => {
-  const { before, typed, heard, after } = place;
+  const { before, after } = place;
+  const typed = plain(place.typed);
+  const heard = plain(place.heard);
   let other = S.secondTypist.heard(heard);
   if (changed) other = S.secondTypist.wrote(typed);
   else if (!heard) other = S.secondTypist.heardNothing;
