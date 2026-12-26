@@ -14,7 +14,10 @@ $lesson = @(
     @(-2, '{0}'),
     @(0, '{0}'),
     @(-1, 'We talked about {0} again this morning.'),
-    @(0, 'Please send the {0} report to me today.'))
+    @(0, 'Please send the {0} report to me today.'),
+    # Only if it sounded different each time.
+    @(1, 'We talked about {0} again this morning.'),
+    @(-2, 'Please send the {0} report to me today.'))
 $notes = @(
     @('medical', -1, 'Mr. Mansouri was seen in the clinic today period He denies chest pain comma shortness of breath and palpitations period I will see Mr. Mansouri again in six months period'),
     @('medical', 0, 'He was started on Obicetrapib ten milligrams once daily period There are no side effects from Obicetrapib period His blood pressure was one hundred and thirty over eighty period'),
