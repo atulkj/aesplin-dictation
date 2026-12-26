@@ -65,9 +65,8 @@ struct Learned {
 
 static LEARNED: Lazy<Learned> = Lazy::new(|| {
     let bytes = include_bytes!("sound_print.bin");
-    let mut numbers = bytes
-        .chunks_exact(4)
-        .map(|four| f32::from_le_bytes(four.try_into().unwrap()));
+    let numbers = bytes.as_chunks().0.iter();
+    let mut numbers = numbers.map(|four| f32::from_le_bytes(*four));
     let mut next = |n: usize| -> Vec<f32> { numbers.by_ref().take(n).collect() };
     Learned {
         middle: next(Ear::WIDTH),
@@ -121,10 +120,10 @@ impl TryFrom<Kept> for Take {
         if kept.frames.len() < AXES {
             return Err("a taught word has no sound");
         }
-        let frames = kept.frames.chunks_exact(AXES);
+        let frames = kept.frames.as_chunks::<AXES>().0.iter();
         let heard = Heard {
             frames: frames
-                .map(|frame| std::array::from_fn(|i| f32::from(frame[i]) / 100.0))
+                .map(|frame| frame.map(|value| f32::from(value) / 100.0))
                 .collect(),
         };
         let word = heard.frame_at(kept.start)..=heard.frame_at(kept.end);
@@ -158,13 +157,10 @@ impl Heard {
     /// `heard` is what `Ear::listen` gave.
     pub fn new(heard: &[f32]) -> Self {
         let learned = &*LEARNED;
-        let frames = heard.chunks_exact(Ear::WIDTH).map(|frame| {
+        let axes = learned.axes.as_chunks::<AXES>().0;
+        let frames = heard.as_chunks::<{ Ear::WIDTH }>().0.iter().map(|frame| {
             let mut out = [0.0; AXES];
-            for ((value, middle), row) in frame
-                .iter()
-                .zip(&learned.middle)
-                .zip(learned.axes.chunks_exact(AXES))
-            {
+            for ((value, middle), row) in frame.iter().zip(&learned.middle).zip(axes) {
                 add(&mut out, row, value - middle);
             }
             out
@@ -266,18 +262,14 @@ impl Heard {
                 found.extend(places(&windows, word, takes, enough));
             }
         }
-        found.sort_by(|a, b| b.alike.total_cmp(&a.alike));
-        let mut best: Vec<Found> = Vec::new();
-        for place in found {
-            if !best.iter().any(|other| same_place(other, &place)) {
-                best.push(place);
-            }
-        }
-        for place in &mut best {
+        let mut found = most_alike(found);
+        for place in &mut found {
             self.finer(place, words[place.word]);
         }
-        best.sort_by(|a, b| a.start.total_cmp(&b.start));
-        best
+        // Two can turn out to be of the same sound only now.
+        let mut found = most_alike(found);
+        found.sort_by(|a, b| a.start.total_cmp(&b.start));
+        found
     }
 
     /// The print of every stretch: one of each length from every frame on, for
@@ -376,7 +368,7 @@ fn places(windows: &[Window], word: usize, takes: &[Take], enough: f32) -> Vec<F
     let lengths = takes.iter().map(|take| take.frames.len() as f32);
     let shortest = lengths.clone().fold(f32::MAX, f32::min) * SHORTER;
     let longest = lengths.fold(0.0, f32::max) * LONGER;
-    let mut found: Vec<Found> = windows
+    let found = windows
         .iter()
         .filter(|window| (shortest..=longest).contains(&(window.length as f32)))
         .map(|window| Found {
@@ -385,8 +377,12 @@ fn places(windows: &[Window], word: usize, takes: &[Take], enough: f32) -> Vec<F
             end: window.end(),
             alike: alike(&window.print, takes),
         })
-        .filter(|place| place.alike >= enough)
-        .collect();
+        .filter(|place| place.alike >= enough);
+    most_alike(found.collect())
+}
+
+/// The places without those that lie over a better one. The best is first.
+fn most_alike(mut found: Vec<Found>) -> Vec<Found> {
     found.sort_by(|a, b| b.alike.total_cmp(&a.alike));
     let mut best: Vec<Found> = Vec::new();
     for place in found {
@@ -484,7 +480,7 @@ fn unit<const N: usize>(from: &[f32; N]) -> [f32; N] {
 /// Adds what one part of a word says to a print.
 fn add_part(print: &mut [f32; PRINT], part: usize, frame: &[f32; AXES]) {
     let rows = &LEARNED.print[part * AXES * PRINT..][..AXES * PRINT];
-    for (&value, row) in frame.iter().zip(rows.chunks_exact(PRINT)) {
+    for (&value, row) in frame.iter().zip(rows.as_chunks::<PRINT>().0) {
         add(print, row, value);
     }
 }

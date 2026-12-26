@@ -34,7 +34,7 @@ use once_cell::sync::Lazy;
 use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, Manager};
-use transcribe_cpp::{RunOptions, Transcript};
+use transcribe_cpp::{RunOptions, TimestampKind, Transcript};
 
 use crate::audio_toolkit::chunking::ChunkLength;
 use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
@@ -149,6 +149,8 @@ pub struct Dictation {
     /// Spells out the taught words in the list.
     taught: Option<Arc<Taught>>,
     patience: Duration,
+    /// All of the piece that MedASR has just written, once heard.
+    heard: Option<Transcript>,
     found: Vec<Check>,
     left: Vec<Piece>,
 }
@@ -176,22 +178,47 @@ impl Dictation {
             real: RealWords::with(own.chain(spellings)),
             taught: taught.clone(),
             patience: PATIENCE,
+            heard: None,
             found: Vec::new(),
             left: Vec::new(),
         })
     }
 
+    /// What it writes around `place`, in seconds, of a piece that MedASR has
+    /// just written from `audio`: for `taught_words`, before `go_over`.
+    pub fn around(&mut self, audio: &[f32], place: Range<f32>) -> Option<Transcript> {
+        self.hear_piece(audio);
+        if self.heard.is_some() {
+            return self.heard.clone();
+        }
+        ENGINE.loaded()?;
+        let sample = |seconds: f32| (seconds * SECOND as f32) as usize;
+        let start = sample(place.start).saturating_sub(AROUND);
+        let end = (sample(place.end) + AROUND).min(audio.len());
+        let mut heard = self.hear(audio.get(start..end)?.to_vec())?;
+        let earlier = (start * 1000 / SECOND) as i64;
+        for word in &mut heard.words {
+            word.t0_ms += earlier;
+            word.t1_ms += earlier;
+        }
+        Some(heard)
+    }
+
+    /// Hears all of a piece while the person speaks, once.
+    fn hear_piece(&mut self, audio: &[f32]) {
+        if self.heard.is_none() && ENGINE.loaded().is_some() && self.recording.is_open() {
+            self.heard = self.hear(audio.to_vec());
+        }
+    }
+
     /// Goes over a piece that MedASR has just written from `audio`.
     pub fn go_over(&mut self, written: &mut Transcript, audio: Vec<f32>) {
+        self.hear_piece(&audio);
+        let heard = self.heard.take().map(|heard| heard.text);
         let Some((mut words, times)) = timed_words(written) else {
             return;
         };
         let ready = ENGINE.loaded().is_some();
-        let heard = if ready && self.recording.is_open() {
-            self.hear(audio.clone())
-        } else {
-            None
-        };
         let changed = match &heard {
             Some(heard) => fill_in(&mut words, heard, &self.real),
             None if ready => self.fill_in_seconds(&mut words, &times, &audio),
@@ -225,21 +252,23 @@ impl Dictation {
             };
             let first = times.partition_point(|at| at.end <= window.start);
             let last = times.partition_point(|at| at.start < window.end);
-            changed.extend(fill_in(&mut words[first..last], &heard, &self.real));
+            changed.extend(fill_in(&mut words[first..last], &heard.text, &self.real));
         }
         changed
     }
 
     /// `None` if it fails or takes too long. It then hears nothing more until
     /// the text is in.
-    fn hear(&mut self, audio: Vec<f32>) -> Option<String> {
+    fn hear(&mut self, audio: Vec<f32>) -> Option<Transcript> {
         if self.patience.is_zero() {
             return None;
         }
         // While the person speaks, MedASR needs the other half of the time.
         let mut while_speaking = duration(&audio) / 2;
         let (sender, heard) = mpsc::channel();
-        std::thread::spawn(move || sender.send(hear(audio)));
+        std::thread::spawn(move || {
+            let _ = sender.send(hear(audio));
+        });
         loop {
             match heard.recv_timeout(TICK) {
                 Ok(heard) => return heard,
@@ -270,7 +299,7 @@ impl Dictation {
         let app = app.clone();
         std::thread::spawn(move || {
             for Piece { mut words, audio } in self.left {
-                let Some(heard) = hear(audio) else {
+                let Some(heard) = hear(audio).map(|heard| heard.text) else {
                     break;
                 };
                 let mut differs = fill_in(&mut words, &heard, &real);
@@ -297,17 +326,18 @@ fn duration(audio: &[f32]) -> Duration {
     Duration::from_secs_f64(audio.len() as f64 / SECOND as f64)
 }
 
-fn hear(audio: Vec<f32>) -> Option<String> {
+fn hear(audio: Vec<f32>) -> Option<Transcript> {
     let (length, started) = (duration(&audio), Instant::now());
     let options = RunOptions {
         language: Some("en".into()),
+        timestamps: TimestampKind::Word, // For `around`.
         ..Default::default()
     };
     match ENGINE.transcribe(audio, options) {
         Ok(heard) => {
             let took = started.elapsed();
             info!("The second typist heard {length:.1?} of audio in {took:.1?}");
-            Some(heard.text)
+            Some(heard)
         }
         Err(EngineError::Cancelled) => None,
         Err(e) => {

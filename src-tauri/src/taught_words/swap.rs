@@ -10,10 +10,13 @@
 //!   neighbours: "affectedhiter" gives "affected Hester".
 //! - A tag goes as a whole, with what is stuck to it. MedASR starts it early,
 //!   while "Dr." is still being said.
-//! - A word that exists goes if all of it lies in the place. If a part of it
+//! - A word that exists goes if most of it lies in the place. If a part of it
 //!   does, it goes if the place sounds more like the taught word with it than
 //!   without: "a tobacco" for "Etobicoke", but only "verr" of "the verr" for
 //!   "Aveir".
+//! - The Everyday Dictation model says exactly when each word starts and ends,
+//!   and doesn't run words together. So its words go whole, and the sound
+//!   doesn't need to decide.
 //! - Dictated punctuation always stays, also when a garbled word ran into it:
 //!   "[unintelligibleperiod}" gives "Zednik {period}".
 //! - A full stop or comma after the word stays on it, and so does an "'s"
@@ -41,17 +44,24 @@ const BEFORE: f32 = 0.05;
 const BEFORE_END: f32 = 0.03;
 /// What is left of it goes too if it is shorter than this and isn't a word.
 const REST: f32 = 0.25;
-/// How far a word that lies in the place may stick out.
-const INSIDE: f32 = 0.02;
-/// How much more alike the place has to be with the word before it, and with
-/// the word after it, for them to be a part of it. (Learned from 308 words
-/// that were said beside a taught one, and 81 that were written for it.)
-const WITH_THE_LAST: f32 = -0.15;
-const WITH_THE_NEXT: f32 = 0.3;
+/// How much of a word that exists has to lie in the place, for it to go: of
+/// one of MedASR's.
+const MOST: f32 = 0.8;
+/// Of one of the Everyday Dictation model's, and of a garbled one.
+const MOST_IN_EVERYDAY: f32 = 0.75;
+const SOME_IN_EVERYDAY: f32 = 0.4;
+/// If less of the word before the place does, it goes when this is lower than
+/// how much more alike the place is with it than without, plus half its share
+/// that lies in the place. The same for the word after it. (Learned from 318
+/// words that were said beside a taught one, and 71 that were written for it.)
+const WITH_THE_LAST: f32 = 0.0;
+const WITH_THE_NEXT: f32 = 0.45;
 /// How long before the place MedASR's tag for it may end.
 const TAG_REACH: f32 = 0.5;
 /// A letter that lasts no longer than this wasn't said by itself.
 const NO_LETTER: f32 = 0.07;
+/// MedASR sometimes runs the start of a name into them: "Dr.a".
+const TITLES: [&str; 4] = ["Dr.", "Mr.", "Mrs.", "Ms."];
 /// What can stand right after a word.
 pub const MARKS: &str = ".,;:?!";
 
@@ -85,21 +95,32 @@ impl Word {
     pub fn between(&self, start: f32, end: f32) -> f32 {
         (self.end.min(end) - self.start.max(start)).max(0.0)
     }
+
+    /// How much of it was said between two times: 1 is all of it.
+    fn share(&self, start: f32, end: f32) -> f32 {
+        self.between(start, end) / (self.end - self.start)
+    }
 }
 
 /// `pieces` with the `found` words in them. Those are in order and don't
-/// overlap. `alike` says how much a stretch sounds like one of them.
+/// overlap. `alike` says how much a stretch sounds like one of them. It is
+/// `None` if the pieces are whole words.
 pub fn swap(
     pieces: &[Piece],
     found: &[Piece],
     is_real: impl Fn(&str) -> bool,
-    alike: impl Fn(usize, Range<f32>) -> f32,
+    alike: Option<&dyn Fn(usize, Range<f32>) -> f32>,
 ) -> Vec<Piece> {
     let words = words(pieces, &is_real);
     // Which of `found` takes the place of each piece.
     let mut taken: Vec<Option<usize>> = vec![None; pieces.len()];
     for (n, place) in found.iter().enumerate() {
-        for piece in covered(pieces, &words, place, &is_real, |stretch| alike(n, stretch)) {
+        let spot = Spot::new(pieces, &words, place);
+        let covered = match alike {
+            Some(alike) => spot.covered(&is_real, |stretch| alike(n, stretch)),
+            None => spot.covered_words(),
+        };
+        for piece in covered.into_iter().flatten() {
             taken[piece].get_or_insert(n);
         }
     }
@@ -164,16 +185,24 @@ fn leave(text: &mut Vec<Piece>, rest: &[Piece]) {
 
 /// Groups pieces into words. Dictated punctuation is a word of its own.
 pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
+    // MedASR sometimes leaves a bracket open: "{period There was {comma}".
+    let closed = |open: usize| {
+        let after = pieces.get(open + 1..).unwrap_or_default().iter();
+        let mut after = after.take_while(|piece| !piece.text.starts_with('{'));
+        pieces[open].text.contains('}') || after.any(|piece| piece.text.contains('}'))
+    };
     // The pieces of each word, and whether it is dictated punctuation.
     let mut words: Vec<(Range<usize>, bool)> = Vec::new();
     let mut in_command = false;
     for (i, piece) in pieces.iter().enumerate() {
-        let opens = piece.text.starts_with('{');
+        let opens = piece.text.starts_with('{') && closed(i);
         // MedASR sometimes starts a word twice: "b Barostim".
         let starts = |word: &Range<usize>| {
             let begun = joined(&pieces[word.clone()]);
             let letter = begun.chars().count() <= 1 && !matches!(&*begun, "a" | "I" | "i");
-            piece.starts_word && !(letter && piece.start - pieces[word.start].start < NO_LETTER)
+            let again = letter && piece.start - pieces[word.start].start < NO_LETTER;
+            let name = |c: char| c.is_alphanumeric() || c == '[';
+            piece.starts_word && !again || TITLES.contains(&&*begun) && piece.text.starts_with(name)
         };
         match words.last_mut() {
             Some((word, _)) if in_command => word.end = i + 1,
@@ -209,6 +238,7 @@ pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
         let real = text.contains(char::is_alphanumeric) && is_real(&text);
         // Headings are in capitals and tags aren't: "[PLAN]", "[Medic".
         let heading = real && text.contains(']') && !text.contains(char::is_lowercase);
+        let start = pieces[of_word.start].start;
         Word {
             kind: match () {
                 _ if *command => Kind::Command,
@@ -217,8 +247,8 @@ pub fn words(pieces: &[Piece], is_real: impl Fn(&str) -> bool) -> Vec<Word> {
                 _ => Kind::Garbled,
             },
             text,
-            start: pieces[of_word.start].start,
-            end: pieces[of_word.end - 1].end.min(next),
+            start,
+            end: pieces[of_word.end - 1].end.min(next).max(start + 0.01),
             pieces: of_word.clone(),
         }
     };
@@ -237,123 +267,169 @@ pub fn joined(pieces: &[Piece]) -> String {
     text
 }
 
-/// The pieces that the model wrote for the word at `place`.
-fn covered(
-    pieces: &[Piece],
-    words: &[Word],
-    place: &Piece,
-    is_real: impl Fn(&str) -> bool,
-    alike: impl Fn(Range<f32>) -> f32,
-) -> Vec<usize> {
-    let start = place.start;
-    // A command is never part of the word.
-    let mut commands = words.iter().filter(|word| word.kind == Kind::Command);
-    let command = commands.find(|word| word.start > start + NEAR);
-    let end = command.map_or(place.end, |word| word.start.min(place.end));
+/// Where a taught word was said, among what the model wrote.
+struct Spot<'a> {
+    pieces: &'a [Piece],
+    words: &'a [Word],
+    start: f32,
+    end: f32,
+    /// When the pieces that the model wrote for it start.
+    starts: Range<f32>,
+}
 
-    // The pieces of garbled words and tags.
-    let near = |edge: f32| {
-        let starts = words.iter().map(|word| word.start);
-        let near = starts.filter(|start| (start - edge).abs() <= NEAR);
-        near.min_by(|a, b| (a - edge).abs().total_cmp(&(b - edge).abs()))
-    };
-    let first = near(start).unwrap_or(start - BEFORE);
-    let after = near(end).unwrap_or(end - BEFORE_END);
-    let in_place = |i: usize| (first..after).contains(&pieces[i].start);
-    let garbled = |word: &Word| -> Vec<usize> {
-        let all = bare(pieces, word);
-        let Some(from) = all.clone().find(|&i| in_place(i)) else {
-            return Vec::new();
+impl<'a> Spot<'a> {
+    fn new(pieces: &'a [Piece], words: &'a [Word], place: &Piece) -> Self {
+        let start = place.start;
+        // A command is never part of the word.
+        let mut commands = words.iter().filter(|word| word.kind == Kind::Command);
+        let command = commands.find(|word| word.start > start + NEAR);
+        let end = command.map_or(place.end, |word| word.start.min(place.end));
+        let near = |edge: f32| {
+            let starts = words.iter().map(|word| word.start);
+            let near = starts.filter(|start| (start - edge).abs() <= NEAR);
+            near.min_by(|a, b| (a - edge).abs().total_cmp(&(b - edge).abs()))
         };
-        let to = all.clone().rfind(|&i| in_place(i)).map_or(from, |i| i + 1);
-        let goes = |rest: &Range<usize>, seconds: f32| {
-            let text = joined(&pieces[rest.clone()]);
-            seconds < REST && !text.starts_with(['\'', '\u{2019}']) && !is_real(&text)
-        };
-        let (before, behind) = (all.start..from, to..all.end);
-        let from = match goes(&before, pieces[from].start - word.start) {
-            true => all.start,
-            false => from,
-        };
-        let to = match goes(&behind, word.end - end) {
-            true => all.end,
-            false => to,
-        };
-        (from..to).collect()
-    };
-    let tag = |n: usize| -> Vec<usize> {
-        let word = &words[n];
-        let all = bare(pieces, word);
-        let last_before = words
-            .get(n + 1)
-            .is_none_or(|next| next.kind != Kind::Command && next.start >= first);
-        let early = word.start < after && word.end > first - TAG_REACH && last_before;
-        if early || all.clone().any(in_place) {
-            // "]e" is a piece of the tag, and "]period" was said after it.
-            let glued = all.clone().find(|&i| pieces[i].start >= end);
-            let said = glued.is_some_and(|i| {
-                let text = joined(&pieces[i..all.end]);
-                pieces[i].start > end + NEAR || token_value(&text).is_some()
-            });
-            (all.start..glued.filter(|_| said).unwrap_or(all.end)).collect()
-        } else {
-            Vec::new()
-        }
-    };
-
-    let mut goes: Vec<Vec<usize>> = (0..words.len())
-        .map(|n| match words[n].kind {
-            Kind::Command => Vec::new(),
-            Kind::Garbled => garbled(&words[n]),
-            Kind::Tag => tag(n),
-            Kind::Real => {
-                let word = &words[n];
-                let inside = word.start >= start - INSIDE && word.end <= end + INSIDE;
-                let all = bare(pieces, word);
-                all.filter(|_| inside).collect()
-            }
-        })
-        .collect();
-
-    // Words that exist and lie in the place in part.
-    let partly = |n: usize| words[n].kind == Kind::Real && words[n].between(start, end) > 0.0;
-    let whole = |n: usize| bare(pieces, &words[n]).collect();
-    let some = |goes: &Vec<usize>| !goes.is_empty();
-    match goes.iter().position(some).zip(goes.iter().rposition(some)) {
-        Some((first, last)) => {
-            for n in (first..last).filter(|&n| partly(n)) {
-                goes[n] = whole(n);
-            }
-            for n in (0..first).rev().take_while(|&n| partly(n)) {
-                let word = &words[n];
-                if alike(word.start..end) <= alike(word.end..end) + WITH_THE_LAST {
-                    break;
-                }
-                goes[n] = whole(n);
-            }
-            for n in (last + 1..words.len()).take_while(|&n| partly(n)) {
-                let word = &words[n];
-                if alike(start..word.end) <= alike(start..word.start) + WITH_THE_NEXT {
-                    break;
-                }
-                goes[n] = whole(n);
-            }
-        }
-        // Nothing else was written there, so it has to be one of these.
-        None => {
-            for n in (0..words.len()).filter(|&n| partly(n)) {
-                let word = &words[n];
-                if word.between(start, end) >= (word.end - word.start) / 2.0 {
-                    goes[n] = whole(n);
-                }
-            }
+        let starts = near(start).unwrap_or(start - BEFORE)..near(end).unwrap_or(end - BEFORE_END);
+        Self {
+            pieces,
+            words,
+            start,
+            end,
+            starts,
         }
     }
-    goes.concat()
+
+    /// The pieces that MedASR wrote for the taught word.
+    fn covered(
+        &self,
+        is_real: impl Fn(&str) -> bool,
+        alike: impl Fn(Range<f32>) -> f32,
+    ) -> Vec<Range<usize>> {
+        let (words, start, end) = (self.words, self.start, self.end);
+        let mut goes: Vec<Range<usize>> = (0..words.len())
+            .map(|n| match words[n].kind {
+                Kind::Garbled => self.of_garbled(n, &is_real),
+                Kind::Tag => self.of_tag(n),
+                Kind::Real if words[n].share(start, end) >= MOST => self.whole(n),
+                _ => 0..0,
+            })
+            .collect();
+
+        // Words that exist and lie in the place in part.
+        let some = |goes: &Range<usize>| !goes.is_empty();
+        let Some((first, last)) = goes.iter().position(some).zip(goes.iter().rposition(some))
+        else {
+            return self.half_in();
+        };
+        let partly = |&n: &usize| words[n].kind == Kind::Real && words[n].between(start, end) > 0.0;
+        for n in (first..last).filter(partly) {
+            goes[n] = self.whole(n);
+        }
+        for n in (0..first).rev().take_while(partly) {
+            let word = &words[n];
+            let more = alike(word.start..end) - alike(word.end..end);
+            if more + word.share(start, end) / 2.0 <= WITH_THE_LAST {
+                break;
+            }
+            goes[n] = self.whole(n);
+        }
+        for n in (last + 1..words.len()).take_while(partly) {
+            let word = &words[n];
+            let more = alike(start..word.end) - alike(start..word.start);
+            if more + word.share(start, end) / 2.0 <= WITH_THE_NEXT {
+                break;
+            }
+            goes[n] = self.whole(n);
+        }
+        goes
+    }
+
+    /// The words that the Everyday Dictation model wrote for the taught word.
+    fn covered_words(&self) -> Vec<Range<usize>> {
+        let share = |n: usize| self.words[n].share(self.start, self.end);
+        let goes = |&n: &usize| match self.words[n].kind {
+            Kind::Command => false,
+            Kind::Real => share(n) >= MOST_IN_EVERYDAY,
+            Kind::Garbled | Kind::Tag => share(n) >= SOME_IN_EVERYDAY,
+        };
+        let goes = (0..self.words.len()).filter(goes);
+        let goes: Vec<Range<usize>> = goes.map(|n| self.whole(n)).collect();
+        if goes.is_empty() {
+            return self.half_in();
+        }
+        goes
+    }
+
+    /// The words that exist and lie in the place by half: what was written
+    /// for the taught word if nothing else was.
+    fn half_in(&self) -> Vec<Range<usize>> {
+        let half =
+            |word: &&Word| word.kind == Kind::Real && word.share(self.start, self.end) >= 0.5;
+        let half = self.words.iter().filter(half);
+        half.map(|word| bare(self.pieces, word)).collect()
+    }
+
+    fn whole(&self, word: usize) -> Range<usize> {
+        bare(self.pieces, &self.words[word])
+    }
+
+    /// The first and last of some pieces that start in the place.
+    fn within(&self, pieces: Range<usize>) -> Option<(usize, usize)> {
+        let mut within = pieces.filter(|&i| self.starts.contains(&self.pieces[i].start));
+        let first = within.next()?;
+        Some((first, within.next_back().unwrap_or(first)))
+    }
+
+    /// What goes of a garbled word: the pieces in the place, and a short rest
+    /// of it that means nothing.
+    fn of_garbled(&self, word: usize, is_real: impl Fn(&str) -> bool) -> Range<usize> {
+        let all = self.whole(word);
+        let Some((first, last)) = self.within(all.clone()) else {
+            // MedASR can write it early.
+            let early = self.words[word].share(self.start, self.end) >= 0.5;
+            return if early { all } else { 0..0 };
+        };
+        let means_nothing = |rest: Range<usize>, seconds: f32| {
+            let text = joined(&self.pieces[rest]);
+            seconds < REST && !text.starts_with(['\'', '\u{2019}']) && !is_real(&text)
+        };
+        let word = &self.words[word];
+        let before = self.pieces[first].start - word.start;
+        let from = match means_nothing(all.start..first, before) {
+            true => all.start,
+            false => first,
+        };
+        match means_nothing(last + 1..all.end, word.end - self.end) {
+            true => from..all.end,
+            false => from..last + 1,
+        }
+    }
+
+    /// What goes of a tag: all of it, if it was written for the word.
+    fn of_tag(&self, tag: usize) -> Range<usize> {
+        let (all, word) = (self.whole(tag), &self.words[tag]);
+        let last_before = self
+            .words
+            .get(tag + 1)
+            .is_none_or(|next| next.kind != Kind::Command && next.start >= self.starts.start);
+        let early =
+            last_before && word.start < self.starts.end && word.end > self.starts.start - TAG_REACH;
+        if !early && self.within(all.clone()).is_none() {
+            return 0..0;
+        }
+        // "]e" is a piece of the tag, and "]period" was said after it.
+        let said_after = |&i: &usize| {
+            let start = self.pieces[i].start;
+            let command = || token_value(&joined(&self.pieces[i..all.end])).is_some();
+            start > self.end + NEAR || start >= self.end && command()
+        };
+        let glued = all.clone().find(|&i| self.pieces[i].start >= self.end);
+        all.start..glued.filter(said_after).unwrap_or(all.end)
+    }
 }
 
 /// A word's pieces without an "'s" and full stops and commas at its end.
-fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
+pub fn bare(pieces: &[Piece], word: &Word) -> Range<usize> {
     let ends = |&i: &usize| {
         let rest = joined(&pieces[i..word.pieces.end]);
         let rest = rest.trim_end_matches(|c| MARKS.contains(c));
@@ -391,13 +467,21 @@ mod tests {
         found: &[(&str, f32, f32)],
         alike: impl Fn(usize, Range<f32>) -> f32,
     ) -> String {
+        swapped_in(&pieces(text), found, Some(&alike))
+    }
+
+    fn swapped_in(
+        pieces: &[Piece],
+        found: &[(&str, f32, f32)],
+        alike: Option<&dyn Fn(usize, Range<f32>) -> f32>,
+    ) -> String {
         let found = found.iter().map(|&(text, start, end)| Piece {
             text: text.to_string(),
             starts_word: true,
             start,
             end,
         });
-        let real = "a affected around at be by dose dr eg from i in is me near noon of plan \
+        let real = "a affected around at be by dose dr dra eg from i in is me near noon of plan \
                     princeless saw see she still the today was who with";
         let is_real = |word: &str| {
             let letters: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
@@ -405,7 +489,7 @@ mod tests {
                 .any(|real| real == letters.to_lowercase().as_str())
         };
         let found: Vec<Piece> = found.collect();
-        joined(&swap(&pieces(text), &found, is_real, alike))
+        joined(&swap(pieces, &found, is_real, alike))
     }
 
     #[test]
@@ -482,6 +566,12 @@ mod tests {
                 ("Leqvio", 0.65, 1.11),
                 (0.62, 1.02),
                 "The dose of Leqvio was in",
+            ),
+            (
+                "_by@0.1 _Dr@0.3 .@0.4 a@0.5 _today@1.2",
+                ("Hryniewicz", 0.52, 1.15),
+                (0.5, 1.2),
+                "by Dr. Hryniewicz today",
             ),
             (
                 "_is@0.39 _p@0.93 en@1.01 et@1.13 an@1.25 ng@1.29 is@1.45 _see@1.61 _with@1.85",
@@ -572,12 +662,21 @@ mod tests {
             swapped("_zed@0.5 ni@0.7 ]@1 _was@1.4", &[("Zednik", 0.5, 0.9)]),
             "Zednik was"
         );
+        // One that was left open isn't around all that follows.
+        assert_eq!(
+            swapped(
+                "_{@0 period@0.1 _the@1.39 _B@1.55 ar@1.59 ra@1.67 st@1.83 e@1.87 m@1.95 \
+                 _{@2.07 period@2.15 }@2.23",
+                &[("Barostim", 1.57, 2.13)]
+            ),
+            "{period the Barostim {period}"
+        );
     }
 
     #[test]
     fn the_rest_is_not_touched() {
         let written = "_[@0.1 PLAN@0.2 ]@0.4 _{@0.5 colon@0.6 }@0.7 _be@1 _still@1.2 .@1.5";
         let pieces = pieces(written);
-        assert_eq!(swap(&pieces, &[], |_| true, |_, _| 0.0), pieces);
+        assert_eq!(swap(&pieces, &[], |_| true, None), pieces);
     }
 }

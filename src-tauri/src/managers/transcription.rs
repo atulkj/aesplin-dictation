@@ -1235,7 +1235,7 @@ impl TranscriptionManager {
                         .run_batch(mark, audio, &setup.run_options, &active_model)
                         .map_err(engine_error)?;
                     if let Some((taught, audio)) = listen {
-                        taught.write_in(&self.app_handle, &mut transcript, &audio);
+                        taught.write_in(&self.app_handle, &mut transcript, &audio, None);
                     }
                     (vec![transcript], setup)
                 }

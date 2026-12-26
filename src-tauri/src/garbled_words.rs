@@ -61,10 +61,28 @@ impl RealWords {
 
     /// "Heart-related" and "mg/dL" are real because each part is. So are the
     /// words that went in together (see `fill_in`).
-    fn is_garbled(&self, word: &str) -> bool {
+    pub fn is_garbled(&self, word: &str) -> bool {
         let mut parts = word.split(['-', '/', ' ']);
         !self.is_real(word) && parts.any(|part| !self.is_real(part))
     }
+
+    /// Whether it is a long word of the list, but for one letter:
+    /// "cardiomeopathy". Not if one of the doctor's own words is as close.
+    pub fn is_misspelled(&self, word: &str) -> bool {
+        let word = letters(word);
+        word.len() >= 8
+            && LIST.iter().any(|real| one_letter_off(real, &word))
+            && !self.own.iter().any(|own| one_letter_off(own, &word))
+    }
+}
+
+/// Whether two words are the same but for one letter, at most.
+fn one_letter_off(a: &str, b: &str) -> bool {
+    let same = |(a, b): &(u8, u8)| a == b;
+    let first = a.bytes().zip(b.bytes()).take_while(same).count();
+    let last = a.bytes().rev().zip(b.bytes().rev());
+    let last = last.take_while(same).count();
+    a.len().abs_diff(b.len()) <= 1 && first + last + 1 >= a.len().max(b.len())
 }
 
 /// Lower case letters and apostrophes only.
@@ -241,6 +259,23 @@ mod tests {
         let typed = "{newline} heart-related STEMIs {comma} the patient's 5mg mg/dL anjina";
         let typed: Vec<String> = typed.split_whitespace().map(str::to_string).collect();
         assert_eq!(garbled(&typed, &RealWords::with([])), [8]);
+    }
+
+    #[test]
+    fn a_word_can_be_one_letter_off() {
+        let real = RealWords::with(["Dr. Kyriakou"]);
+        for (word, expected) in [
+            ("cardiomeopathy", true),
+            ("Carboard,", true),
+            ("cardiomyopathyy", true),
+            // Two letters, or too short to be sure.
+            ("metopralal", false),
+            ("anjina", false),
+            // Closer to one of the doctor's own.
+            ("Kiriakou", false),
+        ] {
+            assert_eq!(real.is_misspelled(word), expected, "{word}");
+        }
     }
 
     #[test]

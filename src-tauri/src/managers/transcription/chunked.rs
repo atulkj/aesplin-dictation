@@ -180,7 +180,8 @@ impl<'a> ChunkedDecode<'a> {
                         (&mut self.setup, written, audio)
                     {
                         if let Some(taught) = &setup.taught {
-                            taught.write_in(&self.tm.app_handle, written, &audio);
+                            let typist = setup.second_typist.as_mut();
+                            taught.write_in(&self.tm.app_handle, written, &audio, typist);
                         }
                         if let Some(typist) = &mut setup.second_typist {
                             typist.go_over(written, audio);

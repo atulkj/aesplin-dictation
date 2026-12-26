@@ -9,16 +9,17 @@
 //!    where it describes sounds and hasn't yet decided on words.
 //! 2. `sound_print` compares every stretch of that with the times the word
 //!    was said while it was taught (`teach`, `lesson`).
-//! 3. `swap` puts the word in the place of what the model wrote there.
+//! 3. `decide` settles whether it was that word, also by what the models
+//!    wrote there.
+//! 4. `swap` puts the word in the place of what the model wrote.
 //!
-//! - Where the model wrote words that exist, such as "aspirin" for "Aesplin",
-//!   the sound has to match more closely (`ENOUGH_FOR_REAL`).
 //! - Until all formatting is done, the text holds a stand-in for the word: a
 //!   letter of a script that has no capitals (`STAND_INS`). So nothing
 //!   rewrites the spelling, and `spell_out` types it as it was taught.
 //! - `taught_words.json` keeps the spelling, and numbers for how the word
 //!   sounded each time. The recordings aren't kept. No word is logged.
 
+mod decide;
 mod ear;
 mod lesson;
 mod sound_print;
@@ -34,6 +35,8 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use log::{info, warn};
+use once_cell::sync::Lazy;
+use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use transcribe_cpp::{Token, Transcript};
@@ -44,16 +47,13 @@ use crate::garbled_words::RealWords;
 use crate::managers::model::ModelManager;
 use crate::portable::resolve_app_data;
 use crate::replacements::{capitalised, sentence_starts_at};
+use crate::second_typist::Dictation;
 use crate::settings::{get_settings, AppSettings};
 
+use decide::{was_said, written_right, ENOUGH_FOR_TWO};
 use ear::Ear;
 use sound_print::{Found, Heard, Take};
-use swap::{joined, swap, words, Kind, Piece, Word, MARKS};
-
-/// How alike a place has to be to the times the word was taught.
-const ENOUGH: f32 = 0.6;
-/// How alike where the model wrote words that exist.
-const ENOUGH_FOR_REAL: f32 = 0.75;
+use swap::{joined, swap, words, Piece, MARKS};
 
 /// How long an "'s" lasts, in seconds.
 const POSSESSIVE: f32 = 0.1;
@@ -63,6 +63,10 @@ const POSSESSIVE: f32 = 0.1;
 const STAND_INS: char = '\u{A000}';
 /// As many as there are stand-ins.
 const MOST_WORDS: usize = 1000;
+
+/// An "a" and the stand-in after it.
+static ARTICLE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\ba ([\u{A000}-\u{A3E7}])").unwrap());
+const VOWELS: [char; 8] = ['a', 'e', 'i', 'o', 'A', 'E', 'I', 'O'];
 
 /// How much of MedASR the ear runs. Words taught with another number would
 /// have to be taught again.
@@ -180,9 +184,10 @@ impl Taught {
         }
         let own = settings.replacements.iter();
         let own = own.flat_map(|own| [&*own.from, &*own.to]);
+        let spellings = words.iter().map(|word| &*word.text);
         Some(Arc::new(Self {
+            real: RealWords::with(own.chain(spellings)),
             words,
-            real: RealWords::with(own),
         }))
     }
 
@@ -193,7 +198,13 @@ impl Taught {
 
     /// Puts a stand-in where a taught word is heard in `audio`, from which
     /// the model has just written `written`.
-    pub fn write_in(&self, app: &AppHandle, written: &mut Transcript, audio: &[f32]) {
+    pub fn write_in(
+        &self,
+        app: &AppHandle,
+        written: &mut Transcript,
+        audio: &[f32],
+        mut second_typist: Option<&mut Dictation>,
+    ) {
         let started = Instant::now();
         let heard = match hear(app, audio) {
             Ok(heard) => heard,
@@ -204,19 +215,28 @@ impl Taught {
         };
         let takes: Vec<&[Take]> = self.words.iter().map(|word| &*word.takes).collect();
         let alike = |word: usize, place: Range<f32>| heard.alike(&place, takes[word]);
-        let count = self.put_in(written, heard.find(&takes, ENOUGH), alike);
-        let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
+        let found = heard.find(&takes, ENOUGH_FOR_TWO);
+        // The Everyday Dictation model is the second typist, and gives words.
+        let everyday = (!written.words.is_empty()).then(|| written.clone());
         let took = started.elapsed();
+        let ask = |place: Range<f32>| match &mut second_typist {
+            Some(typist) => typist.around(audio, place),
+            None => everyday.clone(),
+        };
+        let count = self.put_in(written, found, alike, ask);
+        let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
         info!("Heard {count} taught words in {seconds:.1} s of audio, in {took:.1?}");
     }
 
     /// Puts in what was found, where it is alike enough. Returns how many.
-    /// `alike` says how much a stretch sounds like a taught word.
+    /// `alike` says how much a stretch sounds like a taught word, and `ask`
+    /// what the second typist wrote around a place.
     fn put_in(
         &self,
         written: &mut Transcript,
         mut found: Vec<Found>,
         alike: impl Fn(usize, Range<f32>) -> f32,
+        mut ask: impl FnMut(Range<f32>) -> Option<Transcript>,
     ) -> usize {
         let pieces = pieces(written);
         let letters = |text: &str| {
@@ -229,16 +249,18 @@ impl Taught {
             warn!("The model didn't say when it heard each word");
             return 0;
         }
-        let is_real = |word: &str| self.real.is_real(word);
-        let words = words(&pieces, is_real);
+        let is_real = |word: &str| !self.real.is_garbled(word);
+        let all = words(&pieces, is_real);
         found.retain_mut(|place| {
             let spelling = &self.words[place.word].text;
-            if let Some((start, end)) = written_right(&words, place, spelling) {
-                (place.start, place.end) = (start, end);
+            if let Some(exactly) = written_right(&all, place, spelling) {
+                (place.start, place.end) = exactly;
                 return true;
             }
-            let real = only_real_words(&words, place);
-            place.alike >= if real { ENOUGH_FOR_REAL } else { ENOUGH }
+            was_said(spelling, &pieces, &all, place, &self.real, || {
+                let other = ask(place.start..place.end)?;
+                Some(words(&self::pieces(&other), is_real))
+            })
         });
         if !found.is_empty() {
             let stand_ins = found.iter().map(|place| Piece {
@@ -248,6 +270,11 @@ impl Taught {
                 end: place.end,
             });
             let alike = |place: usize, stretch| alike(found[place].word, stretch);
+            let whole_words = written.tokens.is_empty();
+            let alike: Option<&dyn Fn(usize, Range<f32>) -> f32> = match whole_words {
+                true => None,
+                false => Some(&alike),
+            };
             let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real, alike);
             written.text = joined(&pieces);
             written.tokens = pieces.iter().map(token).collect();
@@ -258,6 +285,13 @@ impl Taught {
     /// Types the spelling in the place of each stand-in, with a capital where
     /// it starts a sentence (see `replacements`).
     pub fn spell_out(&self, text: &str) -> String {
+        // MedASR writes "a" for how "Orillia" starts. Nobody says "a Orillia".
+        let text = ARTICLE.replace_all(text, |found: &Captures| {
+            let word = found[1].chars().next().and_then(stands_for);
+            let word = word.and_then(|word| self.words.get(word));
+            let vowel = word.is_some_and(|word| word.text.starts_with(VOWELS));
+            found[if vowel { 1 } else { 0 }].to_string()
+        });
         let chars: Vec<char> = text.chars().collect();
         let mut spelled = String::with_capacity(text.len());
         let mut i = 0;
@@ -271,8 +305,8 @@ impl Taught {
                 None => spelled.push(c),
             }
             i += 1;
-            // The model heard the "'s" of "St. John's" too.
-            if word.is_some_and(|word| word.text.ends_with("'s"))
+            // That was the end of the word: "Cardiomed's" for "CardioMEMS".
+            if word.is_some_and(|word| word.text.ends_with(['s', 'S']))
                 && chars[i..].starts_with(&['\'', 's'])
             {
                 i += 2;
@@ -355,43 +389,6 @@ fn token(piece: &Piece) -> Token {
     }
 }
 
-/// When the model wrote the taught word itself where it was heard, if it did.
-fn written_right(words: &[Word], place: &Found, spelling: &str) -> Option<(f32, f32)> {
-    let letters = |text: &str| -> String {
-        let letters = text.chars().filter(|c| c.is_alphanumeric());
-        letters.flat_map(char::to_lowercase).collect()
-    };
-    let spelling = letters(spelling);
-    (0..words.len())
-        .filter(|&first| words[first].between(place.start, place.end) > 0.0)
-        .find_map(|first| {
-            let mut written = String::new();
-            let last = words[first..].iter().find(|word| {
-                written += &letters(&word.text);
-                written.len() >= spelling.len()
-            })?;
-            (written == spelling).then_some((words[first].start, last.end))
-        })
-}
-
-/// Whether the model wrote words that exist over the place, and nothing else.
-fn only_real_words(words: &[Word], place: &Found) -> bool {
-    let length = place.end - place.start;
-    let mut over = 0.0;
-    for word in words {
-        let share = word.between(place.start, place.end);
-        // Of a word beside it, a bit can lie over the place.
-        if word.kind == Kind::Command || share < length.min(word.end - word.start) / 3.0 {
-            continue;
-        }
-        if word.kind != Kind::Real {
-            return false;
-        }
-        over += share;
-    }
-    over >= length / 2.0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -405,7 +402,7 @@ mod tests {
         });
         Taught {
             words: Arc::new(words.collect()),
-            real: RealWords::with([]),
+            real: RealWords::with(spellings.iter().copied()),
         }
     }
 
@@ -434,7 +431,14 @@ mod tests {
 
     #[test]
     fn it_is_spelled_as_it_was_taught() {
-        let taught = taught(&["Zednik", "apixaban", "de la Cruz", "pH probe", "St. John's"]);
+        let taught = taught(&[
+            "Zednik",
+            "apixaban",
+            "de la Cruz",
+            "pH probe",
+            "St. John's",
+            "CardioMEMS",
+        ]);
         for (raw, expected) in [
             (
                 "{0} was seen {period} {0} is well {period}",
@@ -457,8 +461,13 @@ mod tests {
                 "[PLAN] {colon} see {4}'s {new paragraph} rest",
                 "PLAN: see St. John's\n\nRest",
             ),
+            // What MedASR wrote for its first or last sound isn't a word.
+            (
+                "[PLAN] {colon} a {1} dose {comma} a {5}'s report {comma} a {0}'s",
+                "PLAN: Apixaban dose, a CardioMEMS report, a Zednik's",
+            ),
         ] {
-            let raw = (0..5).fold(raw.to_string(), |raw, word| {
+            let raw = (0..6).fold(raw.to_string(), |raw, word| {
                 raw.replace(&format!("{{{word}}}"), &stand_in(word).to_string())
             });
             assert_eq!(taught.spell_out(&format(&raw).text), expected);
@@ -466,38 +475,16 @@ mod tests {
     }
 
     #[test]
-    fn a_real_word_needs_a_closer_match() {
-        let taught = taught(&["Aesplin", "Eliquis"]);
-        let put_in = |pieces: &[&str], place: Found| {
-            let mut written = transcript(pieces);
-            taught.put_in(&mut written, vec![place], |_, _| 0.0)
-        };
-        let aspirin = ["▁takes", "▁aspirin", "▁daily"];
-        assert_eq!(put_in(&aspirin, found(0, 0.2, 0.4, 0.7)), 0);
-        assert_eq!(put_in(&aspirin, found(0, 0.2, 0.4, 0.8)), 1);
-        // A garbled word, a tag, and several words that exist.
-        assert_eq!(
-            put_in(&["▁takes", "▁asplen", "▁daily"], found(0, 0.2, 0.4, 0.7)),
-            1
-        );
-        assert_eq!(
-            put_in(&["▁see", "▁[Medical]", "▁today"], found(0, 0.2, 0.4, 0.7)),
-            1
-        );
-        assert_eq!(
-            put_in(&["▁i", "▁saw", "▁a", "▁plan"], found(0, 0.2, 0.8, 0.7)),
-            0
-        );
-        // Written right already.
-        assert_eq!(put_in(&["▁takes", "▁Eliquis"], found(1, 0.2, 0.4, 0.7)), 1);
-    }
-
-    #[test]
     fn text_and_pieces_still_agree() {
         let taught = taught(&["Zednik"]);
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
         assert_eq!(
-            taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_, _| 0.0),
+            taught.put_in(
+                &mut written,
+                vec![found(0, 0.2, 0.6, 0.9)],
+                |_, _| 0.0,
+                |_| None
+            ),
             1
         );
         let word = stand_in(0);
@@ -506,29 +493,78 @@ mod tests {
         assert_eq!(written.tokens[1].t0_ms, 200);
     }
 
+    /// What the Everyday Dictation model wrote, and where a word was found.
     #[test]
     fn everyday_dictation_has_whole_words() {
-        let word = |text: &str, t0_ms, t1_ms| transcribe_cpp::Word {
-            text: text.to_string(),
-            t0_ms,
-            t1_ms,
-            ..Default::default()
-        };
-        let mut written = Transcript {
-            text: "Dr. Kalam, please call.".to_string(),
-            words: vec![
-                word("Dr.", 100, 400),
-                word("Kalam,", 420, 900),
-                word("please", 1000, 1300),
-                word("call.", 1320, 1700),
-            ],
-            ..Default::default()
-        };
-        assert_eq!(
-            taught(&["Zednik"]).put_in(&mut written, vec![found(0, 0.4, 0.92, 0.9)], |_, _| 0.0),
-            1
-        );
-        assert_eq!(written.text, format!("Dr. {}, please call.", stand_in(0)));
+        for (written, spelling, start, end, expected) in [
+            (
+                "Dr.@0.1-0.4 Kalam,@0.42-0.9 please@1-1.3 call.@1.32-1.7",
+                "Zednik",
+                0.4,
+                0.92,
+                "Dr. @, please call.",
+            ),
+            // The words beside it stay, even if a bit of them is in the place.
+            (
+                "results@13.3-13.72 to@13.73-13.85 Etobico@13.85-14.36 period.@14.36-14.87",
+                "Etobicoke",
+                13.81,
+                14.43,
+                "results to @ period.",
+            ),
+            // What was written for it goes, even if it starts early.
+            (
+                "adding@12.92-13.21 opacetropib@13.21-14.05 to@14.05-14.16",
+                "Obicetrapib",
+                13.39,
+                13.97,
+                "adding @ to",
+            ),
+            (
+                "Dr.@0.91-1.26 Rizai@1.26-1.72 E@1.77-1.98 that@1.98-2.16",
+                "Rezaei",
+                1.25,
+                1.93,
+                "Dr. @ that",
+            ),
+            (
+                "around@6.19-6.47 the@6.47-6.59 impeller.@6.59-6.95 Period.@6.95-7.52",
+                "Impella",
+                6.51,
+                7.01,
+                "around the @. Period.",
+            ),
+            // Two words ran into it, and one is a drug. So it stays to be seen.
+            (
+                "are@1.23-1.33 lecveoconalbiasoprolol@1.33-2.73",
+                "Leqvio",
+                1.31,
+                1.81,
+                "are @ lecveoconalbiasoprolol",
+            ),
+        ] {
+            let word = |word: &str| {
+                let (text, times) = word.split_once('@').unwrap();
+                let (start, end) = times.split_once('-').unwrap();
+                let ms = |seconds: &str| (seconds.parse::<f64>().unwrap() * 1000.0) as i64;
+                transcribe_cpp::Word {
+                    text: text.to_string(),
+                    t0_ms: ms(start),
+                    t1_ms: ms(end),
+                    ..Default::default()
+                }
+            };
+            let words: Vec<_> = written.split(' ').map(word).collect();
+            let text: Vec<&str> = words.iter().map(|word| &*word.text).collect();
+            let mut written = Transcript {
+                text: text.join(" "),
+                words,
+                ..Default::default()
+            };
+            let found = vec![found(0, start, end, 0.9)];
+            taught(&[spelling]).put_in(&mut written, found, |_, _| 0.0, |_| None);
+            assert_eq!(written.text.replace(stand_in(0), "@"), expected);
+        }
     }
 
     #[test]
@@ -538,7 +574,7 @@ mod tests {
         written.text = "saw zedni today".to_string();
         let found = vec![found(0, 0.2, 0.4, 0.9)];
         assert_eq!(
-            taught(&["Zednik"]).put_in(&mut written, found, |_, _| 0.0),
+            taught(&["Zednik"]).put_in(&mut written, found, |_, _| 0.0, |_| None),
             0
         );
         assert_eq!(written.text, "saw zedni today");
