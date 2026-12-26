@@ -221,11 +221,6 @@ impl Heard {
         Take::try_from(kept).ok()
     }
 
-    /// How alike what was said at `place` is to the times a word was taught.
-    pub fn alike(&self, place: &Range<f32>, takes: &[Take]) -> f32 {
-        alike(&self.print(place), takes)
-    }
-
     /// The print of the word said at `place`.
     fn print(&self, place: &Range<f32>) -> [f32; PRINT] {
         let mut print = [0.0; PRINT];

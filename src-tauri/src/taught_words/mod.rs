@@ -214,7 +214,6 @@ impl Taught {
             }
         };
         let takes: Vec<&[Take]> = self.words.iter().map(|word| &*word.takes).collect();
-        let alike = |word: usize, place: Range<f32>| heard.alike(&place, takes[word]);
         let found = heard.find(&takes, ENOUGH_FOR_TWO);
         // The Everyday Dictation model is the second typist, and gives words.
         let everyday = (!written.words.is_empty()).then(|| written.clone());
@@ -223,19 +222,17 @@ impl Taught {
             Some(typist) => typist.around(audio, place),
             None => everyday.clone(),
         };
-        let count = self.put_in(written, found, alike, ask);
+        let count = self.put_in(written, found, ask);
         let seconds = audio.len() as f32 / WHISPER_SAMPLE_RATE as f32;
         info!("Heard {count} taught words in {seconds:.1} s of audio, in {took:.1?}");
     }
 
     /// Puts in what was found, where it is alike enough. Returns how many.
-    /// `alike` says how much a stretch sounds like a taught word, and `ask`
-    /// what the second typist wrote around a place.
+    /// `ask` gives what the second typist wrote around a place.
     fn put_in(
         &self,
         written: &mut Transcript,
         mut found: Vec<Found>,
-        alike: impl Fn(usize, Range<f32>) -> f32,
         mut ask: impl FnMut(Range<f32>) -> Option<Transcript>,
     ) -> usize {
         let pieces = pieces(written);
@@ -263,19 +260,16 @@ impl Taught {
             })
         });
         if !found.is_empty() {
-            let stand_ins = found.iter().map(|place| Piece {
-                text: stand_in(place.word).to_string(),
-                starts_word: true,
-                start: place.start,
-                end: place.end,
+            let stand_ins = found.iter().map(|place| {
+                let stand_in = Piece {
+                    text: stand_in(place.word).to_string(),
+                    starts_word: true,
+                    start: place.start,
+                    end: place.end,
+                };
+                (&*self.words[place.word].text, stand_in)
             });
-            let alike = |place: usize, stretch| alike(found[place].word, stretch);
-            let whole_words = written.tokens.is_empty();
-            let alike: Option<&dyn Fn(usize, Range<f32>) -> f32> = match whole_words {
-                true => None,
-                false => Some(&alike),
-            };
-            let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real, alike);
+            let pieces = swap(&pieces, &stand_ins.collect::<Vec<_>>(), is_real);
             written.text = joined(&pieces);
             written.tokens = pieces.iter().map(token).collect();
         }
@@ -479,12 +473,7 @@ mod tests {
         let taught = taught(&["Zednik"]);
         let mut written = transcript(&["▁saw", "▁zed", "ni", "▁{", "new", "▁para", "graph", "}"]);
         assert_eq!(
-            taught.put_in(
-                &mut written,
-                vec![found(0, 0.2, 0.6, 0.9)],
-                |_, _| 0.0,
-                |_| None
-            ),
+            taught.put_in(&mut written, vec![found(0, 0.2, 0.6, 0.9)], |_| None),
             1
         );
         let word = stand_in(0);
@@ -534,6 +523,35 @@ mod tests {
                 7.01,
                 "around the @. Period.",
             ),
+            (
+                "around@1.13-1.5 the@1.5-1.6 Aver@1.6-1.9 period@1.9-2.46",
+                "Aveir",
+                1.51,
+                1.95,
+                "around the @ period",
+            ),
+            (
+                "tolerating@0.52-1.02 Wayneua,@1.02-1.43 well,@1.43-1.61 period@1.61-2",
+                "Wainua",
+                1.01,
+                1.59,
+                "tolerating @, well, period",
+            ),
+            // The spelling tells that both words were written for it.
+            (
+                "The@0.28-0.38 ferro@0.38-0.66 pulse@0.66-0.98 device@0.98-1.38",
+                "Farapulse",
+                0.41,
+                0.89,
+                "The @ device",
+            ),
+            (
+                "Dr.@0.73-1.06 Gabriel@1.06-1.44 Jesus@1.44-1.86 that@1.86-2.02",
+                "Gebreyesus",
+                1.05,
+                1.69,
+                "Dr. @ that",
+            ),
             // Two words ran into it, and one is a drug. So it stays to be seen.
             (
                 "are@1.23-1.33 lecveoconalbiasoprolol@1.33-2.73",
@@ -562,7 +580,7 @@ mod tests {
                 ..Default::default()
             };
             let found = vec![found(0, start, end, 0.9)];
-            taught(&[spelling]).put_in(&mut written, found, |_, _| 0.0, |_| None);
+            taught(&[spelling]).put_in(&mut written, found, |_| None);
             assert_eq!(written.text.replace(stand_in(0), "@"), expected);
         }
     }
@@ -573,10 +591,7 @@ mod tests {
         let mut written = transcript(&["▁saw", "▁zedni"]);
         written.text = "saw zedni today".to_string();
         let found = vec![found(0, 0.2, 0.4, 0.9)];
-        assert_eq!(
-            taught(&["Zednik"]).put_in(&mut written, found, |_, _| 0.0, |_| None),
-            0
-        );
+        assert_eq!(taught(&["Zednik"]).put_in(&mut written, found, |_| None), 0);
         assert_eq!(written.text, "saw zedni today");
     }
 

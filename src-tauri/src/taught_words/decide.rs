@@ -12,7 +12,7 @@
 //!   (`ENOUGH_FOR_TWO`). It is only asked where the sound alone isn't enough.
 
 use super::sound_print::Found;
-use super::swap::{bare, Kind, Piece, Word};
+use super::swap::{self, bare, letters, Kind, Piece, Word};
 use crate::garbled_words::RealWords;
 
 const ENOUGH: f32 = 0.65;
@@ -25,9 +25,9 @@ pub const ENOUGH_FOR_TWO: f32 = 0.55;
 /// something garbled, words that exist ("Yeah La Ran" for "Oyelaran"), or
 /// words that exist and that the model wrote too ("Abdul Rahman" for
 /// "Abdelrahman").
-const SPELLED_ALIKE: f64 = 0.5;
-const SPELLED_ALIKE_BY_REAL: f64 = 0.6;
-const SPELLED_ALIKE_BY_BOTH: f64 = 0.8;
+const SPELLED_ALIKE: f32 = 0.5;
+const SPELLED_ALIKE_BY_REAL: f32 = 0.6;
+const SPELLED_ALIKE_BY_BOTH: f32 = 0.8;
 
 /// Whether the taught word was said at `place`, where the model wrote `words`.
 /// `ask` gives the words that the second typist wrote around it.
@@ -76,12 +76,6 @@ pub fn written_right(words: &[Word], place: &Found, spelling: &str) -> Option<(f
         })
 }
 
-/// Letters and digits only, in lower case.
-fn letters(text: &str) -> String {
-    let letters = text.chars().filter(|c| c.is_alphanumeric());
-    letters.flat_map(char::to_lowercase).collect()
-}
-
 /// The words at the place, but no dictated punctuation. Of a word beside it,
 /// a bit can lie over the place too.
 fn over<'a>(words: &'a [Word], place: &Found) -> Vec<&'a Word> {
@@ -122,12 +116,11 @@ fn goes_on(word: &[Piece], place: &Found) -> bool {
 /// How much like the taught word the words of the second typist are spelled: 1
 /// is the same. It never learned the word either, but it guesses better than
 /// MedASR: "Widjay Singha" for "Wijesinghe".
-fn spelled_alike(spelling: &str, other: &[&Word]) -> f64 {
-    let spelling = letters(spelling);
-    let alike = |words: &[&Word]| strsim::normalized_levenshtein(&text(words), &spelling);
+fn spelled_alike(spelling: &str, other: &[&Word]) -> f32 {
+    let alike = |words: &[&Word]| swap::spelled_alike(spelling, &text(words));
     // Any of its words in a row, since one beside the place can be with them.
     let runs = (1..=other.len()).flat_map(|count| other.windows(count));
-    runs.map(alike).fold(0.0, f64::max)
+    runs.map(alike).fold(0.0, f32::max)
 }
 
 fn text(words: &[&Word]) -> String {
