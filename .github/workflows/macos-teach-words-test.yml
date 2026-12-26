@@ -1,0 +1,49 @@
+name: Taught words on a Mac
+
+# TEMPORARY, never merged: teaches words on real Mac desktops, and dictates them.
+
+on:
+  push:
+    branches: [test/macos-teach-words]
+
+permissions:
+  contents: read
+
+env:
+  # Quicker to build than a release, and the same code.
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  desktop:
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-arm64-quick
+          cache-on-failure: true
+      - name: Build the app
+        run: |
+          bun install --frozen-lockfile
+          time bun run tauri build --bundles app
+      - name: Self-test
+        run: scripts/ci/selftest/run.sh "$PWD/src-tauri/target/release/bundle/macos/Aesplin Dictation.app" /tmp/selftest
+      - name: Pictures
+        if: always()
+        run: |
+          for f in /tmp/selftest/shots/*.png; do
+            n=$(basename "$f" .png); sips -Z 1024 -s format jpeg -s formatOptions 50 "$f" --out "/tmp/$n.jpg" >/dev/null
+            base64 -i "/tmp/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n /"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: teach-words-self-test-mac
+          path: /tmp/selftest

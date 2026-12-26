@@ -32,6 +32,11 @@ fn file(app: &AppHandle) -> Result<PathBuf> {
     Ok(resolve_app_data(app, "taught_words.json")?)
 }
 
+/// Self-test only.
+pub fn selftest_read_again() {
+    *lock(&WORDS) = None;
+}
+
 /// None if they can't be read just now.
 pub fn taught_words(app: &AppHandle) -> Arc<Vec<TaughtWord>> {
     let mut words = lock(&WORDS);
