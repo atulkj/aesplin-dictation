@@ -358,7 +358,7 @@ impl Test {
         .unwrap_or_else(|e| {
             self.report("the app starts", Err(e));
         });
-        self.run_typists();
+        self.run_first();
     }
 
     /// What goes in when the program in front answers Ctrl+V late: the paste
@@ -388,6 +388,48 @@ impl Test {
         self.report("the late pastes", Ok("measured".into()));
     }
 
+    /// Only MedASR at first: the second typist is off and not downloaded.
+    fn run_first(self: &Arc<Self>) {
+        let done = self.limited(5 * 60, |test| download(test, MEDICAL_MODEL));
+        if !self.report("MedASR downloads", done) {
+            return;
+        }
+        let loaded = self.limited(180, |test| {
+            let start = Instant::now();
+            crate::commands::models::switch_active_model(&test.app, MEDICAL_MODEL)?;
+            Ok(format!("after {}", ms(start.elapsed())))
+        });
+        if !self.report("MedASR loads", loaded) {
+            return;
+        }
+        let odd = self.limited(300, |test| Ok(garbled_notes(test)));
+        let odd = odd.unwrap_or_default();
+        self.report(
+            "short notes with a garbled word",
+            ensure(!odd.is_empty(), "there are none").map(|()| format!("{}", odd.len())),
+        );
+        for (i, (name, samples)) in odd.into_iter().take(4).enumerate() {
+            for old in [true, false] {
+                let (samples, shot) = (
+                    samples.clone(),
+                    format!("1{i}-{}", if old { "old" } else { "new" }),
+                );
+                let outcome = self.limited(240, move |test| {
+                    test.reset()?;
+                    first_dictation(test, &samples, old, &shot)
+                });
+                let title = format!("{name}, first dictation after the download");
+                if old {
+                    // How it was before, to compare. Not a check.
+                    self.info(&format!("{title}, OLD"), outcome.unwrap_or_else(|e| e));
+                } else {
+                    self.report(&format!("{title}, NEW"), outcome);
+                }
+            }
+        }
+    }
+
+    #[allow(dead_code)]
     fn run_typists(self: &Arc<Self>) {
         for (name, model) in [
             ("MedASR", MEDICAL_MODEL),
@@ -654,6 +696,108 @@ fn download(test: &Arc<Test>, id: &str) -> Outcome {
         .and_then(|path| Ok(std::fs::metadata(path)?.len()))
         .map_err(|e| e.to_string())?;
     Ok(format!("{bytes} bytes in {}", ms(start.elapsed())))
+}
+
+/// The short notes in which MedASR alone writes a word that doesn't exist.
+fn garbled_notes(test: &Arc<Test>) -> Vec<(String, Vec<f32>)> {
+    let tm = test.app.state::<Arc<TranscriptionManager>>();
+    let real = crate::garbled_words::RealWords::with([]);
+    let mut files: Vec<PathBuf> = std::fs::read_dir(test.folder.join("speech"))
+        .map(|files| files.flatten().map(|file| file.path()).collect())
+        .unwrap_or_default();
+    files.retain(|file| file.to_string_lossy().contains("-short-"));
+    files.sort();
+    let mut odd = Vec::new();
+    for file in files {
+        let name = file
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let Ok(samples) = crate::audio_toolkit::read_wav_samples(&file) else {
+            continue;
+        };
+        let quiet = vec![0.0; 6400];
+        let samples = [&quiet[..], &samples, &quiet].concat();
+        let text = tm.transcribe(samples.clone()).unwrap_or_default();
+        let words: Vec<String> = text.split_whitespace().map(str::to_string).collect();
+        let found: Vec<&String> = crate::garbled_words::garbled(&words, &real)
+            .into_iter()
+            .map(|word| &words[word])
+            .collect();
+        test.info(
+            &name,
+            format!(
+                "{:.1} s, MedASR alone: {text:?}, garbled: {found:?}",
+                samples.len() as f32 / 16_000.0
+            ),
+        );
+        if !found.is_empty() {
+            odd.push((name, samples));
+        }
+    }
+    odd
+}
+
+/// Set for what the app did before: nothing loads it after the download.
+pub static OLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Switches the second typist on, downloads it, and dictates right away. The
+/// first dictation must give what the second one does.
+fn first_dictation(test: &Arc<Test>, samples: &[f32], old: bool, shot: &str) -> Outcome {
+    const LIGHT: &str = EVERYDAY_MODELS[0];
+    let app = &test.app;
+    OLD.store(old, Ordering::SeqCst);
+    second_typist::change_second_typist_setting(app.clone(), false);
+    wait(20_000, || (!second_typist::is_loaded()).then_some(())).ok_or("it is still loaded")?;
+    let models = app.state::<Arc<crate::managers::model::ModelManager>>();
+    if models
+        .get_model_info(LIGHT)
+        .is_some_and(|model| model.is_downloaded)
+    {
+        wait(20_000, || models.delete_model(LIGHT).ok()).ok_or("its file can't be deleted")?;
+    }
+    second_typist::change_second_typist_setting(app.clone(), true);
+    let downloaded = download(test, LIGHT)?;
+    let start = Instant::now();
+    let ready = wait(2000, || second_typist::is_loaded().then_some(()));
+    // Back to the letter, and the dictation itself.
+    sleep(Duration::from_secs(2).saturating_sub(start.elapsed()));
+    sleep(Duration::from_secs_f32(samples.len() as f32 / 16_000.0));
+    let in_memory = second_typist::is_loaded();
+    let mut both = Vec::new();
+    for nth in ["first", "second"] {
+        let before = test.log_lines("second typist").len();
+        let written = dictate(test, samples)?;
+        sleep(Duration::from_secs(4));
+        let list = serde_json::to_string(&second_typist::words_to_check()).unwrap_or_default();
+        test.shot(&format!("{shot}-{nth}"));
+        let log = test.log_lines("second typist");
+        test.info(
+            &format!("{shot}, {nth} dictation"),
+            format!(
+                "{:?} after {}; list {list}; log {:?}",
+                written.text,
+                ms(written.total),
+                log.get(before..).unwrap_or_default()
+            ),
+        );
+        second_typist::forget(app);
+        both.push((written.text, list));
+    }
+    let what = format!(
+        "{downloaded}; in memory {}; when the first dictation ended: {in_memory}",
+        ready.map_or("not 2 s after it".into(), |(_, took)| format!(
+            "{} after it",
+            ms(took)
+        )),
+    );
+    ensure(in_memory, format!("too late: {what}"))?;
+    ensure(
+        both[0] == both[1],
+        format!("the first dictation differs: {what}: {both:?}"),
+    )?;
+    Ok(format!("{what}; both dictations gave the same"))
 }
 
 /// One short note, and what the card says about it.

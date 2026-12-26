@@ -16,6 +16,6 @@
     "append_trailing_space": true,
     "overlay_style": "none",
     "floating_mic": true,
-    "second_typist": true
+    "second_typist": false
   }
 }

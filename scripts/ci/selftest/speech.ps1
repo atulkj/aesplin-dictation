@@ -40,4 +40,26 @@ foreach ($voice in $voices) {
         }
     }
 }
+
+# Short ones, spoken fast, so that MedASR garbles a word here and there.
+$short = [ordered]@{
+    'report' = 'Send the report to med A S R period'
+    'letter' = 'Send the letter to the family doctor period'
+    'copy' = 'Send a copy of the echocardiogram to the referring physician period'
+    'drugs' = 'Semaglutide was started and dronedarone was stopped period'
+    'clinic' = 'She will be seen again in the arrhythmia clinic after the ablation period'
+    'echo' = 'The bicuspid aortic valve is mildly thickened with trivial regurgitation period'
+}
+foreach ($voice in $voices) {
+    foreach ($note in $short.Keys) {
+        foreach ($rate in 2, 5, 8) {
+            $name = '{0}-short-{1}-{2}.wav' -f ($voice -replace '[^A-Za-z]', ''), $note, $rate
+            $speaker.SelectVoice($voice)
+            $speaker.Rate = $rate
+            $speaker.SetOutputToWaveFile((Join-Path $Folder $name), $format)
+            $speaker.Speak($short[$note])
+            $speaker.SetOutputToNull()
+        }
+    }
+}
 $speaker.Dispose()
