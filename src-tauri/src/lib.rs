@@ -425,6 +425,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             tray::update_tray_menu(&app_handle_for_listener);
         });
     }
+    // Aesplin: a second typist that has just been downloaded is wanted now, not
+    // at the next dictation.
+    let app_handle_for_listener = app_handle.clone();
+    app_handle.listen("model-download-complete", move |_| {
+        second_typist::load(&app_handle_for_listener);
+    });
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
