@@ -6,19 +6,38 @@
 //!
 //! 1. Only one of them wrote "no" or a word like it, such as "denies" or
 //!    "non-ischemic".
-//! 2. "Hyper..." against "hypo...".
-//! 3. One number against another, such as 15 against 50.
+//! 2. A word against its opposite, such as "hyper..." and "hypo..."
+//!    ([`OPPOSITES`]).
+//! 3. One number against another, such as 15 against 50, or 1070 against 107.0.
 //! 4. Speech that MedASR left out: at least [`LEFT_OUT`] more words there.
 //! 5. MedASR wrote a word that doesn't exist, and what the second typist heard
 //!    wasn't good enough to go in (`garbled_words`).
+//! 6. The second typist heard a date (`dates`), and it couldn't go in.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use crate::dates::apart;
 use crate::garbled_words::RealWords;
 use crate::word_diff::{differences, heard_words, plain, typed_words, Place, Word};
 
 const LEFT_OUT: usize = 6;
+
+/// How the words start.
+const OPPOSITES: [(&str, &str); 12] = [
+    ("hyper", "hypo"),
+    ("tachy", "brady"),
+    ("increas", "decreas"),
+    ("left", "right"),
+    ("regular", "irregular"),
+    ("normal", "abnormal"),
+    ("stable", "unstable"),
+    ("controlled", "uncontrolled"),
+    ("symptomatic", "asymptomatic"),
+    ("compensated", "decompensated"),
+    ("positive", "negative"),
+    ("mg", "mcg"),
+];
 
 /// "Isn't" and the like are written without their apostrophe, as compared.
 static SAYS_NO: Lazy<Regex> = Lazy::new(|| {
@@ -40,15 +59,18 @@ pub fn disagreements(typed: &[String], heard: &str, real: &RealWords) -> Vec<Pla
     // A place that was filled in holds several words.
     let typed = typed_words(typed.iter().flat_map(|words| words.split_whitespace()));
     let heard = heard_words(heard);
-    differences(&typed, &heard)
+    apart(&typed, &heard, differences(&typed, &heard))
         .into_iter()
-        .filter(|(place, other)| {
+        .filter(|part| {
+            let (place, other) = &part.place;
             let (typed, heard) = (&typed[place.clone()], &heard[other.clone()]);
-            matters(typed, heard)
+            part.date
+                || matters(typed, heard)
                 || typed
                     .iter()
                     .any(|word| !word.command && real.is_garbled(word.text))
         })
+        .map(|part| part.place)
         .map(|(place, other)| Place::new(&typed, &place, &heard[other]))
         .collect()
 }
@@ -79,12 +101,13 @@ fn one_says_no(typed: &[String], heard: &[String]) -> bool {
 fn opposites(typed: &[String], heard: &[String]) -> bool {
     let has = |words: &[String], prefix: &str| {
         let mut words = words.iter();
-        words.any(|word| word.starts_with(prefix) && word.len() > prefix.len() + 1)
+        words.any(|word| word.starts_with(prefix))
     };
-    let hyper = (has(typed, "hyper"), has(heard, "hyper"));
-    let hypo = (has(typed, "hypo"), has(heard, "hypo"));
-    (hyper, hypo) == ((true, false), (false, true))
-        || (hyper, hypo) == ((false, true), (true, false))
+    OPPOSITES.iter().any(|(one, other)| {
+        let typed = (has(typed, one), has(typed, other));
+        let heard = (has(heard, one), has(heard, other));
+        typed.0 != typed.1 && heard == (typed.1, typed.0)
+    })
 }
 
 /// Each has a number that the other doesn't.
@@ -145,6 +168,32 @@ mod tests {
             ),
             ("take 15 mg", "Take 50 mg.", ("15", "50")),
             (
+                "platelets was up to 1070.",
+                "Platelets was up to 107.0.",
+                ("1070.", "107.0."),
+            ),
+            (
+                "beats per minute, regular, weight",
+                "Beats per minute, irregular. Weight",
+                ("regular,", "irregular."),
+            ),
+            (
+                "the blood pressure increased from",
+                "The blood pressure decreased from",
+                ("increased", "decreased"),
+            ),
+            // A date that couldn't go in, without the words beside it.
+            (
+                "an echo from showed no leek",
+                "An echo from May 2024 showed no leak.",
+                ("", "May 2024"),
+            ),
+            (
+                "since March 2025 he is well",
+                "Since May 2025, he is well.",
+                ("March", "May"),
+            ),
+            (
                 "attrial fibrillation.",
                 "Age of Hibernation.",
                 ("attrial fibrillation.", "Age of Hibernation."),
@@ -173,6 +222,8 @@ mod tests {
             // Another word, or a few words more.
             ("the aortic valve", "An aortic valve."),
             ("he is well", "He is well and walks every day."),
+            ("it has increased", "It increases."),
+            ("on March 3 he fell", "On March 3rd, he fell."),
             // Only one of them has a number.
             ("take one tablet", "Take 1 tablet."),
         ] {

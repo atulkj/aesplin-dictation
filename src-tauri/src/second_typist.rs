@@ -2,7 +2,8 @@
 //! model Cohere Transcribe 2 Light can listen as well, to catch MedASR's
 //! mistakes. Off unless switched on in Settings.
 //!
-//! - Where MedASR wrote a word that doesn't exist, or "no" for "now" or "new",
+//! - Where MedASR wrote a word that doesn't exist, "no" for "now" or "new", or
+//!   something else for a date,
 //!   the second typist's words go in (`garbled_words`). Where the two disagree
 //!   about something else that matters, such as a number, the text stays as
 //!   MedASR wrote it (`second_opinion`). The card beside the floating
@@ -11,7 +12,7 @@
 //!   an old PC.
 //! - While the person speaks, it hears each piece after MedASR has written
 //!   it. Once they stop, it hears only the seconds around garbled words, then
-//!   those around each "no", and the text waits for it no longer than
+//!   those around what may be a date (`dates`) and each "no", and the text waits for it no longer than
 //!   `PATIENCE`. It hears the rest when the text is in, and what it finds then
 //!   is only listed.
 //! - It also says what it heard where a word that was taught by voice may have
@@ -22,10 +23,9 @@
 //! - It is in memory only while MedASR is, so Everyday Dictation with the same
 //!   model never needs room for both.
 //! - The audio is dropped once heard. The list is held in memory until it is
-//!   dismissed, for `KEEP_FOR` at most, and goes on Delete all history. No
-//!   word of it is logged.
+//!   dismissed or the next dictation starts, for `KEEP_FOR` at most, and goes on
+//!   Delete all history. No word of it is logged.
 
-use std::cmp::Reverse;
 use std::fs::File;
 use std::io;
 use std::ops::Range;
@@ -45,7 +45,7 @@ use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 use crate::card::{self, Card, CardText, Message};
 use crate::dictation_modes::EVERYDAY_MODELS;
 use crate::engine_supervisor::{EngineError, EngineSupervisor, LoadSpec, LoadedInfo};
-use crate::garbled_words::{fill_in, garbled, maybe_now, RealWords};
+use crate::garbled_words::{fill_in, garbled, maybe_wrong, RealWords};
 use crate::managers::model::ModelManager;
 use crate::managers::transcription::{chosen_device, StreamRouter};
 use crate::medical_format::applies_to_arch;
@@ -244,8 +244,10 @@ impl Dictation {
         let timed = timed_words(written);
         if let Some((words, times)) = &timed {
             // Last, because there can be many: the others need their time.
-            let noes = maybe_now(words).into_iter();
-            self.hear_around(&audio, noes.map(|word| times[word].clone()).collect());
+            for places in maybe_wrong(words) {
+                let places = places.into_iter().map(|word| times[word].clone());
+                self.hear_around(&audio, places.collect());
+            }
         }
         let heard = std::mem::take(&mut self.heard);
         let Some((mut words, times)) = timed else {
@@ -312,6 +314,9 @@ impl Dictation {
                 std::thread::sleep(TICK);
             }
             for Piece { words, audio } in self.left {
+                if is_over(since) {
+                    break;
+                }
                 let Some(heard) = hear(audio) else {
                     break;
                 };
@@ -461,34 +466,39 @@ fn correct(
 /// Each with when its dictation began.
 static LIST: Mutex<Vec<(Instant, Check)>> = Mutex::new(Vec::new());
 
+/// When the newest dictation started.
+static NEWEST: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Whether another dictation started after the one that began at `since`.
+fn is_over(since: Instant) -> bool {
+    let newest = *NEWEST.lock().unwrap_or_else(PoisonError::into_inner);
+    newest.is_some_and(|newest| newest > since)
+}
+
 fn listed() -> MutexGuard<'static, Vec<(Instant, Check)>> {
     LIST.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Adds what was found in a dictation that began at `since`.
 fn list(app: &AppHandle, found: Vec<Check>, since: Instant) {
-    if found.is_empty() || crate::paste_last::was_forgotten(since) {
+    if found.is_empty() || is_over(since) || crate::paste_last::was_forgotten(since) {
         return;
     }
-    let mut list = listed();
-    list.extend(found.into_iter().map(|check| (since, check)));
-    // The newest dictation comes first: its text is the one on the screen.
-    list.sort_by_key(|(since, _)| Reverse(*since));
-    drop(list);
+    listed().extend(found.into_iter().map(|check| (since, check)));
     show(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(KEEP_FOR).await;
-        keep(&app, |since, _| since.elapsed() < KEEP_FOR);
+        keep(&app, |since| since.elapsed() < KEEP_FOR);
     });
 }
 
 /// Drops the others.
-fn keep(app: &AppHandle, wanted: impl Fn(&Instant, &Check) -> bool) {
+fn keep(app: &AppHandle, wanted: impl Fn(&Instant) -> bool) {
     let dropped = {
         let mut list = listed();
         let before = list.len();
-        list.retain(|(since, check)| wanted(since, check));
+        list.retain(|(since, _)| wanted(since));
         list.len() < before
     };
     if dropped {
@@ -512,15 +522,16 @@ pub fn show(app: &AppHandle) {
     }
 }
 
-/// The next dictation is starting. What was changed has been seen; the places
-/// where the two typists disagree stay until they are dismissed.
+/// The next dictation is starting: what the card lists is over, and so is what
+/// would still have been found.
 pub fn next_dictation(app: &AppHandle) {
-    keep(app, |_, check| !check.changed);
+    *NEWEST.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+    forget(app);
 }
 
 /// Empties the list.
 pub fn forget(app: &AppHandle) {
-    keep(app, |_, _| false);
+    keep(app, |_| false);
 }
 
 // --- Commands -----------------------------------------------------------------

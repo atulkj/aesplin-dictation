@@ -4,6 +4,8 @@
 
 use std::ops::Range;
 
+use once_cell::sync::Lazy;
+use regex::Regex;
 use serde::Serialize;
 use specta::Type;
 
@@ -13,18 +15,27 @@ use crate::taught_words::is_stand_in;
 #[derive(Clone, Debug)]
 pub struct Word<'a> {
     pub text: &'a str,
-    /// Its letters and digits in lower case: all that counts. What MedASR
-    /// shortens and the second typist spells out has the same key.
+    /// Its letters and digits in lower case: all that counts, besides the point
+    /// in "107.0" and the like (`INSIDE_NUMBER`). What MedASR shortens and the
+    /// second typist spells out has the same key.
     pub key: String,
     /// Part of dictated punctuation, such as both words of "new paragraph",
     /// or a taught word: the second typist's words never take its place.
     pub command: bool,
 }
 
+/// "107.0" is not 1070, and "20/26" is not 2026.
+static INSIDE_NUMBER: Lazy<Regex> = Lazy::new(|| Regex::new(r"[./:]\d").unwrap());
+/// "3rd" is 3.
+static ORDINAL: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d+)(st|nd|rd|th)$").unwrap());
+
 impl<'a> Word<'a> {
     fn new(text: &'a str) -> Self {
-        let key = text.chars().filter(|c| c.is_alphanumeric());
-        let key: String = key.flat_map(char::to_lowercase).collect();
+        let inside: Vec<usize> = INSIDE_NUMBER.find_iter(text).map(|m| m.start()).collect();
+        let key = text.char_indices();
+        let key = key.filter(|(at, c)| c.is_alphanumeric() || inside.contains(at));
+        let key: String = key.flat_map(|(_, c)| c.to_lowercase()).collect();
+        let key = ORDINAL.replace(&key, "$1").into_owned();
         let key = match key.as_str() {
             "milliliters" => "ml".to_string(),
             "millimeters" => "mm".to_string(),
@@ -194,6 +205,12 @@ mod tests {
                 "Dr. {comma} 10 mL and 5 mm",
                 "Doctor, comma, 10 milliliters and 5 millimeters.",
                 vec![],
+            ),
+            // A lost decimal point counts, but not a comma or a full stop.
+            (
+                "250,000 up to 1070. Then 24/26 on the 3rd",
+                "2,50,000 up to 107.0. Then 24/26 on the 3.",
+                vec![("1070.", "107.0.")],
             ),
         ] {
             let expected: Vec<_> = expected

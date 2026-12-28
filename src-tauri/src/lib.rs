@@ -15,6 +15,7 @@ pub mod cli;
 mod clipboard;
 mod commands;
 mod cursor_dot;
+mod dates;
 mod dictation_modes;
 #[cfg_attr(target_os = "linux", allow(dead_code))] // Aesplin: Windows and Mac typing
 mod direct_typing;
