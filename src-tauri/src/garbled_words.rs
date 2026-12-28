@@ -126,7 +126,8 @@ pub fn fill_in(
     in_full: impl Fn(usize) -> bool,
 ) -> Vec<Place> {
     let words = typed_words(typed.iter().map(String::as_str));
-    let heard = heard_words(heard);
+    let heard = dates::in_digits(heard);
+    let heard = heard_words(&heard);
     let differ = differences(&words, &heard);
     let agreed = in_common(&words, &differ);
     let mut filled = Vec::new();
