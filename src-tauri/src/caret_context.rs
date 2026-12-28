@@ -5,10 +5,13 @@
 //! - Nothing, a line break, or `.` `?` `!` `:` (also when a closing quote or
 //!   bracket follows it): a new sentence, so a lower-case first word is
 //!   capitalised ("the" -> "The").
-//! - Anything else: mid-sentence, so a first word from `LOWER_MID_SENTENCE`
-//!   is lower-cased ("The" -> "the"). Every other word keeps its capital,
-//!   since it may be a name ("Smith", "Lasix", "Toronto"): a stray capital is
+//! - Anything else: mid-sentence, so a first word from `lower_case_words.txt`
+//!   is lower-cased ("Mild" -> "mild"). The models start most dictations with a
+//!   capital, so theirs doesn't say what is a name. A word that isn't in the
+//!   list keeps its capital ("Doppler", "Lasix", "Smith"): a stray capital is
 //!   easier to spot than a name that lost its own.
+//! - These keep it too: a word after a title ("Dr. White"), "May" before a
+//!   number, and what one of the doctor's own replacements starts with.
 //! - A period after an abbreviation ("b.i.d.", "e.g.", "Dr.") doesn't end a
 //!   sentence.
 //! - A space goes before the dictation when the text before the cursor doesn't
@@ -27,8 +30,14 @@
 //!
 //! Privacy: at most `MAX_CHARS` characters are used (a classic text box can only
 //! hand over everything before the cursor; the rest is dropped at once). They
-//! are turned into the two decisions in `Context`, or the one of `is_in`,
+//! are turned into the decisions in `Context`, or the one of `is_in`,
 //! straight away and are never logged or kept.
+
+use once_cell::sync::Lazy;
+use tauri::AppHandle;
+
+use crate::replacements::{self, Replacement};
+use crate::settings::get_settings;
 
 /// How many characters before the cursor are read: enough to skip a couple of
 /// spaces and still see an abbreviation such as "b.i.d.".
@@ -49,14 +58,12 @@ const STRAIGHT_QUOTES: &[char] = &['"', '\''];
 /// after. Ones with an inner dot ("b.i.d.", "e.g.") are recognised by shape.
 /// `auto_punctuation` keeps their period too.
 pub(crate) const ABBREVIATIONS: &[&str] = &["dr", "mr", "mrs", "ms", "st", "vs"];
-/// Common words a dictation starts with when it continues a sentence. Only
-/// these are lower-cased there.
-const LOWER_MID_SENTENCE: &[&str] = &[
-    "a", "an", "the", "and", "but", "or", "so", "then", "also", "with", "without", "which", "who",
-    "that", "this", "these", "those", "there", "it", "he", "she", "they", "we", "his", "her",
-    "their", "is", "was", "are", "were", "has", "had", "in", "on", "at", "for", "to", "of", "from",
-    "by", "as", "if", "no", "not", "patient",
-];
+/// The titles among them, as they are written: "ST" and "MS" aren't.
+const TITLES: &[&str] = &["Dr", "Mr", "Mrs", "Ms", "St"];
+/// The words that are written in lower case mid-sentence, one a line and in
+/// order. Made by `scripts/lower_case_words.py`.
+static LOWER_CASE_WORDS: Lazy<Vec<&str>> =
+    Lazy::new(|| include_str!("lower_case_words.txt").lines().collect());
 /// A dictation starting with one of these needs no space before it.
 const NO_SPACE_BEFORE: &[char] = &['.', ',', ';', ':', '?', '!', ')', ']', ' ', '\n', '\r'];
 
@@ -65,6 +72,8 @@ const NO_SPACE_BEFORE: &[char] = &['.', ',', ';', ':', '?', '!', ')', ']', ' ', 
 pub struct Context {
     pub starts_sentence: bool,
     pub space_before: bool,
+    /// A name comes next: "seen by Dr. ".
+    pub after_title: bool,
 }
 
 /// Whether a window of this class answers a classic text box's messages: `Edit`
@@ -89,6 +98,7 @@ pub fn context(before: &str) -> Option<Context> {
         return Some(Context {
             starts_sentence: true,
             space_before: false,
+            after_title: false,
         });
     };
     let rest = &text[..text.len() - last.len_utf8()];
@@ -99,6 +109,7 @@ pub fn context(before: &str) -> Option<Context> {
         '\n' | '\r' => Some(Context {
             starts_sentence: true,
             space_before: false,
+            after_title: false,
         }),
         // Windows' stand-in for an embedded object, such as a table or image.
         '\u{fffc}' => None,
@@ -110,6 +121,7 @@ pub fn context(before: &str) -> Option<Context> {
         _ => Some(Context {
             starts_sentence: ends_sentence(text),
             space_before,
+            after_title: TITLES.contains(&last_word(text)),
         }),
     }
 }
@@ -126,18 +138,31 @@ fn ends_sentence(text: &str) -> bool {
 
 /// Whether the period at the end of `text` belongs to an abbreviation.
 pub fn ends_in_abbreviation(text: &str) -> bool {
-    let word = text
-        .rsplit(|c: char| c.is_whitespace() || OPENERS.contains(&c))
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('.');
+    let word = last_word(text);
     let dotted = word.contains('.') && word.chars().all(|c| c.is_alphabetic() || c == '.');
     dotted || ABBREVIATIONS.contains(&word.to_lowercase().as_str())
 }
 
+/// The word that `text` ends with, without its period.
+fn last_word(text: &str) -> &str {
+    text.rsplit(|c: char| c.is_whitespace() || OPENERS.contains(&c))
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.')
+}
+
+/// Whether the first word, written with a capital, has none mid-sentence.
+/// `rest` is what follows it.
+fn is_lower_case_word(word: &str, rest: &str) -> bool {
+    let is_date = word == "May" && rest.trim_start().starts_with(|c: char| c.is_ascii_digit());
+    let word = word.to_lowercase();
+    !is_date && LOWER_CASE_WORDS.binary_search(&word.as_str()).is_ok()
+}
+
 /// Capitalises or lower-cases the first word and adds a space before it, as
-/// `context` says. With no context the text is returned unchanged.
-pub fn fit(text: &str, context: Option<Context>) -> String {
+/// `context` says. With no context the text is returned unchanged. What starts
+/// with one of the doctor's `replacements` keeps the capital they gave it.
+pub fn fit(text: &str, context: Option<Context>, replacements: &[Replacement]) -> String {
     let Some(context) = context else {
         return text.to_string();
     };
@@ -159,12 +184,14 @@ pub fn fit(text: &str, context: Option<Context>) -> String {
         Some(f) if context.starts_sentence && f.is_lowercase() && plain_tail => {
             format!("{}{tail}", f.to_uppercase())
         }
-        // "The" -> "the", but never "Smith", "MRI" or "B12"
+        // "Mild" -> "mild", but never "Smith", "MRI" or "B12"
         Some(f)
             if !context.starts_sentence
                 && f.is_uppercase()
                 && plain_tail
-                && LOWER_MID_SENTENCE.contains(&word.to_lowercase().as_str()) =>
+                && !context.after_title
+                && is_lower_case_word(word, rest)
+                && !replacements::starts_with_one(text, replacements) =>
         {
             format!("{}{tail}", f.to_lowercase())
         }
@@ -176,12 +203,12 @@ pub fn fit(text: &str, context: Option<Context>) -> String {
 
 /// Fits a dictation to the text before the cursor in the focused app. Pastes
 /// it unchanged when that text can't be read.
-pub fn fit_to_caret(text: String) -> String {
+pub fn fit_to_caret(app: &AppHandle, text: String) -> String {
     let context = read_before_caret().and_then(|before| context(&before));
     // The decision only: the text itself is never logged.
     log::debug!("Text before the cursor gives {context:?}");
     match context {
-        Some(_) => fit(&text, context),
+        Some(_) => fit(&text, context, &get_settings(app).replacements),
         None => text,
     }
 }
@@ -409,6 +436,7 @@ mod tests {
         Some(Context {
             starts_sentence: true,
             space_before,
+            after_title: false,
         })
     }
 
@@ -416,6 +444,15 @@ mod tests {
         Some(Context {
             starts_sentence: false,
             space_before,
+            after_title: false,
+        })
+    }
+
+    fn title() -> Option<Context> {
+        Some(Context {
+            starts_sentence: false,
+            space_before: false,
+            after_title: true,
         })
     }
 
@@ -455,8 +492,11 @@ mod tests {
             ("patient, ", mid(false)),
             ("25 mg ", mid(false)),
             ("mg b.i.d. ", mid(false)),
-            ("seen by Dr. ", mid(false)),
-            ("at St. ", mid(false)),
+            ("seen by Dr. ", title()),
+            ("seen by Dr ", title()),
+            ("at St. ", title()),
+            ("there is ST ", mid(false)),
+            ("aspirin vs. ", mid(false)),
             ("patient (", mid(false)),
             ("patient \"", mid(false)),
             ("is normal. (", start(false)),
@@ -485,6 +525,12 @@ mod tests {
 
     #[test]
     fn fits_the_first_word() {
+        let pairs = [Replacement {
+            from: "the general".into(),
+            to: "General Hospital".into(),
+            exact_case: false,
+            enabled: true,
+        }];
         let cases = [
             ("The heart is normal.", mid(true), " the heart is normal."),
             ("The heart is normal.", mid(false), "the heart is normal."),
@@ -496,21 +542,38 @@ mod tests {
             ("B12 is low.", mid(false), "B12 is low."),
             ("McDonald", mid(false), "McDonald"),
             ("With aspirin", mid(false), "with aspirin"),
-            // Names and other words keep their capital mid-sentence.
+            // What MedASR and Cohere wrote for the end of a sentence.
+            ("Clear lungs.", mid(false), "clear lungs."),
+            ("Metoprolol 25 mg.", mid(false), "metoprolol 25 mg."),
+            ("Hospital course.", mid(false), "hospital course."),
+            ("Follow-up in May.", mid(false), "follow-up in May."),
+            // Names keep their capital, also where they are words too.
+            ("Doppler was done.", mid(false), "Doppler was done."),
+            ("Holter monitor.", mid(false), "Holter monitor."),
+            ("Crohn's disease.", mid(false), "Crohn's disease."),
+            ("Lasix 40 mg daily.", mid(false), "Lasix 40 mg daily."),
+            ("Swan-Ganz catheter.", mid(false), "Swan-Ganz catheter."),
+            ("Graves disease.", mid(false), "Graves disease."),
             ("Smith was consulted.", mid(false), "Smith was consulted."),
-            ("Lasix was held.", mid(false), "Lasix was held."),
-            (
-                "Toronto General Hospital",
-                mid(false),
-                "Toronto General Hospital",
-            ),
+            ("White was consulted.", title(), "White was consulted."),
+            ("White blood cells.", mid(false), "white blood cells."),
+            ("May 5, 2026.", mid(false), "May 5, 2026."),
+            ("May need surgery.", mid(false), "may need surgery."),
+            // As the doctor's replacement has it.
+            ("General Hospital", mid(false), "General Hospital"),
+            ("Generally well.", mid(false), "generally well."),
             ("iPhone", start(false), "iPhone"),
             (", and more", mid(true), ", and more"),
             ("\nNew line", mid(true), "\nNew line"),
             ("The heart", None, "The heart"),
         ];
         for (text, context, expected) in cases {
-            assert_eq!(fit(text, context), expected, "text: {text:?}");
+            assert_eq!(fit(text, context, &pairs), expected, "text: {text:?}");
         }
+    }
+
+    #[test]
+    fn the_lower_case_words_can_be_looked_up() {
+        assert!(LOWER_CASE_WORDS.is_sorted());
     }
 }
