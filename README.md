@@ -106,6 +106,7 @@ there.
 - Click into the place you want the text _before_ you dictate. Aesplin looks
   at the text just before the cursor, so a dictation starts with a capital
   only at the start of a sentence, and gets a space before it when needed.
+  In the middle of a sentence, names such as "Doppler" or "Lasix" keep theirs.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open bracket … close bracket"
   (or "open paren … close paren"),
@@ -330,5 +331,6 @@ Windows lacks it, Microsoft's WebView2 component during installation
 
 - Aesplin is a fork of [Handy](https://github.com/cjpais/Handy) © CJ Pais and contributors. Both are MIT licensed (see [LICENSE](LICENSE)).
 - MedASR: © Google, under the Health AI Developer Foundations terms (see [NOTICE](NOTICE)).
+- The list of words that are in lower case mid-sentence: SCOWL and open-access medical articles (see [NOTICE](NOTICE)).
 - transcribe.cpp and the GGUF conversion of MedASR: handy-computer, MIT.
 - The second typist's list of real words: SCOWL, open-access medical articles, and drug names from Health Canada (see [NOTICE](NOTICE)).
