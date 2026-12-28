@@ -17,7 +17,7 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
-use crate::dates::apart;
+use crate::dates::{apart, in_digits};
 use crate::garbled_words::RealWords;
 use crate::word_diff::{differences, heard_words, plain, typed_words, Place, Word};
 
@@ -58,7 +58,8 @@ pub fn says_no(word: &str) -> bool {
 pub fn disagreements(typed: &[String], heard: &str, real: &RealWords) -> Vec<Place> {
     // A place that was filled in holds several words.
     let typed = typed_words(typed.iter().flat_map(|words| words.split_whitespace()));
-    let heard = heard_words(heard);
+    let heard = in_digits(heard);
+    let heard = heard_words(&heard);
     apart(&typed, &heard, differences(&typed, &heard))
         .into_iter()
         .filter(|part| {
@@ -224,6 +225,7 @@ mod tests {
             ("he is well", "He is well and walks every day."),
             ("it has increased", "It increases."),
             ("on March 3 he fell", "On March 3rd, he fell."),
+            ("on March third he fell", "On March third, he fell."),
             // Only one of them has a number.
             ("take one tablet", "Take 1 tablet."),
         ] {

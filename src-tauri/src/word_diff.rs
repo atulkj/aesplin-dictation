@@ -9,6 +9,7 @@ use regex::Regex;
 use serde::Serialize;
 use specta::Type;
 
+use crate::dates::compare_in_digits;
 use crate::taught_words::is_stand_in;
 
 /// A word, and how it is compared.
@@ -63,7 +64,9 @@ pub fn typed_words<'a>(words: impl IntoIterator<Item = &'a str>) -> Vec<Word<'a>
         }
         Word { command, ..word }
     });
-    words.collect()
+    let mut words: Vec<Word> = words.collect();
+    compare_in_digits(&mut words);
+    words
 }
 
 /// The second typist writes it out: "period", "new paragraph".

@@ -15,7 +15,7 @@
 use std::ops::Range;
 
 use once_cell::sync::Lazy;
-use regex::Regex;
+use regex::{Captures, Regex};
 use strsim::normalized_levenshtein;
 
 use crate::word_diff::{Difference, Word};
@@ -42,6 +42,100 @@ static END_OF_YEAR: Lazy<Regex> =
 static SMALL: Lazy<Regex> = Lazy::new(|| {
     Regex::new("^(in|on|of|from|for|since|to|at|by|the|until|till|before|after|and)$").unwrap()
 });
+
+const UNITS: [&str; 19] = [
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+];
+const DAYS: [&str; 19] = [
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "fourteenth",
+    "fifteenth",
+    "sixteenth",
+    "seventeenth",
+    "eighteenth",
+    "nineteenth",
+];
+/// A day and a year in words, after a month: "May twenty-first, twenty twenty
+/// five".
+static IN_WORDS: Lazy<Regex> = Lazy::new(|| {
+    let (month, units, days) = (MONTH.as_str(), UNITS.join("|"), DAYS.join("|"));
+    let month = month.trim_matches(['^', '$']);
+    Regex::new(&format!(
+        r"(?i)\b{month}(?:(\.? )(?:(twenty|thirty)[ -])?({days}|twentieth|thirtieth)\b)?(?:(,? )twenty (?:(twenty)[ -])?({units}|twenty)\b)?"
+    ))
+    .unwrap()
+});
+
+/// The number of a word in `list`, such as 21 for "twenty" and "first".
+fn number(tens: Option<&str>, word: &str, list: &[&str]) -> usize {
+    let tens = match tens.map(str::to_lowercase).as_deref() {
+        Some("twenty") => 20,
+        Some("thirty") => 30,
+        _ => 0,
+    };
+    tens + match word.to_lowercase().as_str() {
+        "twenty" | "twentieth" => 20,
+        "thirtieth" => 30,
+        word => list.iter().position(|w| *w == word).map_or(0, |at| at + 1),
+    }
+}
+
+/// The second typist writes the days and years of short texts in words. Here
+/// they are in digits, as MedASR writes them.
+pub fn in_digits(heard: &str) -> String {
+    let digits = |found: &Captures| {
+        let part = |i: usize| found.get(i).map(|part| part.as_str());
+        let mut text = found[1].to_string();
+        if let (Some(space), Some(day)) = (part(2), part(4)) {
+            text += &format!("{space}{}", number(part(3), day, &DAYS));
+        }
+        if let (Some(space), Some(year)) = (part(5), part(7)) {
+            text += &format!("{space}20{}", number(part(6), year, &UNITS));
+        }
+        text
+    };
+    IN_WORDS.replace_all(heard, digits).into_owned()
+}
+
+/// MedASR writes some days in words: "March third" is March 3.
+pub fn compare_in_digits(typed: &mut [Word]) {
+    for i in 1..typed.len() {
+        let day = number(None, &typed[i].key, &DAYS);
+        if day > 0 && MONTH.is_match(&typed[i - 1].key) {
+            typed[i].key = day.to_string();
+        }
+    }
+}
 
 /// Which words may have been a date. Not those of one that has its year.
 pub fn maybe_dates(typed: &[Word]) -> Vec<usize> {
@@ -165,8 +259,9 @@ pub fn goes_in(typed: &[Word], heard: &[Word], (a, b): &Difference) -> bool {
         return false;
     };
     let own = dates(typed).iter().any(|own| {
-        // "November 22" for "November 2022" isn't one.
-        let broken = year_of(heard, date).is_some() && year_of(typed, own).is_none();
+        // "November 22" for "November 2022" isn't one, nor "November 20 first".
+        let broken =
+            own.end < a.end || year_of(heard, date).is_some() && year_of(typed, own).is_none();
         touches(own, a) && !broken
     });
     let end_of_year = |word: Option<&Word>| word.is_some_and(|w| END_OF_YEAR.is_match(&w.key));
@@ -265,6 +360,22 @@ mod tests {
                 "To November 2022, the effusion",
                 "to November 2022 the effusion",
             ),
+            // The second typist wrote it in words.
+            (
+                "he was seen on Febray 20 first.",
+                "He was seen on February twenty-first.",
+                "he was seen on February 21.",
+            ),
+            (
+                "on November 20 first 20/24 it",
+                "On November twenty first, twenty twenty four, it",
+                "on November 21, 2024 it",
+            ),
+            (
+                "an echo ofDate 2018 showed",
+                "An echo of April fifth, twenty eighteen showed",
+                "an echo of April 5 2018 showed",
+            ),
             // A garbled word beside it goes in as well.
             (
                 "in image 2024 anjina was worse",
@@ -289,6 +400,8 @@ mod tests {
             // MedASR has a date there, or nothing.
             ("since March 2025 he is well", "Since May 2025, he is well."),
             ("on March 3 he fell", "On March 5th, he fell."),
+            ("on March third he fell", "On March 3rd, he fell."),
+            ("on May 12 he fell", "On May twelfth, he fell."),
             ("an echo from showed", "An echo from May 2024 showed."),
             // "2022", misheard by both.
             (
