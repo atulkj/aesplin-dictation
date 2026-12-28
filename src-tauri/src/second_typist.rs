@@ -645,5 +645,11 @@ mod tests {
             typed(words, &heard),
             "Send the list to @ and metoprolol was not stopped"
         );
+        // It listened to what was around the year.
+        let heard = [(2..7, "March 21, 2026, it was well.")];
+        assert_eq!(
+            typed("compared to M 21 2026 it was well", &heard),
+            "compared to March 21 2026 it was well"
+        );
     }
 }
