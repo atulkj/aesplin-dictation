@@ -1,0 +1,3466 @@
+{
+"hard": {
+"p001a_A": {
+"ref": "We will start dapagliflozin ten milligrams daily for heart failure with reduced ejection fraction.",
+"key": "dapagliflozin",
+"alt": "empagliflozin",
+"type": "lookalike"
+},
+"p001a_B": {
+"ref": "We will start dapagliflozin ten milligrams daily for heart failure with reduced ejection fraction.",
+"key": "dapagliflozin",
+"alt": "empagliflozin",
+"type": "lookalike"
+},
+"p001b_A": {
+"ref": "We will start empagliflozin ten milligrams daily for heart failure with reduced ejection fraction.",
+"key": "empagliflozin",
+"alt": "dapagliflozin",
+"type": "lookalike"
+},
+"p001b_B": {
+"ref": "We will start empagliflozin ten milligrams daily for heart failure with reduced ejection fraction.",
+"key": "empagliflozin",
+"alt": "dapagliflozin",
+"type": "lookalike"
+},
+"p002a_A": {
+"ref": "She could not tolerate dapagliflozin because of recurrent yeast infections.",
+"key": "dapagliflozin",
+"alt": "empagliflozin",
+"type": "lookalike"
+},
+"p002a_B": {
+"ref": "She could not tolerate dapagliflozin because of recurrent yeast infections.",
+"key": "dapagliflozin",
+"alt": "empagliflozin",
+"type": "lookalike"
+},
+"p002b_A": {
+"ref": "She could not tolerate empagliflozin because of recurrent yeast infections.",
+"key": "empagliflozin",
+"alt": "dapagliflozin",
+"type": "lookalike"
+},
+"p002b_B": {
+"ref": "She could not tolerate empagliflozin because of recurrent yeast infections.",
+"key": "empagliflozin",
+"alt": "dapagliflozin",
+"type": "lookalike"
+},
+"p003a_A": {
+"ref": "He has a long history of hypertension and was seen in the emergency department last week.",
+"key": "hypertension",
+"alt": "hypotension",
+"type": "lookalike"
+},
+"p003a_B": {
+"ref": "He has a long history of hypertension and was seen in the emergency department last week.",
+"key": "hypertension",
+"alt": "hypotension",
+"type": "lookalike"
+},
+"p003b_A": {
+"ref": "He has a long history of hypotension and was seen in the emergency department last week.",
+"key": "hypotension",
+"alt": "hypertension",
+"type": "lookalike"
+},
+"p003b_B": {
+"ref": "He has a long history of hypotension and was seen in the emergency department last week.",
+"key": "hypotension",
+"alt": "hypertension",
+"type": "lookalike"
+},
+"p004a_A": {
+"ref": "She was hypertensive on arrival with a heart rate of one hundred ten .",
+"key": "hypertensive",
+"alt": "hypotensive",
+"type": "lookalike"
+},
+"p004a_B": {
+"ref": "She was hypertensive on arrival with a heart rate of one hundred ten .",
+"key": "hypertensive",
+"alt": "hypotensive",
+"type": "lookalike"
+},
+"p004b_A": {
+"ref": "She was hypotensive on arrival with a heart rate of one hundred ten .",
+"key": "hypotensive",
+"alt": "hypertensive",
+"type": "lookalike"
+},
+"p004b_B": {
+"ref": "She was hypotensive on arrival with a heart rate of one hundred ten .",
+"key": "hypotensive",
+"alt": "hypertensive",
+"type": "lookalike"
+},
+"p005a_A": {
+"ref": "Blood work last month showed hyperkalemia and this has since been corrected.",
+"key": "hyperkalemia",
+"alt": "hypokalemia",
+"type": "lookalike"
+},
+"p005a_B": {
+"ref": "Blood work last month showed hyperkalemia and this has since been corrected.",
+"key": "hyperkalemia",
+"alt": "hypokalemia",
+"type": "lookalike"
+},
+"p005b_A": {
+"ref": "Blood work last month showed hypokalemia and this has since been corrected.",
+"key": "hypokalemia",
+"alt": "hyperkalemia",
+"type": "lookalike"
+},
+"p005b_B": {
+"ref": "Blood work last month showed hypokalemia and this has since been corrected.",
+"key": "hypokalemia",
+"alt": "hyperkalemia",
+"type": "lookalike"
+},
+"p006a_A": {
+"ref": "He was admitted with hypernatremia and confusion.",
+"key": "hypernatremia",
+"alt": "hyponatremia",
+"type": "lookalike"
+},
+"p006a_B": {
+"ref": "He was admitted with hypernatremia and confusion.",
+"key": "hypernatremia",
+"alt": "hyponatremia",
+"type": "lookalike"
+},
+"p006b_A": {
+"ref": "He was admitted with hyponatremia and confusion.",
+"key": "hyponatremia",
+"alt": "hypernatremia",
+"type": "lookalike"
+},
+"p006b_B": {
+"ref": "He was admitted with hyponatremia and confusion.",
+"key": "hyponatremia",
+"alt": "hypernatremia",
+"type": "lookalike"
+},
+"p007a_A": {
+"ref": "She has a remote history of hyperthyroidism.",
+"key": "hyperthyroidism",
+"alt": "hypothyroidism",
+"type": "lookalike"
+},
+"p007a_B": {
+"ref": "She has a remote history of hyperthyroidism.",
+"key": "hyperthyroidism",
+"alt": "hypothyroidism",
+"type": "lookalike"
+},
+"p007b_A": {
+"ref": "She has a remote history of hypothyroidism.",
+"key": "hypothyroidism",
+"alt": "hyperthyroidism",
+"type": "lookalike"
+},
+"p007b_B": {
+"ref": "She has a remote history of hypothyroidism.",
+"key": "hypothyroidism",
+"alt": "hyperthyroidism",
+"type": "lookalike"
+},
+"p008a_A": {
+"ref": "He has had two episodes of hyperglycemia since the insulin was changed.",
+"key": "hyperglycemia",
+"alt": "hypoglycemia",
+"type": "lookalike"
+},
+"p008a_B": {
+"ref": "He has had two episodes of hyperglycemia since the insulin was changed.",
+"key": "hyperglycemia",
+"alt": "hypoglycemia",
+"type": "lookalike"
+},
+"p008b_A": {
+"ref": "He has had two episodes of hypoglycemia since the insulin was changed.",
+"key": "hypoglycemia",
+"alt": "hyperglycemia",
+"type": "lookalike"
+},
+"p008b_B": {
+"ref": "He has had two episodes of hypoglycemia since the insulin was changed.",
+"key": "hypoglycemia",
+"alt": "hyperglycemia",
+"type": "lookalike"
+},
+"p009a_A": {
+"ref": "Continue amlodipine five milligrams daily.",
+"key": "amlodipine",
+"alt": "amiloride",
+"type": "lookalike"
+},
+"p009a_B": {
+"ref": "Continue amlodipine five milligrams daily.",
+"key": "amlodipine",
+"alt": "amiloride",
+"type": "lookalike"
+},
+"p009b_A": {
+"ref": "Continue amiloride five milligrams daily.",
+"key": "amiloride",
+"alt": "amlodipine",
+"type": "lookalike"
+},
+"p009b_B": {
+"ref": "Continue amiloride five milligrams daily.",
+"key": "amiloride",
+"alt": "amlodipine",
+"type": "lookalike"
+},
+"p010a_A": {
+"ref": "He will remain on metoprolol for now.",
+"key": "metoprolol",
+"alt": "metolazone",
+"type": "lookalike"
+},
+"p010a_B": {
+"ref": "He will remain on metoprolol for now.",
+"key": "metoprolol",
+"alt": "metolazone",
+"type": "lookalike"
+},
+"p010b_A": {
+"ref": "He will remain on metolazone for now.",
+"key": "metolazone",
+"alt": "metoprolol",
+"type": "lookalike"
+},
+"p010b_B": {
+"ref": "He will remain on metolazone for now.",
+"key": "metolazone",
+"alt": "metoprolol",
+"type": "lookalike"
+},
+"p011a_A": {
+"ref": "She takes clonidine at bedtime.",
+"key": "clonidine",
+"alt": "clonazepam",
+"type": "lookalike"
+},
+"p011a_B": {
+"ref": "She takes clonidine at bedtime.",
+"key": "clonidine",
+"alt": "clonazepam",
+"type": "lookalike"
+},
+"p011b_A": {
+"ref": "She takes clonazepam at bedtime.",
+"key": "clonazepam",
+"alt": "clonidine",
+"type": "lookalike"
+},
+"p011b_B": {
+"ref": "She takes clonazepam at bedtime.",
+"key": "clonazepam",
+"alt": "clonidine",
+"type": "lookalike"
+},
+"p012a_A": {
+"ref": "He was previously on ticagrelor after his stent.",
+"key": "ticagrelor",
+"alt": "ticlopidine",
+"type": "lookalike"
+},
+"p012a_B": {
+"ref": "He was previously on ticagrelor after his stent.",
+"key": "ticagrelor",
+"alt": "ticlopidine",
+"type": "lookalike"
+},
+"p012b_A": {
+"ref": "He was previously on ticlopidine after his stent.",
+"key": "ticlopidine",
+"alt": "ticagrelor",
+"type": "lookalike"
+},
+"p012b_B": {
+"ref": "He was previously on ticlopidine after his stent.",
+"key": "ticlopidine",
+"alt": "ticagrelor",
+"type": "lookalike"
+},
+"p013a_A": {
+"ref": "The monitor showed episodes of bradycardia overnight.",
+"key": "bradycardia",
+"alt": "tachycardia",
+"type": "lookalike"
+},
+"p013a_B": {
+"ref": "The monitor showed episodes of bradycardia overnight.",
+"key": "bradycardia",
+"alt": "tachycardia",
+"type": "lookalike"
+},
+"p013b_A": {
+"ref": "The monitor showed episodes of tachycardia overnight.",
+"key": "tachycardia",
+"alt": "bradycardia",
+"type": "lookalike"
+},
+"p013b_B": {
+"ref": "The monitor showed episodes of tachycardia overnight.",
+"key": "tachycardia",
+"alt": "bradycardia",
+"type": "lookalike"
+},
+"p014a_A": {
+"ref": "There is a soft systolic murmur at the apex.",
+"key": "systolic",
+"alt": "diastolic",
+"type": "lookalike"
+},
+"p014a_B": {
+"ref": "There is a soft systolic murmur at the apex.",
+"key": "systolic",
+"alt": "diastolic",
+"type": "lookalike"
+},
+"p014b_A": {
+"ref": "There is a soft diastolic murmur at the apex.",
+"key": "diastolic",
+"alt": "systolic",
+"type": "lookalike"
+},
+"p014b_B": {
+"ref": "There is a soft diastolic murmur at the apex.",
+"key": "diastolic",
+"alt": "systolic",
+"type": "lookalike"
+},
+"p015a_A": {
+"ref": "There is mild systolic dysfunction of the left ventricle.",
+"key": "systolic",
+"alt": "diastolic",
+"type": "lookalike"
+},
+"p015a_B": {
+"ref": "There is mild systolic dysfunction of the left ventricle.",
+"key": "systolic",
+"alt": "diastolic",
+"type": "lookalike"
+},
+"p015b_A": {
+"ref": "There is mild diastolic dysfunction of the left ventricle.",
+"key": "diastolic",
+"alt": "systolic",
+"type": "lookalike"
+},
+"p015b_B": {
+"ref": "There is mild diastolic dysfunction of the left ventricle.",
+"key": "diastolic",
+"alt": "systolic",
+"type": "lookalike"
+},
+"p016a_A": {
+"ref": "She is on hydralazine twenty five milligrams three times daily.",
+"key": "hydralazine",
+"alt": "hydroxyzine",
+"type": "lookalike"
+},
+"p016a_B": {
+"ref": "She is on hydralazine twenty five milligrams three times daily.",
+"key": "hydralazine",
+"alt": "hydroxyzine",
+"type": "lookalike"
+},
+"p016b_A": {
+"ref": "She is on hydroxyzine twenty five milligrams three times daily.",
+"key": "hydroxyzine",
+"alt": "hydralazine",
+"type": "lookalike"
+},
+"p016b_B": {
+"ref": "She is on hydroxyzine twenty five milligrams three times daily.",
+"key": "hydroxyzine",
+"alt": "hydralazine",
+"type": "lookalike"
+},
+"p017a_A": {
+"ref": "He remains on hydrochlorothiazide every morning.",
+"key": "hydrochlorothiazide",
+"alt": "hydroxychloroquine",
+"type": "lookalike"
+},
+"p017a_B": {
+"ref": "He remains on hydrochlorothiazide every morning.",
+"key": "hydrochlorothiazide",
+"alt": "hydroxychloroquine",
+"type": "lookalike"
+},
+"p017b_A": {
+"ref": "He remains on hydroxychloroquine every morning.",
+"key": "hydroxychloroquine",
+"alt": "hydrochlorothiazide",
+"type": "lookalike"
+},
+"p017b_B": {
+"ref": "He remains on hydroxychloroquine every morning.",
+"key": "hydroxychloroquine",
+"alt": "hydrochlorothiazide",
+"type": "lookalike"
+},
+"p018a_A": {
+"ref": "She has done well on propafenone for her palpitations.",
+"key": "propafenone",
+"alt": "propranolol",
+"type": "lookalike"
+},
+"p018a_B": {
+"ref": "She has done well on propafenone for her palpitations.",
+"key": "propafenone",
+"alt": "propranolol",
+"type": "lookalike"
+},
+"p018b_A": {
+"ref": "She has done well on propranolol for her palpitations.",
+"key": "propranolol",
+"alt": "propafenone",
+"type": "lookalike"
+},
+"p018b_B": {
+"ref": "She has done well on propranolol for her palpitations.",
+"key": "propranolol",
+"alt": "propafenone",
+"type": "lookalike"
+},
+"p019a_A": {
+"ref": "He was switched to amiodarone last year.",
+"key": "amiodarone",
+"alt": "amlodipine",
+"type": "lookalike"
+},
+"p019a_B": {
+"ref": "He was switched to amiodarone last year.",
+"key": "amiodarone",
+"alt": "amlodipine",
+"type": "lookalike"
+},
+"p019b_A": {
+"ref": "He was switched to amlodipine last year.",
+"key": "amlodipine",
+"alt": "amiodarone",
+"type": "lookalike"
+},
+"p019b_B": {
+"ref": "He was switched to amlodipine last year.",
+"key": "amlodipine",
+"alt": "amiodarone",
+"type": "lookalike"
+},
+"p020a_A": {
+"ref": "She is now taking finerenone for her diabetes and kidney disease.",
+"key": "finerenone",
+"alt": "eplerenone",
+"type": "lookalike"
+},
+"p020a_B": {
+"ref": "She is now taking finerenone for her diabetes and kidney disease.",
+"key": "finerenone",
+"alt": "eplerenone",
+"type": "lookalike"
+},
+"p020b_A": {
+"ref": "She is now taking eplerenone for her diabetes and kidney disease.",
+"key": "eplerenone",
+"alt": "finerenone",
+"type": "lookalike"
+},
+"p020b_B": {
+"ref": "She is now taking eplerenone for her diabetes and kidney disease.",
+"key": "eplerenone",
+"alt": "finerenone",
+"type": "lookalike"
+},
+"p021a_A": {
+"ref": "He was given diltiazem in the emergency department.",
+"key": "diltiazem",
+"alt": "diazepam",
+"type": "lookalike"
+},
+"p021a_B": {
+"ref": "He was given diltiazem in the emergency department.",
+"key": "diltiazem",
+"alt": "diazepam",
+"type": "lookalike"
+},
+"p021b_A": {
+"ref": "He was given diazepam in the emergency department.",
+"key": "diazepam",
+"alt": "diltiazem",
+"type": "lookalike"
+},
+"p021b_B": {
+"ref": "He was given diazepam in the emergency department.",
+"key": "diazepam",
+"alt": "diltiazem",
+"type": "lookalike"
+},
+"p022a_A": {
+"ref": "Continue ramipril five milligrams daily for blood pressure.",
+"key": "ramipril",
+"alt": "perindopril",
+"type": "lookalike"
+},
+"p022a_B": {
+"ref": "Continue ramipril five milligrams daily for blood pressure.",
+"key": "ramipril",
+"alt": "perindopril",
+"type": "lookalike"
+},
+"p022b_A": {
+"ref": "Continue perindopril five milligrams daily for blood pressure.",
+"key": "perindopril",
+"alt": "ramipril",
+"type": "lookalike"
+},
+"p022b_B": {
+"ref": "Continue perindopril five milligrams daily for blood pressure.",
+"key": "perindopril",
+"alt": "ramipril",
+"type": "lookalike"
+},
+"p023a_A": {
+"ref": "She takes atorvastatin twenty milligrams every evening.",
+"key": "atorvastatin",
+"alt": "rosuvastatin",
+"type": "lookalike"
+},
+"p023a_B": {
+"ref": "She takes atorvastatin twenty milligrams every evening.",
+"key": "atorvastatin",
+"alt": "rosuvastatin",
+"type": "lookalike"
+},
+"p023b_A": {
+"ref": "She takes rosuvastatin twenty milligrams every evening.",
+"key": "rosuvastatin",
+"alt": "atorvastatin",
+"type": "lookalike"
+},
+"p023b_B": {
+"ref": "She takes rosuvastatin twenty milligrams every evening.",
+"key": "rosuvastatin",
+"alt": "atorvastatin",
+"type": "lookalike"
+},
+"p024a_A": {
+"ref": "We changed her from candesartan to losartan.",
+"key": "losartan",
+"alt": "valsartan",
+"type": "lookalike"
+},
+"p024a_B": {
+"ref": "We changed her from candesartan to losartan.",
+"key": "losartan",
+"alt": "valsartan",
+"type": "lookalike"
+},
+"p024b_A": {
+"ref": "We changed her from candesartan to valsartan.",
+"key": "valsartan",
+"alt": "losartan",
+"type": "lookalike"
+},
+"p024b_B": {
+"ref": "We changed her from candesartan to valsartan.",
+"key": "valsartan",
+"alt": "losartan",
+"type": "lookalike"
+},
+"p025a_A": {
+"ref": "He is anticoagulated with apixaban.",
+"key": "apixaban",
+"alt": "edoxaban",
+"type": "lookalike"
+},
+"p025a_B": {
+"ref": "He is anticoagulated with apixaban.",
+"key": "apixaban",
+"alt": "edoxaban",
+"type": "lookalike"
+},
+"p025b_A": {
+"ref": "He is anticoagulated with edoxaban.",
+"key": "edoxaban",
+"alt": "apixaban",
+"type": "lookalike"
+},
+"p025b_B": {
+"ref": "He is anticoagulated with edoxaban.",
+"key": "edoxaban",
+"alt": "apixaban",
+"type": "lookalike"
+},
+"p026a_A": {
+"ref": "There is mild aortic stenosis.",
+"key": "stenosis",
+"alt": "sclerosis",
+"type": "lookalike"
+},
+"p026a_B": {
+"ref": "There is mild aortic stenosis.",
+"key": "stenosis",
+"alt": "sclerosis",
+"type": "lookalike"
+},
+"p026b_A": {
+"ref": "There is mild aortic sclerosis.",
+"key": "sclerosis",
+"alt": "stenosis",
+"type": "lookalike"
+},
+"p026b_B": {
+"ref": "There is mild aortic sclerosis.",
+"key": "sclerosis",
+"alt": "stenosis",
+"type": "lookalike"
+},
+"p027a_A": {
+"ref": "We saw a short run of ventricular tachycardia on the monitor.",
+"key": "ventricular tachycardia",
+"alt": "supraventricular tachycardia",
+"type": "lookalike"
+},
+"p027a_B": {
+"ref": "We saw a short run of ventricular tachycardia on the monitor.",
+"key": "ventricular tachycardia",
+"alt": "supraventricular tachycardia",
+"type": "lookalike"
+},
+"p027b_A": {
+"ref": "We saw a short run of supraventricular tachycardia on the monitor.",
+"key": "supraventricular tachycardia",
+"alt": "ventricular tachycardia",
+"type": "lookalike"
+},
+"p027b_B": {
+"ref": "We saw a short run of supraventricular tachycardia on the monitor.",
+"key": "supraventricular tachycardia",
+"alt": "ventricular tachycardia",
+"type": "lookalike"
+},
+"p028a_A": {
+"ref": "She has gained weight on semaglutide.",
+"key": "semaglutide",
+"alt": "saxagliptin",
+"type": "lookalike"
+},
+"p028a_B": {
+"ref": "She has gained weight on semaglutide.",
+"key": "semaglutide",
+"alt": "saxagliptin",
+"type": "lookalike"
+},
+"p028b_A": {
+"ref": "She has gained weight on saxagliptin.",
+"key": "saxagliptin",
+"alt": "semaglutide",
+"type": "lookalike"
+},
+"p028b_B": {
+"ref": "She has gained weight on saxagliptin.",
+"key": "saxagliptin",
+"alt": "semaglutide",
+"type": "lookalike"
+},
+"p029a_A": {
+"ref": "He was started on nifedipine in hospital.",
+"key": "nifedipine",
+"alt": "nimodipine",
+"type": "lookalike"
+},
+"p029a_B": {
+"ref": "He was started on nifedipine in hospital.",
+"key": "nifedipine",
+"alt": "nimodipine",
+"type": "lookalike"
+},
+"p029b_A": {
+"ref": "He was started on nimodipine in hospital.",
+"key": "nimodipine",
+"alt": "nifedipine",
+"type": "lookalike"
+},
+"p029b_B": {
+"ref": "He was started on nimodipine in hospital.",
+"key": "nimodipine",
+"alt": "nifedipine",
+"type": "lookalike"
+},
+"p030a_A": {
+"ref": "There is a severe stenosis in the proximal left coronary artery.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p030a_B": {
+"ref": "There is a severe stenosis in the proximal left coronary artery.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p030b_A": {
+"ref": "There is a severe stenosis in the proximal right coronary artery.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p030b_B": {
+"ref": "There is a severe stenosis in the proximal right coronary artery.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p031a_A": {
+"ref": "The electrocardiogram shows a left bundle branch block.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p031a_B": {
+"ref": "The electrocardiogram shows a left bundle branch block.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p031b_A": {
+"ref": "The electrocardiogram shows a right bundle branch block.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p031b_B": {
+"ref": "The electrocardiogram shows a right bundle branch block.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p032a_A": {
+"ref": "There is moderate left atrial enlargement.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p032a_B": {
+"ref": "There is moderate left atrial enlargement.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p032b_A": {
+"ref": "There is moderate right atrial enlargement.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p032b_B": {
+"ref": "There is moderate right atrial enlargement.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p033a_A": {
+"ref": "He had a left heart catheterization in March.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p033a_B": {
+"ref": "He had a left heart catheterization in March.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p033b_A": {
+"ref": "He had a right heart catheterization in March.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p033b_B": {
+"ref": "He had a right heart catheterization in March.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p034a_A": {
+"ref": "Access was obtained through the left radial artery.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p034a_B": {
+"ref": "Access was obtained through the left radial artery.",
+"key": "left",
+"alt": "right",
+"type": "side"
+},
+"p034b_A": {
+"ref": "Access was obtained through the right radial artery.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p034b_B": {
+"ref": "Access was obtained through the right radial artery.",
+"key": "right",
+"alt": "left",
+"type": "side"
+},
+"p035a_A": {
+"ref": "There is no ST elevation in the inferior leads.",
+"key": "no",
+"alt": "new",
+"type": "negation"
+},
+"p035a_B": {
+"ref": "There is no ST elevation in the inferior leads.",
+"key": "no",
+"alt": "new",
+"type": "negation"
+},
+"p035b_A": {
+"ref": "There is new ST elevation in the inferior leads.",
+"key": "new",
+"alt": "no",
+"type": "negation"
+},
+"p035b_B": {
+"ref": "There is new ST elevation in the inferior leads.",
+"key": "new",
+"alt": "no",
+"type": "negation"
+},
+"p036a_A": {
+"ref": "There is no evidence of heart failure.",
+"key": "no",
+"alt": "now",
+"type": "negation"
+},
+"p036a_B": {
+"ref": "There is no evidence of heart failure.",
+"key": "no",
+"alt": "now",
+"type": "negation"
+},
+"p036b_A": {
+"ref": "There is now evidence of heart failure.",
+"key": "now",
+"alt": "no",
+"type": "negation"
+},
+"p036b_B": {
+"ref": "There is now evidence of heart failure.",
+"key": "now",
+"alt": "no",
+"type": "negation"
+},
+"p037a_A": {
+"ref": "There are no regional wall motion abnormalities.",
+"key": "no",
+"alt": "new",
+"type": "negation"
+},
+"p037a_B": {
+"ref": "There are no regional wall motion abnormalities.",
+"key": "no",
+"alt": "new",
+"type": "negation"
+},
+"p037b_A": {
+"ref": "There are new regional wall motion abnormalities.",
+"key": "new",
+"alt": "no",
+"type": "negation"
+},
+"p037b_B": {
+"ref": "There are new regional wall motion abnormalities.",
+"key": "new",
+"alt": "no",
+"type": "negation"
+},
+"p038a_A": {
+"ref": "There is moderate aortic stenosis with significant regurgitation.",
+"key": "with",
+"alt": "without",
+"type": "negation"
+},
+"p038a_B": {
+"ref": "There is moderate aortic stenosis with significant regurgitation.",
+"key": "with",
+"alt": "without",
+"type": "negation"
+},
+"p038b_A": {
+"ref": "There is moderate aortic stenosis without significant regurgitation.",
+"key": "without",
+"alt": "with",
+"type": "negation"
+},
+"p038b_B": {
+"ref": "There is moderate aortic stenosis without significant regurgitation.",
+"key": "without",
+"alt": "with",
+"type": "negation"
+},
+"p039a_A": {
+"ref": "He is a candidate for surgery.",
+"key": "a",
+"alt": "not a",
+"type": "negation"
+},
+"p039a_B": {
+"ref": "He is a candidate for surgery.",
+"key": "a",
+"alt": "not a",
+"type": "negation"
+},
+"p039b_A": {
+"ref": "He is not a candidate for surgery.",
+"key": "not a",
+"alt": "a",
+"type": "negation"
+},
+"p039b_B": {
+"ref": "He is not a candidate for surgery.",
+"key": "not a",
+"alt": "a",
+"type": "negation"
+},
+"p040a_A": {
+"ref": "She was hemodynamically stable throughout.",
+"key": "stable",
+"alt": "unstable",
+"type": "negation"
+},
+"p040a_B": {
+"ref": "She was hemodynamically stable throughout.",
+"key": "stable",
+"alt": "unstable",
+"type": "negation"
+},
+"p040b_A": {
+"ref": "She was hemodynamically unstable throughout.",
+"key": "unstable",
+"alt": "stable",
+"type": "negation"
+},
+"p040b_B": {
+"ref": "She was hemodynamically unstable throughout.",
+"key": "unstable",
+"alt": "stable",
+"type": "negation"
+},
+"p041a_A": {
+"ref": "He remains symptomatic.",
+"key": "symptomatic",
+"alt": "asymptomatic",
+"type": "negation"
+},
+"p041a_B": {
+"ref": "He remains symptomatic.",
+"key": "symptomatic",
+"alt": "asymptomatic",
+"type": "negation"
+},
+"p041b_A": {
+"ref": "He remains asymptomatic.",
+"key": "asymptomatic",
+"alt": "symptomatic",
+"type": "negation"
+},
+"p041b_B": {
+"ref": "He remains asymptomatic.",
+"key": "asymptomatic",
+"alt": "symptomatic",
+"type": "negation"
+},
+"p042a_A": {
+"ref": "His blood pressure is controlled.",
+"key": "controlled",
+"alt": "uncontrolled",
+"type": "negation"
+},
+"p042a_B": {
+"ref": "His blood pressure is controlled.",
+"key": "controlled",
+"alt": "uncontrolled",
+"type": "negation"
+},
+"p042b_A": {
+"ref": "His blood pressure is uncontrolled.",
+"key": "uncontrolled",
+"alt": "controlled",
+"type": "negation"
+},
+"p042b_B": {
+"ref": "His blood pressure is uncontrolled.",
+"key": "uncontrolled",
+"alt": "controlled",
+"type": "negation"
+},
+"p043a_A": {
+"ref": "She presented with compensated heart failure.",
+"key": "compensated",
+"alt": "decompensated",
+"type": "negation"
+},
+"p043a_B": {
+"ref": "She presented with compensated heart failure.",
+"key": "compensated",
+"alt": "decompensated",
+"type": "negation"
+},
+"p043b_A": {
+"ref": "She presented with decompensated heart failure.",
+"key": "decompensated",
+"alt": "compensated",
+"type": "negation"
+},
+"p043b_B": {
+"ref": "She presented with decompensated heart failure.",
+"key": "decompensated",
+"alt": "compensated",
+"type": "negation"
+},
+"p044a_A": {
+"ref": "We will increase the bisoprolol to five milligrams.",
+"key": "increase",
+"alt": "decrease",
+"type": "negation"
+},
+"p044a_B": {
+"ref": "We will increase the bisoprolol to five milligrams.",
+"key": "increase",
+"alt": "decrease",
+"type": "negation"
+},
+"p044b_A": {
+"ref": "We will decrease the bisoprolol to five milligrams.",
+"key": "decrease",
+"alt": "increase",
+"type": "negation"
+},
+"p044b_B": {
+"ref": "We will decrease the bisoprolol to five milligrams.",
+"key": "decrease",
+"alt": "increase",
+"type": "negation"
+},
+"p045a_A": {
+"ref": "The ejection fraction is fifteen percent.",
+"key": "15",
+"alt": "50",
+"type": "number"
+},
+"p045a_B": {
+"ref": "The ejection fraction is fifteen percent.",
+"key": "15",
+"alt": "50",
+"type": "number"
+},
+"p045b_A": {
+"ref": "The ejection fraction is fifty percent.",
+"key": "50",
+"alt": "15",
+"type": "number"
+},
+"p045b_B": {
+"ref": "The ejection fraction is fifty percent.",
+"key": "50",
+"alt": "15",
+"type": "number"
+},
+"p046a_A": {
+"ref": "The mean gradient across the aortic valve is fourteen millimeters of mercury.",
+"key": "14",
+"alt": "40",
+"type": "number"
+},
+"p046a_B": {
+"ref": "The mean gradient across the aortic valve is fourteen millimeters of mercury.",
+"key": "14",
+"alt": "40",
+"type": "number"
+},
+"p046b_A": {
+"ref": "The mean gradient across the aortic valve is forty millimeters of mercury.",
+"key": "40",
+"alt": "14",
+"type": "number"
+},
+"p046b_B": {
+"ref": "The mean gradient across the aortic valve is forty millimeters of mercury.",
+"key": "40",
+"alt": "14",
+"type": "number"
+},
+"p047a_A": {
+"ref": "The peak gradient is sixteen millimeters of mercury.",
+"key": "16",
+"alt": "60",
+"type": "number"
+},
+"p047a_B": {
+"ref": "The peak gradient is sixteen millimeters of mercury.",
+"key": "16",
+"alt": "60",
+"type": "number"
+},
+"p047b_A": {
+"ref": "The peak gradient is sixty millimeters of mercury.",
+"key": "60",
+"alt": "16",
+"type": "number"
+},
+"p047b_B": {
+"ref": "The peak gradient is sixty millimeters of mercury.",
+"key": "60",
+"alt": "16",
+"type": "number"
+},
+"p048a_A": {
+"ref": "Her resting heart rate is one hundred thirteen .",
+"key": "113",
+"alt": "130",
+"type": "number"
+},
+"p048a_B": {
+"ref": "Her resting heart rate is one hundred thirteen .",
+"key": "113",
+"alt": "130",
+"type": "number"
+},
+"p048b_A": {
+"ref": "Her resting heart rate is one hundred thirty .",
+"key": "130",
+"alt": "113",
+"type": "number"
+},
+"p048b_B": {
+"ref": "Her resting heart rate is one hundred thirty .",
+"key": "130",
+"alt": "113",
+"type": "number"
+},
+"s001_A": {
+"ref": "Sacubitril valsartan was increased to forty nine over fifty one milligrams twice daily.",
+"key": "sacubitril valsartan",
+"alt": null,
+"type": "drug"
+},
+"s001_B": {
+"ref": "Sacubitril valsartan was increased to forty nine over fifty one milligrams twice daily.",
+"key": "sacubitril valsartan",
+"alt": null,
+"type": "drug"
+},
+"s002_A": {
+"ref": "He was started on ivabradine five milligrams twice daily for persistent sinus tachycardia.",
+"key": "ivabradine",
+"alt": null,
+"type": "drug"
+},
+"s002_B": {
+"ref": "He was started on ivabradine five milligrams twice daily for persistent sinus tachycardia.",
+"key": "ivabradine",
+"alt": null,
+"type": "drug"
+},
+"s003_A": {
+"ref": "We added ezetimibe ten milligrams to his rosuvastatin.",
+"key": "ezetimibe",
+"alt": null,
+"type": "drug"
+},
+"s003_B": {
+"ref": "We added ezetimibe ten milligrams to his rosuvastatin.",
+"key": "ezetimibe",
+"alt": null,
+"type": "drug"
+},
+"s004_A": {
+"ref": "She receives evolocumab every two weeks.",
+"key": "evolocumab",
+"alt": null,
+"type": "drug"
+},
+"s004_B": {
+"ref": "She receives evolocumab every two weeks.",
+"key": "evolocumab",
+"alt": null,
+"type": "drug"
+},
+"s005_A": {
+"ref": "Inclisiran was given in the clinic today.",
+"key": "inclisiran",
+"alt": null,
+"type": "drug"
+},
+"s005_B": {
+"ref": "Inclisiran was given in the clinic today.",
+"key": "inclisiran",
+"alt": null,
+"type": "drug"
+},
+"s006_A": {
+"ref": "He takes warfarin for his mechanical mitral valve.",
+"key": "warfarin",
+"alt": null,
+"type": "drug"
+},
+"s006_B": {
+"ref": "He takes warfarin for his mechanical mitral valve.",
+"key": "warfarin",
+"alt": null,
+"type": "drug"
+},
+"s007_A": {
+"ref": "Dabigatran was stopped before the procedure.",
+"key": "dabigatran",
+"alt": null,
+"type": "drug"
+},
+"s007_B": {
+"ref": "Dabigatran was stopped before the procedure.",
+"key": "dabigatran",
+"alt": null,
+"type": "drug"
+},
+"s008_A": {
+"ref": "Rivaroxaban twenty milligrams daily with food.",
+"key": "rivaroxaban",
+"alt": null,
+"type": "drug"
+},
+"s008_B": {
+"ref": "Rivaroxaban twenty milligrams daily with food.",
+"key": "rivaroxaban",
+"alt": null,
+"type": "drug"
+},
+"s009_A": {
+"ref": "She is on tirzepatide for weight loss.",
+"key": "tirzepatide",
+"alt": null,
+"type": "drug"
+},
+"s009_B": {
+"ref": "She is on tirzepatide for weight loss.",
+"key": "tirzepatide",
+"alt": null,
+"type": "drug"
+},
+"s010_A": {
+"ref": "Vericiguat was considered but not started.",
+"key": "vericiguat",
+"alt": null,
+"type": "drug"
+},
+"s010_B": {
+"ref": "Vericiguat was considered but not started.",
+"key": "vericiguat",
+"alt": null,
+"type": "drug"
+},
+"s011_A": {
+"ref": "He has taken colchicine for recurrent pericarditis.",
+"key": "colchicine",
+"alt": null,
+"type": "drug"
+},
+"s011_B": {
+"ref": "He has taken colchicine for recurrent pericarditis.",
+"key": "colchicine",
+"alt": null,
+"type": "drug"
+},
+"s012_A": {
+"ref": "Icosapent ethyl was added for high triglycerides.",
+"key": "icosapent ethyl",
+"alt": null,
+"type": "drug"
+},
+"s012_B": {
+"ref": "Icosapent ethyl was added for high triglycerides.",
+"key": "icosapent ethyl",
+"alt": null,
+"type": "drug"
+},
+"s013_A": {
+"ref": "Mavacamten was discussed for obstructive hypertrophic cardiomyopathy.",
+"key": "mavacamten",
+"alt": null,
+"type": "drug"
+},
+"s013_B": {
+"ref": "Mavacamten was discussed for obstructive hypertrophic cardiomyopathy.",
+"key": "mavacamten",
+"alt": null,
+"type": "drug"
+},
+"s014_A": {
+"ref": "Tafamidis was approved for transthyretin amyloidosis.",
+"key": "tafamidis",
+"alt": null,
+"type": "drug"
+},
+"s014_B": {
+"ref": "Tafamidis was approved for transthyretin amyloidosis.",
+"key": "tafamidis",
+"alt": null,
+"type": "drug"
+},
+"s015_A": {
+"ref": "She was loaded with prasugrel in the catheterization laboratory.",
+"key": "prasugrel",
+"alt": null,
+"type": "drug"
+},
+"s015_B": {
+"ref": "She was loaded with prasugrel in the catheterization laboratory.",
+"key": "prasugrel",
+"alt": null,
+"type": "drug"
+},
+"s016_A": {
+"ref": "Bisoprolol two point five milligrams daily was well tolerated.",
+"key": "bisoprolol",
+"alt": null,
+"type": "drug"
+},
+"s016_B": {
+"ref": "Bisoprolol two point five milligrams daily was well tolerated.",
+"key": "bisoprolol",
+"alt": null,
+"type": "drug"
+},
+"s017_A": {
+"ref": "Spironolactone twelve point five milligrams was added last visit.",
+"key": "spironolactone",
+"alt": null,
+"type": "drug"
+},
+"s017_B": {
+"ref": "Spironolactone twelve point five milligrams was added last visit.",
+"key": "spironolactone",
+"alt": null,
+"type": "drug"
+},
+"s018_A": {
+"ref": "He uses nitroglycerin spray about once a month.",
+"key": "nitroglycerin",
+"alt": null,
+"type": "drug"
+},
+"s018_B": {
+"ref": "He uses nitroglycerin spray about once a month.",
+"key": "nitroglycerin",
+"alt": null,
+"type": "drug"
+},
+"s019_A": {
+"ref": "Flecainide was avoided because of his coronary disease.",
+"key": "flecainide",
+"alt": null,
+"type": "drug"
+},
+"s019_B": {
+"ref": "Flecainide was avoided because of his coronary disease.",
+"key": "flecainide",
+"alt": null,
+"type": "drug"
+},
+"s020_A": {
+"ref": "Sotalol was stopped because the QT interval was prolonged.",
+"key": "sotalol",
+"alt": null,
+"type": "drug"
+},
+"s020_B": {
+"ref": "Sotalol was stopped because the QT interval was prolonged.",
+"key": "sotalol",
+"alt": null,
+"type": "drug"
+},
+"s021_A": {
+"ref": "He was given adenosine six milligrams with conversion to sinus rhythm.",
+"key": "adenosine",
+"alt": null,
+"type": "drug"
+},
+"s021_B": {
+"ref": "He was given adenosine six milligrams with conversion to sinus rhythm.",
+"key": "adenosine",
+"alt": null,
+"type": "drug"
+},
+"s022_A": {
+"ref": "Torsemide replaced furosemide for better absorption.",
+"key": "torsemide",
+"alt": null,
+"type": "drug"
+},
+"s022_B": {
+"ref": "Torsemide replaced furosemide for better absorption.",
+"key": "torsemide",
+"alt": null,
+"type": "drug"
+},
+"s023_A": {
+"ref": "Chlorthalidone twelve point five milligrams daily was added for blood pressure.",
+"key": "chlorthalidone",
+"alt": null,
+"type": "drug"
+},
+"s023_B": {
+"ref": "Chlorthalidone twelve point five milligrams daily was added for blood pressure.",
+"key": "chlorthalidone",
+"alt": null,
+"type": "drug"
+},
+"s024_A": {
+"ref": "He is allergic to clopidogrel.",
+"key": "clopidogrel",
+"alt": null,
+"type": "drug"
+},
+"s024_B": {
+"ref": "He is allergic to clopidogrel.",
+"key": "clopidogrel",
+"alt": null,
+"type": "drug"
+},
+"s025_A": {
+"ref": "Furosemide forty milligrams in the morning and twenty milligrams in the afternoon.",
+"key": "furosemide 40 mg in the morning and 20 mg",
+"alt": null,
+"type": "dose"
+},
+"s025_B": {
+"ref": "Furosemide forty milligrams in the morning and twenty milligrams in the afternoon.",
+"key": "furosemide 40 mg in the morning and 20 mg",
+"alt": null,
+"type": "dose"
+},
+"s026_A": {
+"ref": "Digoxin zero point one two five milligrams daily.",
+"key": "0.125 mg",
+"alt": null,
+"type": "dose"
+},
+"s026_B": {
+"ref": "Digoxin zero point one two five milligrams daily.",
+"key": "0.125 mg",
+"alt": null,
+"type": "dose"
+},
+"s027_A": {
+"ref": "Apixaban was reduced to two point five milligrams twice daily because of age and kidney function.",
+"key": "2.5 mg twice daily",
+"alt": null,
+"type": "dose"
+},
+"s027_B": {
+"ref": "Apixaban was reduced to two point five milligrams twice daily because of age and kidney function.",
+"key": "2.5 mg twice daily",
+"alt": null,
+"type": "dose"
+},
+"s028_A": {
+"ref": "Amiodarone two hundred milligrams daily after a loading dose of four hundred milligrams twice daily.",
+"key": "200 mg daily after a loading dose of 400 mg",
+"alt": null,
+"type": "dose"
+},
+"s028_B": {
+"ref": "Amiodarone two hundred milligrams daily after a loading dose of four hundred milligrams twice daily.",
+"key": "200 mg daily after a loading dose of 400 mg",
+"alt": null,
+"type": "dose"
+},
+"s029_A": {
+"ref": "Increase metoprolol from twelve point five to twenty five milligrams twice daily.",
+"key": "12.5 to 25 mg",
+"alt": null,
+"type": "dose"
+},
+"s029_B": {
+"ref": "Increase metoprolol from twelve point five to twenty five milligrams twice daily.",
+"key": "12.5 to 25 mg",
+"alt": null,
+"type": "dose"
+},
+"s030_A": {
+"ref": "Levothyroxine eighty eight micrograms daily.",
+"key": "88 mcg",
+"alt": null,
+"type": "dose"
+},
+"s030_B": {
+"ref": "Levothyroxine eighty eight micrograms daily.",
+"key": "88 mcg",
+"alt": null,
+"type": "dose"
+},
+"s031_A": {
+"ref": "Blood pressure is one thirty eight over seventy six with a heart rate of sixty two .",
+"key": "138 over 76",
+"alt": null,
+"type": "number"
+},
+"s031_B": {
+"ref": "Blood pressure is one thirty eight over seventy six with a heart rate of sixty two .",
+"key": "138 over 76",
+"alt": null,
+"type": "number"
+},
+"s032_A": {
+"ref": "The aortic valve area is zero point eight centimeters squared with a peak velocity of four point two meters per second.",
+"key": "0.8 cm squared",
+"alt": null,
+"type": "number"
+},
+"s032_B": {
+"ref": "The aortic valve area is zero point eight centimeters squared with a peak velocity of four point two meters per second.",
+"key": "0.8 cm squared",
+"alt": null,
+"type": "number"
+},
+"s033_A": {
+"ref": "The left ventricular end diastolic dimension is five point six centimeters.",
+"key": "5.6 cm",
+"alt": null,
+"type": "number"
+},
+"s033_B": {
+"ref": "The left ventricular end diastolic dimension is five point six centimeters.",
+"key": "5.6 cm",
+"alt": null,
+"type": "number"
+},
+"s034_A": {
+"ref": "The right ventricular systolic pressure is forty eight millimeters of mercury.",
+"key": "48 mmhg",
+"alt": null,
+"type": "number"
+},
+"s034_B": {
+"ref": "The right ventricular systolic pressure is forty eight millimeters of mercury.",
+"key": "48 mmhg",
+"alt": null,
+"type": "number"
+},
+"s035_A": {
+"ref": "Creatinine is one hundred forty two and potassium is five point three .",
+"key": "potassium is 5.3",
+"alt": null,
+"type": "number"
+},
+"s035_B": {
+"ref": "Creatinine is one hundred forty two and potassium is five point three .",
+"key": "potassium is 5.3",
+"alt": null,
+"type": "number"
+},
+"s036_A": {
+"ref": "The INR today is two point seven .",
+"key": "2.7",
+"alt": null,
+"type": "number"
+},
+"s036_B": {
+"ref": "The INR today is two point seven .",
+"key": "2.7",
+"alt": null,
+"type": "number"
+},
+"s037_A": {
+"ref": "LDL cholesterol is one point four millimoles per litre.",
+"key": "1.4",
+"alt": null,
+"type": "number"
+},
+"s037_B": {
+"ref": "LDL cholesterol is one point four millimoles per litre.",
+"key": "1.4",
+"alt": null,
+"type": "number"
+},
+"s038_A": {
+"ref": "The QTc is four hundred seventy eight milliseconds.",
+"key": "478",
+"alt": null,
+"type": "number"
+},
+"s038_B": {
+"ref": "The QTc is four hundred seventy eight milliseconds.",
+"key": "478",
+"alt": null,
+"type": "number"
+},
+"s039_A": {
+"ref": "Her hemoglobin A1c is seven point two percent.",
+"key": "7.2 percent",
+"alt": null,
+"type": "number"
+},
+"s039_B": {
+"ref": "Her hemoglobin A1c is seven point two percent.",
+"key": "7.2 percent",
+"alt": null,
+"type": "number"
+},
+"s040_A": {
+"ref": "The fractional flow reserve in the LAD was zero point seven six .",
+"key": "0.76",
+"alt": null,
+"type": "number"
+},
+"s040_B": {
+"ref": "The fractional flow reserve in the LAD was zero point seven six .",
+"key": "0.76",
+"alt": null,
+"type": "number"
+},
+"s041_A": {
+"ref": "The coronary calcium score was three hundred twelve .",
+"key": "312",
+"alt": null,
+"type": "number"
+},
+"s041_B": {
+"ref": "The coronary calcium score was three hundred twelve .",
+"key": "312",
+"alt": null,
+"type": "number"
+},
+"s042_A": {
+"ref": "NT-proBNP was one thousand eight hundred fifty .",
+"key": "1850",
+"alt": null,
+"type": "number"
+},
+"s042_B": {
+"ref": "NT-proBNP was one thousand eight hundred fifty .",
+"key": "1850",
+"alt": null,
+"type": "number"
+},
+"s043_A": {
+"ref": "The TAPSE is fourteen millimeters with reduced right ventricular function.",
+"key": "tapse",
+"alt": null,
+"type": "term"
+},
+"s043_B": {
+"ref": "The TAPSE is fourteen millimeters with reduced right ventricular function.",
+"key": "tapse",
+"alt": null,
+"type": "term"
+},
+"s044_A": {
+"ref": "Global longitudinal strain is reduced at minus twelve percent.",
+"key": "global longitudinal strain",
+"alt": null,
+"type": "term"
+},
+"s044_B": {
+"ref": "Global longitudinal strain is reduced at minus twelve percent.",
+"key": "global longitudinal strain",
+"alt": null,
+"type": "term"
+},
+"s045_A": {
+"ref": "There is a patent foramen ovale with a small left to right shunt.",
+"key": "patent foramen ovale",
+"alt": null,
+"type": "term"
+},
+"s045_B": {
+"ref": "There is a patent foramen ovale with a small left to right shunt.",
+"key": "patent foramen ovale",
+"alt": null,
+"type": "term"
+},
+"s046_A": {
+"ref": "He underwent transcatheter aortic valve implantation without complication.",
+"key": "transcatheter aortic valve implantation",
+"alt": null,
+"type": "term"
+},
+"s046_B": {
+"ref": "He underwent transcatheter aortic valve implantation without complication.",
+"key": "transcatheter aortic valve implantation",
+"alt": null,
+"type": "term"
+},
+"s047_A": {
+"ref": "The left atrial appendage was free of thrombus.",
+"key": "left atrial appendage",
+"alt": null,
+"type": "term"
+},
+"s047_B": {
+"ref": "The left atrial appendage was free of thrombus.",
+"key": "left atrial appendage",
+"alt": null,
+"type": "term"
+},
+"s048_A": {
+"ref": "There is a dyskinetic apex with an apical aneurysm.",
+"key": "dyskinetic",
+"alt": null,
+"type": "term"
+},
+"s048_B": {
+"ref": "There is a dyskinetic apex with an apical aneurysm.",
+"key": "dyskinetic",
+"alt": null,
+"type": "term"
+},
+"s049_A": {
+"ref": "He had a successful cavotricuspid isthmus ablation for typical atrial flutter.",
+"key": "cavotricuspid isthmus",
+"alt": null,
+"type": "term"
+},
+"s049_B": {
+"ref": "He had a successful cavotricuspid isthmus ablation for typical atrial flutter.",
+"key": "cavotricuspid isthmus",
+"alt": null,
+"type": "term"
+},
+"s050_A": {
+"ref": "The Holter showed frequent premature ventricular complexes in a bigeminal pattern.",
+"key": "bigeminal",
+"alt": null,
+"type": "term"
+},
+"s050_B": {
+"ref": "The Holter showed frequent premature ventricular complexes in a bigeminal pattern.",
+"key": "bigeminal",
+"alt": null,
+"type": "term"
+},
+"s051_A": {
+"ref": "There is severe eccentric mitral regurgitation due to a flail posterior leaflet.",
+"key": "flail posterior leaflet",
+"alt": null,
+"type": "term"
+},
+"s051_B": {
+"ref": "There is severe eccentric mitral regurgitation due to a flail posterior leaflet.",
+"key": "flail posterior leaflet",
+"alt": null,
+"type": "term"
+},
+"s052_A": {
+"ref": "She has postural orthostatic tachycardia syndrome.",
+"key": "postural orthostatic tachycardia syndrome",
+"alt": null,
+"type": "term"
+},
+"s052_B": {
+"ref": "She has postural orthostatic tachycardia syndrome.",
+"key": "postural orthostatic tachycardia syndrome",
+"alt": null,
+"type": "term"
+},
+"s053_A": {
+"ref": "The circumflex artery has a seventy percent ostial lesion.",
+"key": "ostial",
+"alt": null,
+"type": "term"
+},
+"s053_B": {
+"ref": "The circumflex artery has a seventy percent ostial lesion.",
+"key": "ostial",
+"alt": null,
+"type": "term"
+},
+"s054_A": {
+"ref": "There is a small circumferential pericardial effusion without tamponade.",
+"key": "pericardial effusion without tamponade",
+"alt": null,
+"type": "term"
+},
+"s054_B": {
+"ref": "There is a small circumferential pericardial effusion without tamponade.",
+"key": "pericardial effusion without tamponade",
+"alt": null,
+"type": "term"
+},
+"s055_A": {
+"ref": "He has nonischemic dilated cardiomyopathy with an implantable cardioverter defibrillator.",
+"key": "implantable cardioverter defibrillator",
+"alt": null,
+"type": "term"
+},
+"s055_B": {
+"ref": "He has nonischemic dilated cardiomyopathy with an implantable cardioverter defibrillator.",
+"key": "implantable cardioverter defibrillator",
+"alt": null,
+"type": "term"
+},
+"s056_A": {
+"ref": "First degree atrioventricular block with left anterior fascicular block.",
+"key": "left anterior fascicular block",
+"alt": null,
+"type": "term"
+},
+"s056_B": {
+"ref": "First degree atrioventricular block with left anterior fascicular block.",
+"key": "left anterior fascicular block",
+"alt": null,
+"type": "term"
+},
+"s057_A": {
+"ref": "Cardiac MRI showed subendocardial late gadolinium enhancement.",
+"key": "late gadolinium enhancement",
+"alt": null,
+"type": "term"
+},
+"s057_B": {
+"ref": "Cardiac MRI showed subendocardial late gadolinium enhancement.",
+"key": "late gadolinium enhancement",
+"alt": null,
+"type": "term"
+},
+"s058_A": {
+"ref": "She denies orthopnea or paroxysmal nocturnal dyspnea.",
+"key": "paroxysmal nocturnal dyspnea",
+"alt": null,
+"type": "term"
+},
+"s058_B": {
+"ref": "She denies orthopnea or paroxysmal nocturnal dyspnea.",
+"key": "paroxysmal nocturnal dyspnea",
+"alt": null,
+"type": "term"
+}
+},
+"notes": {
+"n_cath_0": {
+"ref": "Procedure. Left heart catheterization, left ventriculography, coronary angiography, and successful stenting of tight lesion in the distal circumflex and moderately tight lesion in the mid right coronary artery. This gentleman has had a non-Q-wave, troponin-positive myocardial infarction, complicated by ventricular fibrillation. Procedure details. The patient was brought to the catheterization lab, the chart was reviewed, and informed consent was obtained. Right groin was prepped and draped sterilely and infiltrated two percent Xylocaine. Using the Seldinger technique, a number six French sheath was placed in the right femoral artery. ACT was checked and was low. Additional heparin was given. A number six French pigtail catheter was passed. Left ventriculography was performed. The catheter was exchanged for a number six French JL4 catheter. Nitroglycerin was given in the left main. Left coronary angiography was performed. Nitroglycerin was given in the right main, and right coronary angiography was performed. Films were closely reviewed, and it was felt that he had a significant lesion in the RCA and the distal left circumflex is basically an OM. Considering his age and his course, it was elected to stent both these lesions. ReoPro was started, and the catheter was exchanged for a number six French JR4 guide. ReoPro was given in the RCA to prevent no reflow. A zero point zero one four Universal wire was passed. The lesion was measured. A four point five x eighteen -mm stent was passed and deployed to moderate pressures with an excellent result. The catheter was removed and exchanged for a number six French JL4 guide. The same wire was passed down the circumflex and the lesion measured. A two point seven five x fifteen -mm stent was deployed to a moderate pressure with an excellent result. Plavix was given. The catheter was removed and sheath was in place. The results were explained to the patient and his wife. Please see attached sheet for details. ED was There is no gradient across the aortic valve. Left ventriculography revealed septum upper limits of normal size with borderline normal LV systolic function with borderline normal wall motion, in which there is a question of diffuse, very minimal global hypokinesis."
+},
+"n_cath_1": {
+"ref": "Indications for procedure. The patient has presented with atypical type right arm discomfort and neck discomfort. She had noninvasive vascular imaging demonstrating suspected right subclavian stenosis. Of note, there was bidirectional flow in the right vertebral artery, as well as two hundred fifty centimeters per second velocities in the right subclavian. Duplex ultrasound showed at least a fifty percent stenosis. Right common femoral artery. IV sedation with cardiac catheterization protocol. Local infiltration with one percent Xylocaine. Estimated blood loss. Less than ten milliliters. Estimated contrast. Less than two hundred fifty milliliters. Procedure performed. Right brachiocephalic angiography, right subclavian angiography, selective catheterization of the right subclavian, selective aortic arch angiogram, right iliofemoral angiogram, six French Angio-Seal placement. Description of procedure. The patient was brought to the cardiac catheterization lab in the usual fasting state. She was laid supine on the cardiac catheterization table, and the right groin was prepped and draped in the usual sterile fashion. one percent Xylocaine was infiltrated into the right femoral vessels. Next, a number six French sheath was introduced into the right femoral artery via the modified Seldinger technique. Aortic arch angiogram. Next, a pigtail catheter was advanced to the aortic arch. Aortic arch angiogram was then performed with injection of forty five milliliters of contrast, rate of twenty milliliters per second, maximum pressure seven hundred fifty PSI in the four degree LAO view. Selective subclavian angiography."
+},
+"n_cath_2": {
+"ref": "Preoperative diagnosis. Coronary artery disease. Postoperative diagnosis. Coronary artery disease plus intimal calcification in the mid abdominal aorta without significant stenosis. Description of procedure. Using the percutaneous Seldinger technique via the right femoral artery, a left heart catheterization was performed. Coronary arteriography was performed with six French performed coronary catheters. We used a six French JR4 and JL4 catheters to take multiple cineangiograms of the right and left coronary arteries. After using the JR4 six French catheter, nitroglycerin was administered because of the possibility of ostial spasm, and following that, we used a five French JR4 catheter for additional cineangiograms of the right coronary artery. A pigtail catheter was placed in the mid abdominal aorta and abdominal aortic injection was performed to rule out abdominal aortic aneurysm, as there was dense calcification in the mid abdominal aorta. Analysis of pressure data. Left ventricular end-diastolic pressure was five millimeters of mercury. On continuous tracing from the left ventricle to the ascending aorta, there is no gradient across the aortic valve. The aortic pressures were normal. Contours of intracardiac pressure were normal."
+},
+"n_cath_3": {
+"ref": "Clinical indication. Normal stress test. Procedures performed. Left heart cath. Selective coronary angiography. LV gram. Right femoral arteriogram. Mynx closure device. Procedure in detail. The patient was explained about all the risks, benefits, and alternatives of this procedure. The patient agreed to proceed and informed consent was signed. Both groins were prepped and draped in the usual sterile fashion. After local anesthesia with two percent lidocaine, a six French sheath was inserted in the right femoral artery. Left and right coronary angiography was performed using six French JL4 and six French three DRC catheters. Then, LV gram was performed using six French pigtail catheter. Post LV gram, LV-to-aortic gradient was obtained. Then, the right femoral arteriogram was performed. Then, the Mynx closure device was used for hemostasis. There were no complications. LVEDP was There was no LV-to-aortic gradient. Coronary angiography. Left main is normal. It bifurcates into LAD and left circumflex. Proximal LAD at the origin of big diagonal, there is fifty percent to sixty percent calcified lesion present. Rest of the LAD free of disease. Left circumflex is a large vessel and with minor plaque. Right coronary is dominant and also has proximal forty percent stenosis. Nonobstructive coronary artery disease, LAD proximal at the origin of big diagonal has fifty percent to sixty percent stenosis, which is calcified. RCA has forty percent proximal stenosis. Normal LV systolic function with LV ejection fraction of sixty percent."
+},
+"n_cath_4": {
+"ref": "Left heart catheterization, left ventriculography, and left and right coronary arteriography. Indications. Chest pain and non-Q-wave MI with elevation of troponin I only. Technique. The patient was brought to the procedure room in satisfactory condition. The right groin was prepped and draped in routine fashion. An arterial sheath was inserted into the right femoral artery. Left and right coronary arteries were studied with a six FL4 and six FR4 Judkins catheters respectively. Cine coronary angiograms were done in multiple views. Left heart catheterization was done using the six French pigtail catheter. Appropriate pressures were obtained before and after the left ventriculogram, which was done in the RAO view. At the end of the procedure, the femoral catheter was removed and Angio-Seal was applied without any complications. Findings. LV is normal in size and shape with good contractility, EF of sixty percent. LMCA normal. LAD has twenty percent to thirty percent stenosis at the origin. LCX is normal. RCA is dominant and normal. Medical management, diet, and exercise. Aspirin eighty one milligrams by mouth daily, as needed nitroglycerin for chest pain. Follow up in the clinic."
+},
+"n_cath_5": {
+"ref": "Procedure. Left heart catheterization, coronary angiography, left ventriculography. Procedure detail. The right femoral area was draped and prepped in the usual fashion after Xylocaine infiltration. A six French arterial sheath was placed in the usual fashion. The right coronary artery was difficult to cannulate because of its high anterior takeoff. This was nondominant. Several catheters were used. Ultimately, an AL1 diagnostic catheter was used. A pigtail catheter was advanced across the aortic valve. Left ventriculogram was then done in the RAO view using thirty milliliters of contrast. Pullback gradient was obtained across the aortic valve. Femoral angiogram was performed through the sheath which was above the bifurcation, was removed with a Perclose device with good results. There were no complications. He tolerated this procedure well and returned to his room in good condition. Right coronary artery: This has an unusual high anterior takeoff. The vessel is nondominant, has diffuse mild-to-moderate disease. Left main trunk: A thirty percent to forty percent distal narrowing is present. Left anterior descending: Just at the ostium of the vessel and up to and including the bifurcation of the first large diagonal branch, there is eighty to ninety percent narrowing. The diagonal is a large vessel about three millimeters in size. Circumflex: Dominant vessel, fifty percent narrowing at the origin of the obtuse marginal. After this, there is forty percent narrowing in the AV trunk. The small posterior lateral branch has diffuse mild disease and then the vessel gives rise to a fairly large posterior ventricular branch, which has seventy percent ostial narrowing, and then after this the posterior descending has eighty percent narrowing at its origin. Left ventriculogram: Normal volume in diastole and systole."
+},
+"n_clinic_0": {
+"ref": "Problems list. Nonischemic cardiomyopathy. Branch vessel coronary artery disease. Congestive heart failure, NYHA Class III. History of nonsustained ventricular tachycardia. Hepatitis C. Interval history. The patient was recently hospitalized for CHF exacerbation and was discharged with increased medications. However, he did not fill his prescriptions and came back with persistent shortness of breath on exertion and on rest. He has history of orthopnea and PND. He has gained a few pounds of weight but denied to have any palpitation, presyncope, or syncope. Review of systems. Positive for right upper quadrant pain. He has occasional nausea, but no vomiting. His appetite has decreased. No joint pain, TIA, seizure or syncope. Other review of systems is unremarkable. I reviewed his past medical history, past surgical history, and family history. Social history. Allergies."
+},
+"n_clinic_1": {
+"ref": "History of present illness. Patient has severe backache secondary to disc herniation. Patient has seen an orthopedic doctor and is scheduled for surgery. Patient also came to my office for surgical clearance. Patient had cardiac cath approximately four years ago, which was essentially normal. Patient is documented to have morbid obesity and obstructive sleep apnea syndrome. Patient does not use a CPAP mask. Her exercise tolerance is eight to ten feet for shortness of breath. Patient also has two-pillow orthopnea. She has intermittent pedal edema. Physical examination. Vital signs. Blood pressure is one thirty five over seventy. Respirations eighteen per minute. Heart rate seventy beats per minute. Weight two hundred fifty eight pounds. Head normocephalic. Eyes, no evidence of anemia or jaundice. Oral hygiene is good. JVP is flat. Carotid upstroke is good. There is no murmur or gallop heard over the precordium. There is no hepatosplenomegaly. The patient has no pedal edema. Medications. BuSpar fifty milligrams daily. Diovan three hundred twenty over twelve. five daily. Lotrel ten over twenty daily. Zetia ten milligrams daily. Ambien ten milligrams at bedtime. Fosamax seventy milligrams weekly. Controlled hypertension. Morbid obesity. Obstructive sleep apnea syndrome. Normal coronary arteriogram. Severe backache. Plan. Echocardiogram, stress test. two Routine blood tests. Sleep apnea study. Patient will be seen again in my office in two weeks."
+},
+"n_clinic_2": {
+"ref": "History of present illness. Hospitalist followup is required for continuing issues with atrial flutter with rapid ventricular response, which was resistant to treatment with diltiazem and amiodarone, being followed by Doctor X of cardiology through most of the day. This afternoon, when I am seeing the patient, nursing informs me that rate has finally been controlled with esmolol, but systolic blood pressures have dropped to the seventy s with a MAP of Doctor X was again consulted from the bedside. We agreed to try fluid boluses and then to consider Neo-Synephrine pressure support if this is not successful. In addition, over the last twenty four hours, extensive discussions have been held with the family and questions answered by nursing staff concerning the patient's possible move to Tahoe Pacific or a long-term acute care. Other issues requiring following up today are elevated transaminases, continuing fever, pneumonia, resolving adult respiratory distress syndrome, ventilatory-dependent respiratory failure, hypokalemia, non-ST-elevation MI, hypernatremia, chronic obstructive pulmonary disease, BPH, atrial flutter, inferior vena cava filter, and diabetes. PHYSICAL EXAMINATION, Vital signs. The patient is much more alert appearing than my last examination of approximately three weeks ago. He denies any pain, appears to have intact mentation, and is in no apparent distress. Pupils round, reactive to light, anicteric with external ocular motions intact. Reveals an irregularly irregular rhythm. Have diminished breath sounds but are clear anteriorly. Somewhat distended but with no guarding, rebound, or obvious tenderness to palpation. Show trace edema with no clubbing or cyanosis. The patient is moving all extremities without focal neurological deficits. Laboratory data. Sodium one hundred forty nine ; this is down from one hundred fifty one yesterday. Potassium three point nine , chloride one hundred fourteen , bicarb twenty five , BUN thirty five , creatinine one point five up from one point two yesterday, hemoglobin twelve point four , hematocrit thirty six point three , WBC sixteen point five , platelets two hundred thirty one . zero . Transaminases are continuing to trend upwards of SGOT five hundred forty six , SGPT two hundred fifty six . Also noted is a scant amount of very concentrated appearing urine in the bag. Impression. Overall impressions continues to be critically ill sixty seven year old with multiple medical problems probably still showing signs of volume depletion with hypotension and atrial flutter with difficult to control rate."
+},
+"n_clinic_3": {
+"ref": "History of present illness. Patient was recently discharged from Doctors Hospital at Parkway after he was treated for pneumonia. Patient continues to have severe orthopnea, paroxysmal nocturnal dyspnea, cough with greenish expectoration. His exercise tolerance is about two to three yards for shortness of breath. The patient stopped taking Coumadin for reasons not very clear to him. He was documented to have recent atrial fibrillation. Patient has longstanding history of ischemic heart disease, end-stage LV systolic dysfunction, and is status post ICD implantation. Fasting blood sugar this morning is one hundred thirty . Physical examination. Vital signs. Blood pressure is one twenty over sixty. Respirations eighteen per minute. Heart rate seventy five to eighty five beats per minute, irregular. Weight two hundred seven pounds. Head normocephalic. Eyes, no evidence of anemia or jaundice. Oral hygiene is good. JVP is flat. Carotid upstroke is good."
+},
+"n_clinic_4": {
+"ref": "This is a forty two year old white female who comes in today for a complete physical and follow up on asthma. She says her asthma has been worse over the last three months. She has been using her inhaler daily. Her allergies seem to be a little bit worse as well. Her husband has been hauling corn and this seems to aggravate things. She has not been taking Allegra daily but when she does take it, it seems to help somewhat. She has not been taking her Flonase which has helped her in the past. She also notes that in the past she was on Advair but she got some vaginal irritation with that. She had been noticing increasing symptoms of irritability and PMS around her menstrual cycle. She has been more impatient around that time. Says otherwise her mood is normal during the rest of the month. It usually is worse the week before her cycle and improves the day her menstrual cycle starts. Menses have been regular but somewhat shorter than in the past. Occasionally she will get some spotting after her cycles. She denies any hot flashes or night sweats with this. In reviewing the chart it is noted that she did have three plus blood with what appeared to be a urinary tract infection previously. Her urine has not been rechecked."
+},
+"n_clinic_5": {
+"ref": "The patient returns to the Pulmonary Medicine Clinic for followup evaluation of interstitial disease secondary to lupus pneumonitis. Since that time, her respiratory status has been quite good. She has had no major respiratory difficulties; however, starting yesterday she began with increasing back and joint pain and as a result a deep breath has caused some back discomfort. She denies any problems with cough or sputum production. No fevers or chills. Recently, she has had a bit more problems with fatigue. For the most part, she has had no pulmonary limitations to her activity. Current medications. She is also on calcium, vitamin D, vitamin E, vitamin C and a multivitamin. Allergies. Penicillin and also intolerance to shellfish. Review of systems. Noncontributory except as outlined above. General: The patient was in no acute distress. Vital signs: Blood pressure one twenty two over sixty, pulse seventy two and respiratory rate sixteen . Nasal mucosa was mild-to-moderately erythematous and edematous. Oropharynx was clear. Neck: Supple without palpable lymphadenopathy. Chest: Chest demonstrates decreased breath sounds, but clear. Cardiovascular: Regular rate and rhythm."
+},
+"n_clinic_6": {
+"ref": "Reason for visit. This is a routine return appointment for this seventy one year old woman with chronic atrial fibrillation. Her chief complaint today is shortness of breath. History of present illness. She was found to have a fast heart rate in the atrial fibrillation. She was also found to be in heart failure and so they diuresed her. They wanted to send her home on furosemide forty milligrams daily, but unfortunately they never gave her a prescription for this and so she now is not on any furosemide and since being discharged she has regained fluid to no one's great surprise. My plan advent is to control her heart rate. This has been a bit difficult with her retaining fluid. We will try again to diurese her as an outpatient and go forward from there with rate control and anticoagulation."
+},
+"n_clinic_7": {
+"ref": "Reason for visit. Six-month follow-up visit for CAD. He is a sixty seven year old man who suffers from chronic anxiety and coronary artery disease and DJD. He has been having a lot of pain in his back and pain in his left knee. He is also having trouble getting his nerves under control. He is having stomach pains and occasional nausea. His teeth are bad and need to be pulled. He has been having some chest pains, but overall he does not sound too concerning. He does note some more shortness of breath than usual. He has had no palpitations or lightheadedness."
+},
+"n_consult_0": {
+"ref": "Reason for consultation. Abnormal cardiac enzyme profile. History of present illness. The patient is a sixty six year old gentleman, was brought into emergency room with obtundation. The patient was mechanically ventilated originally. His initial diagnosis was septic shock. His labs showed elevated cardiac enzyme profile. This is a consultation for evaluation of the same. The patient is unable to give history. History obtained through the family members. As per the patient's son, he does not have history of cardiac disease. He lives in Utah, presently spending few months in Arizona. As I understand, he has been followed by a physician back in Utah and believes that he had some workup done from cardiac standpoint which has been negative so far. No prior history of chest pain, shortness of breath as per the family members. Coronary risk factors. History of hypertension, no history of diabetes mellitus, ex-smoker, cholesterol status borderline elevated, no prior history of coronary artery disease, and family history noncontributory. Family history. Surgical history. Foot surgery as per the family members. Medications. Vitamin supplementation. Losartan fifty milligrams daily. Nifedipine ninety milligrams daily. Potassium supplementation. Allergies. Personal history. He is an ex-smoker. Does not consume alcohol. Past medical history. Pulmonary fibrosis, on prednisone, oxygen-dependent cellulitis status post foot surgery with infection recuperating from the same. Presentation today with respiratory acidosis, septicemia and septic shock, presently on mechanical ventilation."
+},
+"n_consult_1": {
+"ref": "Reason for referral. Cardiac evaluation and treatment in a patient who came in the hospital with abdominal pain. History. Since then, she has generally done well. The patient had been on medical therapy at home and generally doing well. Recently, she had no leg swelling, undue exertional dyspnea, orthopnea, or paroxysmal nocturnal dyspnea. She denies any rest or exertional chest discomfort. The discomfort was a crampy pain in the left lower quadrant area, which seemed to radiating to the center of the abdomen and to the right side and it was off and on lasting for a few minutes at a time and then subsiding. Later on she was nauseous, but she did not have any vomiting. She denied any diarrhea. No history of fever or chills. She was given morphine, Zofran, Demerol, another Zofran, and Reglan as well as Demerol again and she was given intravenous fluids. The patient was admitted however for further workup and treatment. At the time of my examination this afternoon, the patient is sitting, lying in bed and comfortable and has no abdominal pain of any kind."
+},
+"n_consult_2": {
+"ref": "History. This sixty one year old retailer who presents with acute shortness of breath, hypertension, found to be in acute pulmonary edema. No confirmed prior history of heart attack, myocardial infarction, heart failure. History dates back to about six months of intermittent shortness of breath, intermittent very slight edema with shortness of breath. The blood pressure was up transiently last summer when this seemed to start and she was asked not to take Claritin-D, which she was taking for what she presumed was allergies. She never had treated hypertension. She said the blood pressure came down. She is obviously very hypertensive this evening. She has some mid scapular chest discomfort. She has not had chest pain, however, during any of the other previous symptoms and spells. Cardiac risks. Does not smoke, lipids unknown."
+},
+"n_consult_3": {
+"ref": "Reason for consultation. Coronary artery disease (CAD), prior bypass surgery. History of present illness. The patient is a seventy year old gentleman who was admitted for management of fever. The patient has history of elevated PSA and BPH. He had a prior prostate biopsy and he recently had some procedure done, subsequently developed urinary tract infection, and presently on antibiotic. From cardiac standpoint, the patient denies any significant symptom except for fatigue and tiredness. No symptoms of chest pain or shortness of breath. His history from cardiac standpoint as mentioned below. Coronary risk factors. History of hypertension, history of diabetes mellitus, nonsmoker. Cholesterol elevated. History of established coronary artery disease in the family and family history positive. Family history. Positive for coronary artery disease. Surgical history. Coronary artery bypass surgery and a prior angioplasty and prostate biopsies. Medications. Folic acid. Allergies. Personal history. He is married, nonsmoker, does not consume alcohol, and no history of recreational drug use. Past medical history. Significant for multiple knee surgeries, back surgery, and coronary artery bypass surgery with angioplasty, hypertension, hyperlipidemia, elevated PSA level, BPH with questionable cancer. Symptoms of shortness of breath, fatigue, and tiredness. Review of systems. No history of fever, rigors, or chills except for recent fever and rigors. No history of cataract or glaucoma. As above. Shortness of breath. No pneumonia or valley fever. Nausea and vomiting. No hematemesis or melena. Frequency, urgency. No muscle weakness. None significant. No TIA or CVA. No seizure disorder. No anxiety or depression. As above. None significant. Physical examination. Vital signs. Pulse of seventy five , blood pressure one thirty over sixty eight, afebrile, and respiratory rate sixteen per minute. Atraumatic, normocephalic. Veins flat. No significant carotid bruits. Air entry bilaterally fair. PMI displaced. S1 and S2 regular. Soft, nontender. Bowel sounds present. No edema. Pulses are palpable. No clubbing or cyanosis. CNS: Benign."
+},
+"n_consult_4": {
+"ref": "History of present illness. The patient is a charming and delightful forty six year old woman admitted with palpitations and presyncope. The patient is active and a previously healthy young woman, who has had nine years of occasional palpitations. Symptoms occur three to four times per year and follow no identifiable pattern. She has put thought and effort in trying to identify precipitating factors or circumstances but has been unable to do so. Symptoms can last for an hour or more and she feels as if her heart is going very rapidly but has never measured her heart rate. The last two episodes, the most recent of which was yesterday, were associated with feeling of darkness descending as if a shade was being pulled down in front of her vision. On neither occasion did she lose consciousness."
+},
+"n_consult_5": {
+"ref": "Reason for consultation. Cardiomyopathy and hypotension. History of present illness. I am seeing the patient upon the request of Doctor The patient is very well known to me, an eighty one year old lady with dementia, a native American with coronary artery disease with prior bypass, reduced LV function, recurrent admissions for diarrhea and hypotension several times in November and was admitted yesterday because of having diarrhea with hypotension and acute renal insufficiency secondary to that. Because of her pre-existing coronary artery disease and cardiomyopathy with EF of about thirty percent, we were consulted to evaluate the patient. The patient denies any chest pain or chest pressure. Denies any palpitations. No bleeding difficulty. No dizzy spells. Review of systems. No fever or chills. No visual disturbances. ENT: No difficulty swallowing. Basically, no angina or chest pressure. No palpitations. No wheezes. GI: No abdominal pain, although she had diarrhea. GU: No specific symptoms. Have sores on the back. Have dementia. All other systems are otherwise unremarkable as far as the patient can give me information. Past medical history. Positive for coronary artery disease for about two to three years. Chronic renal insufficiency. Congestive heart failure with EF of twenty five percent to thirty percent. Compression fractures. Diabetes mellitus. Past surgical history. Amputation of the right second toe. ICD implantation. Current medications at home. Clavulanic acid or Augmentin every twelve hours."
+},
+"n_consult_6": {
+"ref": "History of present illness. The patient has noted some lightheadedness as well as chest discomfort and shortness of breath when atrial flutter recurred and we see that on his twelve -lead EKG here. Otherwise, no chest pain. Past medical history. He completed a stress test in my office within the past several weeks that was normal without evidence of ischemia. Other medical history is significant for hyperlipidemia. Medications. As outpatient,. Atenolol twenty five milligrams once a day. Altace two point five milligrams once a day. Zocor twenty milligrams once a day. Flecainide two hundred in the morning and one hundred in the evening. Coumadin as directed by our office. Allergies. Family history. He has a nephew who was his sister's son who passed away at age twenty two reportedly from an MI, but was reported to have hypertrophic cardiomyopathy as well. The patient has previously met with the electrophysiologist, Doctor X, at General Hospital and it sounds like he had a negative EP study. Social history. The patient does not smoke cigarettes, abuse alcohol nor drink any caffeine. No use of illicit drugs. He has been married for twenty two years and he is actually accompanied throughout today's cardiology consultation by his wife. He is not participating in regular exercises now because he states since starting flecainide, he has gotten sluggish. He is employed as an attorney and while he states that overall his mental stress is better, he has noted more recent mental stress this past weekend when he was taking his daughter back to college. Review of systems. He denies any history of stroke, cancer, vomiting of blood, coughing up blood, bright red blood per rectum, bleeding stomach ulcers, renal calculi."
+},
+"n_consult_7": {
+"ref": "History of present illness. I was kindly asked to see Miss The patient is somnolent at this time, but does arouse, but is unable to provide much history. By review of the chart, it appears that she fell, which is what she states when she got up out of a rocking chair and could not get herself off the floor. The patient denies any chest pain nor clear shortness of breath. Past medical history. Includes, end-stage renal disease from hypertension. She follows up with Doctor X in her office and has been known to have a small-to-moderate sized pericardial effusion since eleven over seven that has apparently been followed and it appears that the patient was not interested in having diagnostic pericardiocentesis done. Other findings were not significantly changed including pericardial effusion description. She has a history of longstanding hypertension. She has a history of hypertension, depression, hyperlipidemia, on Sensipar for tertiary hyperparathyroidism. Past surgical history. Includes, cholecystectomy, post fistula in the left arm, which has failed, and right arm, which is being used including number of operative procedures to the fistula. She follows up with Doctor Y regarding neurovascular surgery. Medications. On admission: Norvasc ten milligrams once a day. Aspirin eighty one milligrams once a day. Colace two hundred milligrams two at bedtime. Labetalol one hundred milligrams by mouth twice daily Nephro-Vite one tablet by mouth q.a.m. Dilantin one hundred milligrams by mouth three times daily Sensipar one hundred twenty milligrams by mouth every day. Sertraline one hundred milligrams by mouth nightly. Zocor twenty milligrams by mouth nightly. Allergies. Family history. Unable to obtain as the patient becomes quite sleepy when I am talking. Social history. Unable to obtain as the patient becomes quite sleepy when I am talking."
+},
+"n_consult_8": {
+"ref": "Chief reason for consultation. Evaluate recurrent episodes of uncomfortable feeling in the left upper arm at rest, as well as during exertion for the last one month. History of present illness. This fifty seven year old black female complains of having pain and discomfort in the left upper arm, especially when she walks and after heavy meals. This lasts anywhere from a few hours and is not associated with shortness of breath, palpitations, dizziness, or syncope. Patient does not get any chest pain or choking in the neck or pain in the back. Patient denies history of hypertension, diabetes mellitus, enlarged heart, heart murmur, history suggestive of previous myocardial infarction, or acute rheumatic polyarthritis during childhood. Her exercise tolerance is one to two blocks for shortness of breath and easy fatigability. Medications. Patient does not take any specific medications. Past history. Family history. The patient is married, has four children who are doing fine. Family history is positive for hypertension, congestive heart failure, obesity, cancer, and cerebrovascular accident. Social history. The patient smokes one pack of cigarettes per day and takes drinks on social occasions."
+},
+"n_device_0": {
+"ref": "History. Coronary artery disease. Technique and findings. Calcium scoring and coronary artery CTA with cardiac function was performed on Siemens dual-source CT scanner with postprocessing on Vitrea workstation. Patient received oral Metoprolol one hundred milligrams. one hundred milliliters Ultravist three hundred seventy was utilized as the contrast agent. zero point four milligrams of nitroglycerin was given. Patient's calcium score one hundred sixty four , volume two hundred five ; this places the patient between the seventy fifth and ninetieth percentile for age. There is at least moderate atherosclerotic plaque with mild coronary artery disease and significant narrowings possible. Cardiac wall motion was within normal limits. Left ventricular ejection fraction calculated to be eighty two percent. End-diastolic volume ninety eight milliliters, end-systolic volume calculated to be eighteen milliliters. There is normal coronary artery origins. There is codominance between the right coronary artery and the circumflex artery. There is mild to moderate stenosis of the proximal LAD with mixed plaque. Mild stenosis mid LAD with mixed plaque. No stenosis. Distal LAD with the distal vessel becoming diminutive in size. Right coronary artery shows mild stenosis proximally and in the midportion due to calcified focal plaque. Once again the distal vessel becomes diminutive in size. Circumflex shows mild stenosis due to focal calcified plaque proximally. No stenosis is seen involving the mid or distal circumflex. The distal circumflex also becomes diminutive in size. The left main shows small amount of focal calcified plaque without stenosis. Myocardium, pericardium and wall motion was unremarkable as seen. Impression. Atherosclerotic coronary artery disease with values as above. There are areas of stenosis most pronounced in the LAD with mild to moderate change and mild stenosis involving the circumflex and right coronary artery. Consider cardiology consult and further evaluation if clinically indicated."
+},
+"n_device_1": {
+"ref": "Procedure. Implantation, dual chamber ICD. Defibrillation threshold testing. Procedure note. After informed consent was obtained, the patient was taken to the operating room. The patient was prepped and draped in a sterile fashion. Using modified Seldinger technique, the left subclavian vein was attempted to be punctured but unsuccessfully. Approximately ten C C of intravenous contrast was injected into the left upper extremity peripheral vein. Venogram was then performed. Under fluoroscopy via modified Seldinger technique, the left subclavian vein was punctured and a guidewire was passed through the vein into the superior vena cava, then the right atrium and then into the inferior vena cava. A second guidewire was placed in a similar fashion. Approximately a five centimeters incision was made in the left upper anterior chest. The skin and subcutaneous tissue was dissected out of the prepectoral fascia. Both guide wires were brought into the pocket area. A sheath was placed over the lateral guidewire and fluoroscopically guided to the vena cava. The dilator and guidewire were removed. A Fixation ventricular lead, under fluoroscopic guidance, was placed through the sheath into the superior vena cava, right atrium and then right ventricle. Using straight and curved stylettes, it was placed in position and screwed into the right ventricular apex. After pacing and sensing parameters were established in the lead, the collar on the lead was sutured to the pectoral muscle with Ethibond suture."
+},
+"n_device_2": {
+"ref": "Procedure performed. DDDR permanent pacemaker. Indication. Tachybrady syndrome. Procedure. After all risks, benefits, and alternatives of the procedure were explained in detail to the patient, informed consent was obtained both verbally and in writing. The patient was taken to the Cardiac Catheterization Suite where the right subclavian region was prepped and draped in the usual sterile fashion. one percent lidocaine solution was used to infiltrate the skin overlying the left subclavian vein. Once adequate anesthesia had been obtained, a thin-walled number eighteen -gauze Argon needle was used to cannulate the left subclavian vein. A steel guidewire was inserted through the needle into the vascular lumen without resistance. The needle was then removed over the guidewire and the guidewire was secured to the field. A second number eighteen gauze Argon needle was used to cannulate the left subclavian vein and once again a steel guidewire was inserted through the needle into the vascular lumen. Likewise, the needle was removed over the guidewire and the guidewire was then secured to the field. Next, a number fifteen -knife blade was used to make a one to one point five inch linear incision over the area. A number eleven -knife blade was used to make a deeper incision. Hemostasis was made complete. The edges of the incision were grasped and retracted. Using Metzenbaum scissors, dissection was carried down to the pectoralis muscle fascial plane. Digital blunt dissection was used to make a pacemaker pocket large enough to accommodate the pacemaker generator. Metzenbaum scissors were then used to dissect cephalad to expose the guide wires. The guidewires were then pulled through the pacemaker pocket. One guidewire was secured to the field. A bloodless introducer sheath was then advanced over a guidewire into the vascular lumen under fluoroscopic guidance. The guidewire and dilator were then removed. Next, a ventricular pacemaker lead was advanced through the sheath and into the vascular lumen and under fluoroscopic guidance guided down into the right atrium. The pacemaker lead was then placed in the appropriate position in the right ventricle."
+},
+"n_discharge_0": {
+"ref": "Admission diagnoses. Pneumonia, likely secondary to aspiration. Chronic obstructive pulmonary disease (COPD) exacerbation. Systemic inflammatory response syndrome. Discharge diagnoses. Aspiration pneumonia. Aspiration disorder in setting of severe chronic obstructive pulmonary disease. Chronic obstructive pulmonary disease (COPD) exacerbation. Acute respiratory on chronic respiratory failure secondary to chronic obstructive pulmonary disease exacerbation. Hypercapnia on admission secondary to chronic obstructive pulmonary disease. Systemic inflammatory response syndrome secondary to aspiration pneumonia. No bacteria identified with blood cultures or sputum culture. Atrial fibrillation with episodic rapid ventricular rate, now rate control. Hyperglycemia secondary to poorly controlled type ii diabetes mellitus, insulin requiring. Benign essential hypertension, poorly controlled on admission, now well controlled on discharge. Aspiration disorder exacerbated by chronic obstructive pulmonary disease and acute respiratory failure. Acute renal failure on chronic renal failure on admission, now resolved. History of present illness. The patient received three nebulizers at home without much improvement. He was subsequently treated successfully with supplemental oxygen provided by normal nasal cannula initially and subsequently changed to BiPAP. Hospital course. The patient was admitted to the hospitalist service, treated with frequent small volume nebulizers, treated with IV Solu-Medrol and BiPAP support for COPD exacerbation. The patient subsequently received diltiazem, also received by mouth digoxin. The patient subsequently responded well as well received IV antibiotics including Levaquin and Zosyn. The patient made slow, but steady improvement over the course of his hospitalization. The patient subsequently was able to be weaned off BiPAP during the day, but continued BiPAP at night and will continue with BiPAP if needed. The patient may require a sleep study after discharge, but by the third day prior to discharge he was no longer utilizing BiPAP, was simply using supplemental O2 at night and was able to maintain appropriate and satisfactory O2 saturations on one-liter per minute supplemental O2 per nasal cannula."
+},
+"n_discharge_1": {
+"ref": "Cerebrovascular accident (CVA) with right arm weakness. Atherosclerotic cardiovascular disease. Cerebrovascular accident with right arm weakness and MRI indicating acute/subacute infarct involving the left posterior parietal lobe without mass effect. Old coronary infarct, anterior aspect of the right external capsule. Acute bronchitis with reactive airway disease. Thrombocytopenia most likely due to old coronary infarct, anterior aspect of the right external capsule. Atherosclerotic cardiovascular disease. Hospital course. The patient was admitted to the emergency room. Plavix was started in addition to baby aspirin. He was kept on oral Zithromax for his cough. He was given Xopenex treatment, because of his respiratory distress. Carotid ultrasound was reviewed and revealed a fifty to sixty nine percent obstruction of left internal carotid. X saw him in consultation and recommended CT angiogram. This showed no significant obstructive lesion other than what was known on the ultrasound. Head MRI was done and revealed the above findings. The patient was begun on PT and improved. By discharge, he had much improved strength in his right arm. He had no further progressions. His cough improved with oral Zithromax and nebulizer treatments. His platelets also improved as well. By discharge, his platelets was up to one hundred seven . zero . Chest x-ray revealed a mild elevated right hemidiaphragm, but no infiltrate. PT/INR on admission was one point zero three , PTT thirty four point seven . At the time of discharge, the patient's cough was much improved. His right arm weakness has much improved. His lung examination has just occasional rhonchi. He was changed to a metered dose inhaler with albuterol. He is being discharged home. An echocardiogram revealed mild concentric LVH with normal left ventricular function with an EF of fifty seven percent, moderate left atrial enlargement and diastolic dysfunction with mild mitral regurgitation."
+},
+"n_discharge_2": {
+"ref": "Admitting diagnoses. Respiratory distress. Reactive airways disease. Discharge diagnoses. Respiratory distress. Reactive airways disease. History of present illness. The patient is a three year old boy previously healthy who has never had a history of asthma or reactive airways disease who presented with a thirty six hour presentation of URI symptoms, then had an abrupt onset of cough and increased work of breathing. Child was brought to Children's Hospital and received nebulized treatments in the ER and the Hospitalist Service was contacted regarding admission. The patient was seen and admitted through the emergency room. He was placed on the hospitalist system and was started on continuous nebulized albuterol secondary to his respiratory distress. He also received inhaled as well as systemic corticosteroids. An x-ray was without infiltrate on initial review by the hospitalist, but there was a right upper lobe infiltrate versus atelectasis per the official radiology reading."
+},
+"n_echo_0": {
+"ref": "Echocardiogram was performed including two -D and M-mode imaging, Doppler analysis continuous wave and pulse echo outflow velocity mapping was all seen in M-mode. Cardiac chamber dimensions, left atrial enlargement four point four centimeters. Left ventricle, right ventricle, and right atrium are grossly normal. LV wall thickness and wall motion appeared normal. LV ejection fraction is estimated at sixty five percent. Aortic root and cardiac valves appeared normal. No evidence of pericardial effusion. No evidence of intracardiac mass or thrombus. Doppler analysis outflow velocity through the aortic valve normal, inflow velocities through the mitral valve are normal. There is mild tricuspid regurgitation. Calculated pulmonary systolic pressure forty two millimeters of mercury. Echocardiographic diagnoses. LV Ejection fraction, estimated at sixty five percent. Mild left atrial enlargement. Mild tricuspid regurgitation. Mildly elevated pulmonary systolic pressure."
+},
+"n_echo_1": {
+"ref": "Reason for exam. Aortic valve replacement. Assessment of stenotic valve. Evaluation for thrombus on the valve. Preoperative diagnosis. Atrial valve replacement. Postoperative diagnoses. Moderate stenosis of aortic valve replacement. Mild mitral regurgitation. Normal left ventricular function. Procedures in detail. The procedure was explained to the patient with risks and benefits. The patient agreed and signed the consent form. The patient received a total of three milligrams of Versed and fifty micrograms of fentanyl for conscious sedation and pain control. The oropharynx anesthetized with benzocaine spray and lidocaine solution. Esophageal intubation was done with no difficulty with the second attempt. In a semi-Fowler position, the probe was passed to transthoracic views at about forty to forty two centimeters. Multiple pictures obtained. Assessment of the peak velocity was done later. The probe was pulled to the mid esophageal level. Different pictures including short-axis views of the aortic valve was done. Extubation done with no problems and no blood on the probe. The patient tolerated the procedure well with no immediate postprocedure complications. The left atrium was mildly dilated. No masses or thrombi were seen. The left atrial appendage was free of thrombus. Pulse wave interrogation showed peak velocities of sixty centimeters per second. The left ventricle was normal in size and contractility with mild LVH. EF is normal and preserved. The right atrium and right ventricle were both normal in size. Mitral valve showed no vegetations or prolapse. There was mild-to-moderate regurgitation on color flow interrogation. Aortic valve was well-seated mechanical valve, bileaflet with acoustic shadowing beyond the valve noticed. No perivalvular leak was noticed. There was increased velocity across the valve with peak velocity of three point two meters per second with calculated aortic valve area by continuity equation at one point two cm2 indicative of moderate aortic valve stenosis based on criteria for native heart valves. No AIC. Pulmonic valve was somewhat difficult to see because of acoustic shadowing from the aortic valve. Overall showed no abnormalities."
+},
+"n_echo_2": {
+"ref": "The left ventricular cavity size and wall thickness appear normal. The wall motion and left ventricular systolic function appears hyperdynamic with estimated ejection fraction of seventy percent to seventy five percent. There is near-cavity obliteration seen. There also appears to be increased left ventricular outflow tract gradient at the mid cavity level consistent with hyperdynamic left ventricular systolic function. There is abnormal left ventricular relaxation pattern seen as well as elevated left atrial pressures seen by Doppler examination. The left atrium appears mildly dilated. The right atrium and right ventricle appear normal. The aortic root appears normal. The aortic valve appears calcified with mild aortic valve stenosis, calculated aortic valve area is one point three centimeters square with a maximum instantaneous gradient of thirty four and a mean gradient of nineteen millimeters."
+},
+"n_echo_3": {
+"ref": "Reason for examination. Cardiac arrhythmia. No significant pericardial effusion was identified. The aortic root dimensions are within normal limits. The four cardiac chambers dimensions are within normal limits. No discrete regional wall motion abnormalities are identified. The left ventricular systolic function is preserved with an estimated ejection fraction of sixty percent. The left ventricular wall thickness is within normal limits. The aortic valve is trileaflet with adequate excursion of the leaflets. The mitral valve and tricuspid valve motion is unremarkable. The pulmonic valve is not well visualized. Color flow and conventional Doppler interrogation of cardiac valvular structures revealed mild mitral regurgitation and mild tricuspid regurgitation with an RV systolic pressure calculated to be twenty eight millimeters of mercury. Doppler interrogation of the mitral in-flow pattern is within normal limits for age. Impression. Preserved left ventricular systolic function. Mild mitral regurgitation. Mild tricuspid regurgitation."
+},
+"n_echo_4": {
+"ref": "Reason for exam. Coronary artery bypass surgery and aortic stenosis. Findings. Transthoracic echocardiogram was performed of technically limited quality. The left ventricle was normal in size and dimensions with normal LV function. Ejection fraction was fifty percent to fifty five percent. Concentric hypertrophy noted with interventricular septum measuring one point six centimeters, posterior wall measuring one point two centimeters. Left atrium is enlarged, measuring four point four two centimeters. Right-sided chambers are normal in size and dimensions. Aortic root has normal diameter. Mitral and tricuspid valve reveals annular calcification. Fibrocalcific valve leaflets noted with adequate excursion. Similar findings noted on the aortic valve as well with significantly adequate excursion of valve leaflets. Atrial and ventricular septum are intact. Pericardium is intact without any effusion. No obvious intracardiac mass or thrombi noted. Doppler study reveals mild-to-moderate mitral regurgitation. Severe aortic stenosis with peak velocity of two point seven six with calculated ejection fraction fifty percent to fifty five percent with severe aortic stenosis. There is also mitral stenosis. Impression. Concentric hypertrophy of the left ventricle with left ventricular function. Moderate mitral regurgitation. Severe aortic stenosis, severe. Transesophageal echocardiogram is clinically warranted to assess the aortic valve area."
+},
+"n_echo_5": {
+"ref": "Indication. Aortic stenosis. Procedure. Transesophageal echocardiogram. Procedure and complications explained to the patient in detail. Informed consent was obtained. The patient was anesthetized in the throat with lidocaine spray. Subsequently, three milligrams of IV Versed was given for sedation. The patient was positioned and transesophageal probe was introduced without any difficulty. Images were taken. The patient tolerated the procedure very well without any complications. Findings as mentioned below. Findings. Left ventricle is in normal size and dimension. Normal function. Ejection fraction of sixty percent. Left atrium and right-sided chambers are of normal size and dimension. Mitral, tricuspid, and pulmonic valves are structurally normal. Aortic valve reveals annular calcification with fibrocalcific valve leaflets with decreased excursion. Left atrial appendage is clean without any clot or smoke effect. Atrial septum intact. Study was negative. Doppler study essentially benign. Aorta essentially benign. Aortic valve planimetry valve area average about one point three cm2 consistent with moderate aortic stenosis. Normal left ventricular size and function. Benign Doppler flow pattern. Aortic valve area of one point three cm2 planimetry."
+},
+"n_stress_0": {
+"ref": "Pertinent medication. Reason for test. Chest pain. Procedure and interpretation. Baseline heart rate: sixty seven . Baseline blood pressure: one fifty over eighty six. Total time: six minute fifty one seconds. METs: ten point one . Peak heart rate: one hundred forty . Percent of maximum-predicted heart rate: ninety . Peak blood pressure: two hundred over ninety two. Reason test terminated: Shortness of breath and fatigue. Estimated aerobic capacity: Average. Heart rate response: Normal. Blood pressure response: Hypertensive. ST segment response: Normal. Chest pain: None. Symptoms: None. Arrhythmia: None. Conclusion. Average aerobic capacity. Normal heart rate and blood pressure response to exercise. No symptomatic electrocardiographic evidence of ischemia. Stable with normal vital signs. The patient was discharged home and was asymptomatic."
+},
+"n_stress_1": {
+"ref": "Clinical history. This is a sixty four year old male patient, who had a previous stress test, which was abnormal and hence has been referred for a stress test with imaging for further classification of coronary artery disease and ischemia. Pertinent medications. Include Tylenol, Robitussin, Colace, Fosamax, multivitamins, hydrochlorothiazide, Protonix and flaxseed oil. With the patient at rest ten point five mCi of Cardiolite technetium- ninety nine m sestamibi was injected and myocardial perfusion imaging was obtained. Procedure and interpretation. The patient exercised for a total of four minutes and forty one seconds on the standard Bruce protocol. The peak workload was seven METs. The resting heart rate was sixty one beats per minute and the peak heart rate was one hundred seventy three beats per minute, which was eighty five percent of the age-predicted maximum heart rate response. The blood pressure response was normal with the resting blood pressure one twenty six over eighty six, and the peak blood pressure of one thirty four over ninety. EKG at rest showed normal sinus rhythm with a right-bundle branch block. The peak stress EKG was abnormal with two millimeters of ST segment depression in V3 to V6, which remained abnormal till about six to eight minutes into recovery. There were occasional PVCs, but no sustained arrhythmia. The patient had an episode of supraventricular tachycardia at peak stress. The ischemic threshold was at a heart rate of one hundred eighteen beats per minute and at four point six METs."
+},
+"n_stress_2": {
+"ref": "Indication for study. Chest pains, CAD, and cardiomyopathy. Medications. Humulin, lisinopril, furosemide, spironolactone, omeprazole, carvedilol, pravastatin, aspirin, hydrocodone, and diazepam. Baseline ekg. Sinus rhythm at seventy one beats per minute, left anterior fascicular block, LVBB. Persantine results. Heart rate increased from seventy to Blood pressure decreased from one sixty over eighty four to one thirty over seventy eight. The patient felt slightly dizziness, but there was no chest pain or EKG changes. Nuclear protocol. Same day rest/stress protocol was utilized with twelve mCi for the rest dose and thirty three mCi for the stress test. fifty three milligrams of Persantine were used, reversed with one hundred twenty five milligrams of aminophylline. Nuclear results. Nuclear perfusion imaging, review of the raw projection data reveals adequate image acquisition. The resting images are normal. The post Persantine images show mildly decreased uptake in the septum. The sum score is zero ."
+},
+"n_stress_3": {
+"ref": "Indication. Holter monitor summary analysis. Analyzed for approximately twenty three hours fifty seven minutes and artefact noted for approximately twenty three seconds. Total beats of one hundred eight . four hundred eighty nine , heart rate minimum of approximately fifty four beats per minutes at seven a.m. and maximum of one hundred six beats per minute at approximately four p.m. Total ventricular events of sixty four , primarily premature ventricular contraction and supraventricular events total beats of nine atrial premature contractions. No significant ST elevation noted and ST depression noted only in one channel for approximately three minutes for a maximum of two point seven millimeters. Impression of the findings. Predominant sinus rhythm with occasional premature ventricular contraction, occasional atrial premature contractions and Mobitz type one Wenckebach, several episodes, Mobitz type II, three to two AV conduction disease noted as well approximately two episodes and one episode of atrial bigeminy noted."
+},
+"n_stress_4": {
+"ref": "Dobutamine Stress Test. Indication. Chest pain. Type of test. Dobutamine stress test, as the patient was unable to walk on a treadmill, and allergic to adenosine. Resting heart rate of sixty six and blood pressure of eighty eight over forty five. EKG, normal sinus rhythm. Post dobutamine increment dose, his peak heart rate achieved was one hundred twenty five , which is eighty seven percent of the target heart rate. Blood pressure one twenty over forty two. EKG remained the same. No symptoms were noted. Impression. Nondiagnostic dobutamine stress test. Nuclear interpretation as below. Nuclear interpretation. Resting and stress images were obtained with ten point eight , thirty point two mCi of tetrofosmin injected intravenously by standard protocol. Nuclear myocardial perfusion scan demonstrates homogeneous and uniform distribution of the tracer uptake without any evidence of reversible or fixed defect. Gated and SPECT revealed normal wall motion and ejection fraction of seventy five percent. End-diastolic volume was fifty seven and end-systolic volume of twelve . Impression. Normal nuclear myocardial perfusion scan. Ejection fraction of seventy five percent by gated SPECT."
+}
+},
+"nn": {
+"new00_1_kokoro_23_105": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new00_1_piper_202_105": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new00_1_piper_258_112": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new00_1_piper_333_95": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new00_1_piper_818_100": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new00_1_supertonic_3_105": {
+"ref": "There is new atrial flutter on the tracing.",
+"kind": "new"
+},
+"new01_1_kokoro_23_105": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new01_1_piper_239_105": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new01_1_piper_295_112": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new01_1_piper_370_95": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new01_1_piper_855_100": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new01_1_supertonic_3_105": {
+"ref": "She is now short of breath at rest.",
+"kind": "new"
+},
+"new02_1_kokoro_23_105": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new02_1_piper_276_105": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new02_1_piper_332_112": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new02_1_piper_407_95": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new02_1_piper_892_100": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new02_1_supertonic_3_105": {
+"ref": "He has new onset diabetes.",
+"kind": "new"
+},
+"new03_1_kokoro_23_105": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new03_1_piper_25_100": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new03_1_piper_313_105": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new03_1_piper_369_112": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new03_1_piper_444_95": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new03_1_supertonic_3_105": {
+"ref": "There are now crackles at both lung bases.",
+"kind": "new"
+},
+"new04_1_kokoro_23_105": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new04_1_piper_350_105": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new04_1_piper_406_112": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new04_1_piper_481_95": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new04_1_piper_62_100": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new04_1_supertonic_3_105": {
+"ref": "The ECG shows new T wave inversion.",
+"kind": "new"
+},
+"new05_1_kokoro_23_105": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new05_1_piper_387_105": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new05_1_piper_443_112": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new05_1_piper_518_95": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new05_1_piper_99_100": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new05_1_supertonic_3_105": {
+"ref": "There is new weakness of the left arm.",
+"kind": "new"
+},
+"new06_1_kokoro_23_105": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new06_1_piper_136_100": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new06_1_piper_424_105": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new06_1_piper_480_112": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new06_1_piper_555_95": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new06_1_supertonic_3_105": {
+"ref": "The wound is now infected.",
+"kind": "new"
+},
+"new07_1_kokoro_23_105": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new07_1_piper_173_100": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new07_1_piper_461_105": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new07_1_piper_517_112": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new07_1_piper_592_95": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new07_1_supertonic_3_105": {
+"ref": "There is now pain at rest.",
+"kind": "new"
+},
+"new08_1_kokoro_23_105": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new08_1_piper_210_100": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new08_1_piper_498_105": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new08_1_piper_554_112": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new08_1_piper_629_95": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new08_1_supertonic_3_105": {
+"ref": "She has new ankle swelling.",
+"kind": "new"
+},
+"new09_1_kokoro_23_105": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new09_1_piper_247_100": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new09_1_piper_535_105": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new09_1_piper_591_112": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new09_1_piper_666_95": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new09_1_supertonic_3_105": {
+"ref": "There is new consolidation in the right lower lobe.",
+"kind": "new"
+},
+"new10_1_kokoro_23_105": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new10_1_piper_284_100": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new10_1_piper_572_105": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new10_1_piper_628_112": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new10_1_piper_703_95": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new10_1_supertonic_3_105": {
+"ref": "There were new lesions on the scan.",
+"kind": "new"
+},
+"new11_1_kokoro_23_105": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new11_1_piper_321_100": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new11_1_piper_609_105": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new11_1_piper_665_112": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new11_1_piper_740_95": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new11_1_supertonic_3_105": {
+"ref": "He reports new numbness in both feet.",
+"kind": "new"
+},
+"new12_1_kokoro_23_105": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new12_1_piper_358_100": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new12_1_piper_646_105": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new12_1_piper_702_112": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new12_1_piper_777_95": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new12_1_supertonic_3_105": {
+"ref": "There is now bleeding from the site.",
+"kind": "new"
+},
+"new13_1_kokoro_23_105": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new13_1_piper_395_100": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new13_1_piper_683_105": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new13_1_piper_739_112": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new13_1_piper_814_95": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new13_1_supertonic_3_105": {
+"ref": "There are new ulcers on the left foot.",
+"kind": "new"
+},
+"new14_1_kokoro_23_105": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new14_1_piper_432_100": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new14_1_piper_720_105": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new14_1_piper_776_112": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new14_1_piper_851_95": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new14_1_supertonic_3_105": {
+"ref": "There is now fluid around the heart.",
+"kind": "new"
+},
+"new15_1_kokoro_23_105": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new15_1_piper_469_100": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new15_1_piper_757_105": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new15_1_piper_813_112": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new15_1_piper_888_95": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new15_1_supertonic_3_105": {
+"ref": "The patient now has suicidal thoughts.",
+"kind": "new"
+},
+"new16_1_kokoro_23_105": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new16_1_piper_21_95": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new16_1_piper_506_100": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new16_1_piper_794_105": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new16_1_piper_850_112": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new16_1_supertonic_3_105": {
+"ref": "There is new blood in the stool.",
+"kind": "new"
+},
+"new17_1_kokoro_23_105": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"new17_1_piper_543_100": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"new17_1_piper_58_95": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"new17_1_piper_831_105": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"new17_1_piper_887_112": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"new17_1_supertonic_3_105": {
+"ref": "She has new difficulty swallowing.",
+"kind": "new"
+},
+"no00_1_kokoro_23_105": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no00_1_piper_202_105": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no00_1_piper_258_112": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no00_1_piper_333_95": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no00_1_piper_818_100": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no00_1_supertonic_3_105": {
+"ref": "No known drug allergies.",
+"kind": "no"
+},
+"no01_1_kokoro_23_105": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no01_1_piper_239_105": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no01_1_piper_295_112": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no01_1_piper_370_95": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no01_1_piper_855_100": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no01_1_supertonic_3_105": {
+"ref": "There are no new symptoms.",
+"kind": "no"
+},
+"no02_1_kokoro_23_105": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no02_1_piper_276_105": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no02_1_piper_332_112": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no02_1_piper_407_95": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no02_1_piper_892_100": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no02_1_supertonic_3_105": {
+"ref": "No new focal deficits.",
+"kind": "no"
+},
+"no03_1_kokoro_23_105": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no03_1_piper_25_100": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no03_1_piper_313_105": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no03_1_piper_369_112": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no03_1_piper_444_95": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no03_1_supertonic_3_105": {
+"ref": "He is no longer taking warfarin.",
+"kind": "no"
+},
+"no04_1_kokoro_23_105": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no04_1_piper_350_105": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no04_1_piper_406_112": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no04_1_piper_481_95": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no04_1_piper_62_100": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no04_1_supertonic_3_105": {
+"ref": "She no longer smokes.",
+"kind": "no"
+},
+"no05_1_kokoro_23_105": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no05_1_piper_387_105": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no05_1_piper_443_112": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no05_1_piper_518_95": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no05_1_piper_99_100": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no05_1_supertonic_3_105": {
+"ref": "There is no new weakness.",
+"kind": "no"
+},
+"no06_1_kokoro_23_105": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no06_1_piper_136_100": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no06_1_piper_424_105": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no06_1_piper_480_112": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no06_1_piper_555_95": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no06_1_supertonic_3_105": {
+"ref": "Lesion number two is in the circumflex artery.",
+"kind": "no"
+},
+"no07_1_kokoro_23_105": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no07_1_piper_173_100": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no07_1_piper_461_105": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no07_1_piper_517_112": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no07_1_piper_592_95": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no07_1_supertonic_3_105": {
+"ref": "No nausea, no vomiting, no diarrhea.",
+"kind": "no"
+},
+"no08_1_kokoro_23_105": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no08_1_piper_210_100": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no08_1_piper_498_105": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no08_1_piper_554_112": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no08_1_piper_629_95": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no08_1_supertonic_3_105": {
+"ref": "There is no change from the previous study.",
+"kind": "no"
+},
+"no09_1_kokoro_23_105": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no09_1_piper_247_100": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no09_1_piper_535_105": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no09_1_piper_591_112": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no09_1_piper_666_95": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no09_1_supertonic_3_105": {
+"ref": "There are now no signs of infection.",
+"kind": "no"
+},
+"no10_1_kokoro_23_105": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no10_1_piper_284_100": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no10_1_piper_572_105": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no10_1_piper_628_112": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no10_1_piper_703_95": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no10_1_supertonic_3_105": {
+"ref": "He now has no chest pain.",
+"kind": "no"
+},
+"no11_1_kokoro_23_105": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no11_1_piper_321_100": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no11_1_piper_609_105": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no11_1_piper_665_112": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no11_1_piper_740_95": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no11_1_supertonic_3_105": {
+"ref": "No, not at this time.",
+"kind": "no"
+},
+"no12_1_kokoro_23_105": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no12_1_piper_358_100": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no12_1_piper_646_105": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no12_1_piper_702_112": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no12_1_piper_777_95": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no12_1_supertonic_3_105": {
+"ref": "There is no murmur, rub, or gallop.",
+"kind": "no"
+},
+"no13_1_kokoro_23_105": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no13_1_piper_395_100": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no13_1_piper_683_105": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no13_1_piper_739_112": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no13_1_piper_814_95": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no13_1_supertonic_3_105": {
+"ref": "She has no known cardiac history.",
+"kind": "no"
+},
+"no14_1_kokoro_23_105": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no14_1_piper_432_100": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no14_1_piper_720_105": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no14_1_piper_776_112": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no14_1_piper_851_95": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no14_1_supertonic_3_105": {
+"ref": "There is no need for further testing.",
+"kind": "no"
+},
+"no15_1_kokoro_23_105": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no15_1_piper_469_100": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no15_1_piper_757_105": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no15_1_piper_813_112": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no15_1_piper_888_95": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no15_1_supertonic_3_105": {
+"ref": "He has no fever now.",
+"kind": "no"
+},
+"no16_1_kokoro_23_105": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no16_1_piper_21_95": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no16_1_piper_506_100": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no16_1_piper_794_105": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no16_1_piper_850_112": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no16_1_supertonic_3_105": {
+"ref": "No evidence of deep vein thrombosis.",
+"kind": "no"
+},
+"no17_1_kokoro_23_105": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+},
+"no17_1_piper_543_100": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+},
+"no17_1_piper_58_95": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+},
+"no17_1_piper_831_105": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+},
+"no17_1_piper_887_112": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+},
+"no17_1_supertonic_3_105": {
+"ref": "There is no knee swelling.",
+"kind": "no"
+}
+},
+"brand": {
+"x00_1_kokoro_23_105": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x00_1_piper_210_100": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x00_1_piper_406_95": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x00_1_piper_664_105": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x00_1_piper_679_112": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x00_1_supertonic_3_105": {
+"ref": "She takes Eliquis 5 milligrams twice daily.",
+"key": "eliquis"
+},
+"x01_1_kokoro_23_105": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x01_1_piper_247_100": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x01_1_piper_443_95": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x01_1_piper_701_105": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x01_1_piper_716_112": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x01_1_supertonic_3_105": {
+"ref": "Jardiance 10 milligrams daily was started for heart failure.",
+"key": "jardiance"
+},
+"x02_1_kokoro_23_105": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x02_1_piper_284_100": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x02_1_piper_480_95": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x02_1_piper_738_105": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x02_1_piper_753_112": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x02_1_supertonic_3_105": {
+"ref": "He was switched to Entresto last month.",
+"key": "entresto"
+},
+"x03_1_kokoro_23_105": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x03_1_piper_321_100": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x03_1_piper_517_95": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x03_1_piper_775_105": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x03_1_piper_790_112": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x03_1_supertonic_3_105": {
+"ref": "Forxiga was stopped because of a yeast infection.",
+"key": "forxiga"
+},
+"x04_1_kokoro_23_105": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x04_1_piper_358_100": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x04_1_piper_554_95": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x04_1_piper_812_105": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x04_1_piper_827_112": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x04_1_supertonic_3_105": {
+"ref": "He is on Xarelto 20 milligrams with supper.",
+"key": "xarelto"
+},
+"x05_1_kokoro_23_105": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x05_1_piper_395_100": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x05_1_piper_591_95": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x05_1_piper_849_105": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x05_1_piper_864_112": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x05_1_supertonic_3_105": {
+"ref": "Lixiana 60 milligrams daily was continued.",
+"key": "lixiana"
+},
+"x06_1_kokoro_23_105": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x06_1_piper_432_100": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x06_1_piper_628_95": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x06_1_piper_886_105": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x06_1_piper_901_112": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x06_1_supertonic_3_105": {
+"ref": "Pradaxa was held before the procedure.",
+"key": "pradaxa"
+},
+"x07_1_kokoro_23_105": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x07_1_piper_19_105": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x07_1_piper_34_112": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x07_1_piper_469_100": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x07_1_piper_665_95": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x07_1_supertonic_3_105": {
+"ref": "Brilinta 90 milligrams twice daily for one year after the stent.",
+"key": "brilinta"
+},
+"x08_1_kokoro_23_105": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x08_1_piper_506_100": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x08_1_piper_56_105": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x08_1_piper_702_95": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x08_1_piper_71_112": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x08_1_supertonic_3_105": {
+"ref": "He takes Plavix and aspirin.",
+"key": "plavix"
+},
+"x09_1_kokoro_23_105": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x09_1_piper_108_112": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x09_1_piper_543_100": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x09_1_piper_739_95": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x09_1_piper_93_105": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x09_1_supertonic_3_105": {
+"ref": "Repatha injections were started for familial hypercholesterolemia.",
+"key": "repatha"
+},
+"x10_1_kokoro_23_105": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x10_1_piper_130_105": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x10_1_piper_145_112": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x10_1_piper_580_100": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x10_1_piper_776_95": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x10_1_supertonic_3_105": {
+"ref": "Praluent was well tolerated.",
+"key": "praluent"
+},
+"x11_1_kokoro_23_105": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x11_1_piper_167_105": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x11_1_piper_182_112": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x11_1_piper_617_100": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x11_1_piper_813_95": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x11_1_supertonic_3_105": {
+"ref": "Leqvio is given every six months.",
+"key": "leqvio"
+},
+"x12_1_kokoro_23_105": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x12_1_piper_204_105": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x12_1_piper_219_112": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x12_1_piper_654_100": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x12_1_piper_850_95": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x12_1_supertonic_3_105": {
+"ref": "Verquvo was added at the last visit.",
+"key": "verquvo"
+},
+"x13_1_kokoro_23_105": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x13_1_piper_241_105": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x13_1_piper_256_112": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x13_1_piper_691_100": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x13_1_piper_887_95": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x13_1_supertonic_3_105": {
+"ref": "Kerendia 10 milligrams daily was started for kidney protection.",
+"key": "kerendia"
+},
+"x14_1_kokoro_23_105": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x14_1_piper_20_95": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x14_1_piper_278_105": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x14_1_piper_293_112": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x14_1_piper_728_100": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x14_1_supertonic_3_105": {
+"ref": "She takes Coversyl 8 milligrams daily for blood pressure.",
+"key": "coversyl"
+},
+"x15_1_kokoro_23_105": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x15_1_piper_315_105": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x15_1_piper_330_112": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x15_1_piper_57_95": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x15_1_piper_765_100": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x15_1_supertonic_3_105": {
+"ref": "Micardis was increased to 80 milligrams.",
+"key": "micardis"
+},
+"x16_1_kokoro_23_105": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x16_1_piper_352_105": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x16_1_piper_367_112": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x16_1_piper_802_100": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x16_1_piper_94_95": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x16_1_supertonic_3_105": {
+"ref": "Ezetrol 10 milligrams daily was added.",
+"key": "ezetrol"
+},
+"x17_1_kokoro_23_105": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x17_1_piper_131_95": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x17_1_piper_389_105": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x17_1_piper_404_112": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x17_1_piper_839_100": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x17_1_supertonic_3_105": {
+"ref": "Ozempic was started for diabetes.",
+"key": "ozempic"
+},
+"x18_1_kokoro_23_105": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x18_1_piper_168_95": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x18_1_piper_426_105": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x18_1_piper_441_112": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x18_1_piper_876_100": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x18_1_supertonic_3_105": {
+"ref": "Mounjaro was not covered by insurance.",
+"key": "mounjaro"
+},
+"x19_1_kokoro_23_105": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x19_1_piper_205_95": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x19_1_piper_463_105": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x19_1_piper_478_112": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x19_1_piper_9_100": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x19_1_supertonic_3_105": {
+"ref": "Multaq was stopped due to cost.",
+"key": "multaq"
+},
+"x20_1_kokoro_23_105": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x20_1_piper_242_95": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x20_1_piper_46_100": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x20_1_piper_500_105": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x20_1_piper_515_112": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x20_1_supertonic_3_105": {
+"ref": "Vascepa was prescribed for high triglycerides.",
+"key": "vascepa"
+},
+"x21_1_kokoro_23_105": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x21_1_piper_279_95": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x21_1_piper_537_105": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x21_1_piper_552_112": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x21_1_piper_83_100": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x21_1_supertonic_3_105": {
+"ref": "Camzyos was discussed for obstructive cardiomyopathy.",
+"key": "camzyos"
+},
+"x22_1_kokoro_23_105": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x22_1_piper_120_100": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x22_1_piper_316_95": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x22_1_piper_574_105": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x22_1_piper_589_112": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x22_1_supertonic_3_105": {
+"ref": "Lasix 40 milligrams daily was restarted.",
+"key": "lasix"
+},
+"x23_1_kokoro_23_105": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x23_1_piper_157_100": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x23_1_piper_353_95": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x23_1_piper_611_105": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x23_1_piper_626_112": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x23_1_supertonic_3_105": {
+"ref": "Lipitor 80 milligrams at bedtime was continued.",
+"key": "lipitor"
+},
+"x24_1_kokoro_23_105": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x24_1_piper_194_100": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x24_1_piper_390_95": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x24_1_piper_648_105": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x24_1_piper_663_112": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x24_1_supertonic_3_105": {
+"ref": "Wegovy was recommended for weight loss.",
+"key": "wegovy"
+},
+"x25_1_kokoro_23_105": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+},
+"x25_1_piper_231_100": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+},
+"x25_1_piper_427_95": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+},
+"x25_1_piper_685_105": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+},
+"x25_1_piper_700_112": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+},
+"x25_1_supertonic_3_105": {
+"ref": "Lancora was started to slow the heart rate.",
+"key": "lancora"
+}
+}
+}

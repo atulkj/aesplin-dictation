@@ -1,4 +1,5 @@
-"""TEMPORARY. Fetches public test recordings from where they are published. usage: fetch.py <corti|eka> <folder> [part parts]"""
+"""TEMPORARY. Fetches public test recordings, and what is said in them, from where they are published.
+usage: fetch.py <corti|eka> <folder> [part parts]. What is said goes to rows.<corti|eka>.json beside the folder."""
 import sys, os, json, time, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 kind, folder = sys.argv[1:3]
@@ -16,10 +17,13 @@ def get(url):
             if not wait: raise
             time.sleep(wait)
 
+said = {}
 def keep(row):
     sound = row["row"]["audio"][0]
     end = {"audio/wav": ".wav", "audio/mpeg": ".mp3"}[sound["type"]]
     base = row["row"]["id"] if kind == "corti" else "r%d" % row["row_idx"]
+    said[base] = {"text": row["row"]["transcription" if kind == "corti" else "text"], "speaker": row["row"].get("speaker")}
+    if os.path.exists(os.path.join(folder, base + end)): return
     data = get(sound["src"])
     open(os.path.join(folder, base + end), "wb").write(data)
 
@@ -31,4 +35,5 @@ with ThreadPoolExecutor(6) as pool:
         rows = [r for r in d["rows"] if r["row_idx"] in left]
         list(pool.map(keep, rows))
         left = {i for i in left if i >= first + 50}
+json.dump(said, open(os.path.join(os.path.dirname(os.path.abspath(folder)), "rows.%s.json" % kind), "w"))
 print(kind, len(os.listdir(folder)), "of", len(wanted), "recordings")
