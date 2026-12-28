@@ -14,8 +14,11 @@
 //!   the meaning round, such as "no", "new", "left" or "hypotension"
 //!   (`TURNS_MEANING`).
 //! - But for one mistake that MedASR makes again and again: it writes "no" for
-//!   "now" and "new", as in "There is now evidence of". Where the second typist
-//!   heard one of these, it goes in.
+//!   "now" and "new", as in "There is now evidence of", or "nonew" for "new".
+//!   Where the second typist heard "now" or "new", it goes in.
+//! - MedASR also runs words together, as in "isnew" and "newonset". Where the
+//!   second typist wrote the same letters as separate words, those go in, even
+//!   "no" and "new".
 //! - Nothing goes in where MedASR wrote nothing, and MedASR's words are never
 //!   dropped without others in their place.
 //! - Dictated punctuation, and MedASR's own capitals and brackets, stay.
@@ -141,7 +144,8 @@ pub fn fill_in(
             && !misheard
             && !nonsense
             && !new.iter().any(|word| real.is_garbled(word.text))
-            && !old.iter().chain(new).any(|word| turns_meaning(&word.key));
+            && (only_spaces_differ(old, new)
+                || !old.iter().chain(new).any(|word| turns_meaning(&word.key)));
         if !better && !(was_now(old, new) && in_full(place.start)) {
             continue;
         }
@@ -163,17 +167,28 @@ fn in_common(words: &[Word], differ: &[Difference]) -> usize {
     (0..words.len()).filter(shared).count()
 }
 
-/// Whether they have about the same letters, as "mild to moderate" and
-/// "mildtomoderate" do.
+/// Whether they have about the same letters.
 fn alike(old: &[Word], new: &[Word]) -> bool {
-    let letters = |words: &[Word]| -> String { words.iter().map(|word| &*word.key).collect() };
-    normalized_levenshtein(&letters(old), &letters(new)) >= 0.8
+    normalized_levenshtein(&letters_in(old), &letters_in(new)) >= 0.8
 }
 
-/// "Now" or "new", where MedASR wrote "no".
+/// Whether they are the same words, as "is new" and "isnew" are. Not with a
+/// number, since this doesn't see its decimal point.
+fn only_spaces_differ(old: &[Word], new: &[Word]) -> bool {
+    let letters = letters_in(old);
+    letters == letters_in(new) && !letters.contains(|c: char| c.is_ascii_digit())
+}
+
+fn letters_in(words: &[Word]) -> String {
+    words.iter().map(|word| &*word.key).collect()
+}
+
+/// "Now" or "new", where MedASR wrote "no" or "nonew".
 fn was_now(old: &[Word], new: &[Word]) -> bool {
-    let is = |words: &[Word], key: &str| words.len() == 1 && words[0].key == key;
-    is(old, "no") && (is(new, "now") || is(new, "new"))
+    let is = |words: &[Word], either: [&str; 2]| {
+        words.len() == 1 && either.contains(&words[0].key.as_str())
+    };
+    is(old, ["no", "nonew"]) && is(new, ["now", "new"])
 }
 
 /// `place` without the dictated punctuation at its ends. `None` when that
@@ -265,7 +280,8 @@ mod tests {
             ("takes metopralal daily", "takes metoprawlol daily"),
             // A number, or a word that turns the meaning round, is touched.
             ("metopralal 25 mg", "metoprolol 50 mg"),
-            ("has nopain today", "has no pain today"),
+            ("per50 mgper tablet", "Per 50 mg per tablet."),
+            ("He has newonset diabetes", "He has new aunts at diabetes."),
             ("hypotensoin at rest", "hypertension at rest"),
             ("a known intoolerance", "a non-intolerance"),
             // Only one of them has a word there.
@@ -294,6 +310,17 @@ mod tests {
                 "New chest pain.",
                 "{comma} New chest pain",
             ),
+            (
+                "There is nonew atrial flutter",
+                "There is new atrial flutter.",
+                "There is new atrial flutter",
+            ),
+            // Both words were said.
+            (
+                "There are nonew signs of infection",
+                "There are now no signs of infection.",
+                "There are nonew signs of infection",
+            ),
             // Not the other way round, nor any other word that says no.
             (
                 "there is now pain",
@@ -308,6 +335,29 @@ mod tests {
                 "on no \u{a000} today",
                 "On no Leqvio today.",
                 "on no \u{a000} today",
+            ),
+        ] {
+            assert_eq!(filled(typed, heard, &[]).0, expected);
+        }
+    }
+
+    #[test]
+    fn words_run_together_are_taken_apart() {
+        for (typed, heard, expected) in [
+            (
+                "There isnew weakness of the left arm.",
+                "There is new weakness of the left arm.",
+                "There is new weakness of the left arm.",
+            ),
+            (
+                "He has newonset diabetes.",
+                "He has new onset diabetes.",
+                "He has new onset diabetes.",
+            ),
+            (
+                "There are nonew lesions.",
+                "There are no new lesions.",
+                "There are no new lesions.",
             ),
         ] {
             assert_eq!(filled(typed, heard, &[]).0, expected);
