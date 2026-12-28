@@ -1,0 +1,42 @@
+name: Apple speech on a Mac
+
+# TEMPORARY, never merged: tries Apple's own speech recognition, as the app
+# Microphonia uses it, on recordings of computer voices.
+
+on:
+  push:
+    branches: [test/macos-speech]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Which Mac
+        run: sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu kern.hv_vmm_present; xcodebuild -version
+      - name: Get Microphonia
+        run: |
+          git clone --quiet https://github.com/mustafa-boorenie/microphonia-app /tmp/microphonia
+          git -C /tmp/microphonia checkout --quiet 0de55ba && git -C /tmp/microphonia log -1 --format=%H
+      - name: Build its speech part
+        timeout-minutes: 8
+        run: |
+          here="$PWD"; cd /tmp/microphonia
+          time xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx26.0" -O -DAPPLE_CLEANUP Core/*.swift Shared/Audio.swift "$here/speech/try.swift" -o /tmp/try
+      - name: Try it
+        timeout-minutes: 10
+        run: /tmp/try speech/clips/*.flac
