@@ -25,6 +25,7 @@ import { PasteMethodSetting } from "./PasteMethodSetting";
 import { EverydaySettings } from "./EverydaySettings";
 import { ShortcutBehaviourSetting } from "./ShortcutBehaviourSetting";
 import { CommandToggle } from "./CommandToggle";
+import { SecondTypistSetting } from "./SecondTypistSetting";
 import { AutoTextTab } from "./AutoTextTab";
 import { TypingPermissionCard } from "./TypingPermission";
 import { useDictationStatus, type Status } from "./useDictationStatus";
@@ -349,6 +350,7 @@ const SettingsTab: React.FC = () => {
           label={S.settings.autoPunctuationTitle}
           description={S.settings.autoPunctuationDescription}
         />
+        <SecondTypistSetting />
       </SettingsGroup>
       <SettingsGroup
         title={S.settings.everyday}

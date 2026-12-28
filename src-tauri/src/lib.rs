@@ -15,11 +15,13 @@ pub mod cli;
 mod clipboard;
 mod commands;
 mod cursor_dot;
+mod dates;
 mod dictation_modes;
 #[cfg_attr(target_os = "linux", allow(dead_code))] // Aesplin: Windows and Mac typing
 mod direct_typing;
 pub mod engine_supervisor;
 mod floating_mic;
+mod garbled_words;
 mod helpers;
 mod input;
 mod language_detection;
@@ -48,6 +50,7 @@ mod microphone_order;
 mod notices;
 mod overlay;
 mod paste_last;
+mod paste_method_menu;
 mod paste_tx;
 pub mod permissions;
 pub mod portable;
@@ -55,6 +58,8 @@ pub mod portable;
 mod primary_selection;
 mod privacy;
 mod replacements;
+mod second_opinion;
+mod second_typist;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -62,12 +67,14 @@ mod signal_handle;
 mod spoken_lists;
 mod spoken_punctuation;
 mod system_languages;
+mod taught_words;
 mod transcription_coordinator;
 mod transcription_hook;
 mod tray;
 mod tray_i18n;
 mod utils;
 pub mod webkit_renderer;
+mod word_diff;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -395,6 +402,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 log::info!("Language switched to {} via tray.", language);
                 tray::rebuild_tray_menu(app);
             }
+            // Aesplin: also the floating microphone's menu.
+            id if id.starts_with(paste_method_menu::ID_PREFIX) => {
+                paste_method_menu::choose(app, &id[paste_method_menu::ID_PREFIX.len()..]);
+            }
             _ => {}
         })
         .build(app_handle)
@@ -421,6 +432,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             tray::update_tray_menu(&app_handle_for_listener);
         });
     }
+    // Aesplin: a second typist that has just been downloaded is wanted now, not
+    // at the next dictation.
+    let app_handle_for_listener = app_handle.clone();
+    app_handle.listen("model-download-complete", move |_| {
+        second_typist::load(&app_handle_for_listener);
+    });
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
@@ -881,9 +898,15 @@ pub fn run(cli_args: CliArgs) {
             dictation_modes::change_everyday_shortcut_activation_setting,
             dictation_modes::change_everyday_spoken_punctuation_setting,
             dictation_modes::change_medical_auto_punctuation_setting,
+            second_typist::change_second_typist_setting,
+            second_typist::words_to_check,
             media_pause::change_pause_media_setting,
             dictation_modes::change_replacements_setting,
             dictation_modes::preview_replacements,
+            taught_words::teach::teach_word,
+            taught_words::teach::cancel_teaching,
+            taught_words::teach::list_taught_words,
+            taught_words::teach::forget_taught_word,
             privacy::delete_all_history,
             microphone_order::get_microphone_order,
             microphone_order::change_microphone_order,

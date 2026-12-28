@@ -24,6 +24,24 @@
   text-wrap: pretty;
 }
 
+/* What to check. Longer lists scroll: the window is 400 px tall at most. */
+.fc ul {
+  max-height: 260px;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.fc li {
+  padding: 6px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  overflow-wrap: anywhere;
+}
+.fc small {
+  display: block;
+  color: #3d4651;
+}
+
 .fc-buttons {
   display: flex;
   gap: 6px;

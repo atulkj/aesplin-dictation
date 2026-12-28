@@ -106,6 +106,7 @@ there.
 - Click into the place you want the text _before_ you dictate. Aesplin looks
   at the text just before the cursor, so a dictation starts with a capital
   only at the start of a sentence, and gets a space before it when needed.
+  In the middle of a sentence, names such as "Doppler" or "Lasix" keep theirs.
 - Say punctuation where you want it: "period", "comma", "colon",
   "question mark", "new line", "new paragraph", "open bracket … close bracket"
   (or "open paren … close paren"),
@@ -129,7 +130,15 @@ there.
   **Bring Back Last Recording** in the same menu within 10 minutes. A dictation
   that couldn't be written can be tried again the same way. Esc
   doesn't discard a dictation; it goes to the app you are in.
-- If a word always comes out wrong, add your own replacement in the
+- If Aesplin gets a name wrong, or another word it never learned, teach it by
+  voice. In the **Auto Text** tab, type the word and choose **Teach**. When it
+  says **Speak now**, say the word. Say it once more, then read out the two
+  short sentences that appear. From then on it is typed that way nearly every
+  time you say it, in both kinds of dictation. Still check names when you
+  proofread. Very short words are easily mistaken for others, so teach them
+  with the word before, such as "Dr. Borg".
+- If a word always comes out wrong in the same way, you can also add your own
+  replacement in the
   **Auto Text** tab, such as "a pixa ban" → "apixaban" or "afib" →
   "atrial fibrillation". Replacements apply to whole words in every
   dictation, and the **Try it** box shows the result before you rely on it.
@@ -137,8 +146,10 @@ there.
 - If text doesn't appear in an app (some programs reached through Citrix
   ignore Ctrl+V), change **Settings → Putting text into other apps** to
   **Paste with Shift+Insert** (not on a Mac) or **Direct**, which types the
-  text instead. On a Mac, choose **Direct** for Citrix and Remote Desktop,
-  where pasting may bring in what you copied before.
+  text instead. The same choices are under **Paste Method** when you
+  right-click the floating microphone or the tray icon. On a Mac, choose
+  **Direct** for Citrix and Remote Desktop, where pasting may bring in what
+  you copied before.
 
 ### Choosing microphones
 
@@ -168,32 +179,42 @@ while Dragon is running, close Dragon and try again.
 
 - Use a headset or dictation microphone; laptop microphones pick up the room.
 - Speak in full phrases at a steady pace.
-- If a drug name keeps coming out wrong, add what it writes and the right
-  spelling in the **Auto Text** tab. Only exact matches are changed, never a
-  word that merely looks alike.
+- If a drug name keeps coming out wrong, teach it by voice in the **Auto Text**
+  tab, or add what is written and the right spelling there. Such a replacement
+  changes only exact matches, never a word that merely looks alike.
 - Medical Dictation does not write people's names reliably. MedASR was trained
   on recordings with names removed, so where you say a doctor's name it often
-  leaves a blank, "\_\_\_". Type the name, or dictate it with Everyday
-  Dictation.
+  leaves a blank, "\_\_\_". Teach it the names you use often, by voice in the
+  **Auto Text** tab. Type the others, or dictate them with Everyday Dictation.
+- If your computer has 8 GB of memory or more, try **Settings → Medical
+  Dictation → Second typist**. Everyday Dictation's Light model (about 530 MB)
+  then listens to Medical Dictation as well. Where MedASR writes a word that
+  doesn't exist, "no" for "now" or "new", or gets a date such as "May 2026"
+  wrong, the second typist's words go in. Where the two disagree about any other
+  "no", a number, or opposites such as "regular" and "irregular", or MedASR left
+  something out, your text stays as it is. A card beside the floating microphone
+  lists both until your next dictation, so that you can check them. It doesn't
+  catch everything, so still read every number and date.
 
 ---
 
 ## For IT and privacy officers
 
-| Question             | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where does audio go? | Nowhere. Speech is transcribed on the PC; no audio or text is sent anywhere. Handy's optional AI post-processing, transcription hook and external paste script, which could pass text to a cloud service or another program, are switched off in the code (`TEXT_STAYS_LOCAL` in `privacy.rs`).                                                                                                                                                                                     |
-| Network use          | Only to download MedASR once, and Everyday Dictation's model if a user turns it on, from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks.                                                                                                                                                                                                                                                                              |
-| Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin Dictation`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                                                                                                                                      |
-| Data kept on the PC  | Settings and the text of the last 5 Everyday dictations; nothing from Medical Dictation (each is adjustable in Settings → Privacy; Delete all history now clears it) under `%APPDATA%\com.aesplin.dictation`. A portable copy keeps no dictations unless changed. Logs, with dictated text left out, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed). |
-| Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved, even when nothing is kept, and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written.                                                                        |
-| Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V, or Shift+Insert or typed keys if chosen in Settings. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                                                                                                      |
-| Clipboard            | Text is pasted through the clipboard. Once it has gone in, 1 to 8 seconds later, the previous clipboard text is restored. If no program reads it, the clipboard is emptied and Aesplin says so. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.      |
-| Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Media playback       | Off by default. With **Pause media while dictating** on, it asks Windows to pause apps that are playing (the same controls as the volume pop-up) and to resume them afterwards. It checks only whether an app is playing, never what, and logs no app names.                                                                                                                                                                                                                        |
-| Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                                                                                                                                             |
-| Cursor position      | Off by default. With **Dot beside the cursor** on, it asks Windows, or the app through UI Automation, where the text cursor is while you dictate. It reads the position only, never the text, and nothing in password boxes.                                                                                                                                                                                                                                                        |
-| Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present.                                                                                                                                                                                                                                                                                                                                                  |
+| Question             | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where does audio go? | Nowhere. Speech is transcribed on the PC; no audio or text is sent anywhere. Handy's optional AI post-processing, transcription hook and external paste script, which could pass text to a cloud service or another program, are switched off in the code (`TEXT_STAYS_LOCAL` in `privacy.rs`).                                                                                                                                                                                                                |
+| Network use          | Only to download MedASR once, and a second model if a user turns on Everyday Dictation or the second typist, from `huggingface.co` (fallback mirror `blob.handy.computer`). No accounts, telemetry, analytics or update checks.                                                                                                                                                                                                                                                                                |
+| Install              | Per-user NSIS installer to `%LOCALAPPDATA%\Aesplin Dictation`; no admin rights, no services, no drivers. A _portable_ option (runs from a folder) is offered by the installer.                                                                                                                                                                                                                                                                                                                                 |
+| Data kept on the PC  | Settings and the text of the last 5 Everyday dictations; nothing from Medical Dictation (each is adjustable in Settings → Privacy; Delete all history now clears it) under `%APPDATA%\com.aesplin.dictation`. A portable copy keeps no dictations unless changed. Logs, with dictated text left out, under `%LOCALAPPDATA%\com.aesplin.dictation\logs`. The model is in the standard Hugging Face cache, `%USERPROFILE%\.cache\huggingface` (shared with Handy if it is installed).                            |
+| Taught words         | Kept in the same folder (`taught_words.json`) until the user removes them: how each is spelled, and numbers for how it sounded, no recording.                                                                                                                                                                                                                                                                                                                                                                  |
+| Held in memory       | The last dictation, Medical or Everyday, for up to 10 minutes, so it can be pasted again with **Paste Last Dictation**. It is never saved and goes when the next dictation replaces it, on quit, and on Delete all history now. So is the recording of the last dictation that was discarded or couldn't be written, so it can be brought back; it also goes once it is written. So are the second typist's list, until it is dismissed or the next dictation starts, and what you say while you teach a word. |
+| Keyboard access      | It listens for its own shortcut system-wide and pastes text with Ctrl+V, or Shift+Insert or typed keys if chosen in Settings. Security tools may flag the keyboard hook; it is how every dictation tool works.                                                                                                                                                                                                                                                                                                 |
+| Clipboard            | Text is pasted through the clipboard. Once it has gone in, 1 to 8 seconds later, the previous clipboard text is restored. If no program reads it, the clipboard is emptied and Aesplin says so. Aesplin marks it so Windows clipboard history (Win+V) and cloud clipboard sync skip it. Clipboard monitors such as Remote Desktop and Citrix still see it, so pasting into a remote session works. **Direct** (Settings) types the text instead and doesn't use the clipboard.                                 |
+| Microphone buttons   | Read as USB HID reports, only from the device the user sets up.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Media playback       | Off by default. With **Pause media while dictating** on, it asks Windows to pause apps that are playing (the same controls as the volume pop-up) and to resume them afterwards. It checks only whether an app is playing, never what, and logs no app names.                                                                                                                                                                                                                                                   |
+| Model licence        | MedASR is Google's, under the [Health AI Developer Foundations terms](https://developers.google.com/health-ai-developer-foundations/terms). Each user accepts them in the app before download. Aesplin does not redistribute the model.                                                                                                                                                                                                                                                                        |
+| Cursor position      | Off by default. With **Dot beside the cursor** on, it asks Windows, or the app through UI Automation, where the text cursor is while you dictate. It reads the position only, never the text, and nothing in password boxes.                                                                                                                                                                                                                                                                                   |
+| Hardware             | Any 64-bit Windows 10/11 PC; runs on the CPU (about 25× faster than real time on a 2020 laptop), and uses a Vulkan GPU if present. The second typist, off by default, needs up to 1 GB more memory. Listening for words taught by voice needs about 100 MB more, once there are any.                                                                                                                                                                                                                           |
 
 On a Mac the same holds, except:
 
@@ -242,10 +263,11 @@ bun run tauri build --bundles dmg       # Mac installer
 cd src-tauri && cargo test --lib        # unit tests
 ```
 
-GitHub Actions builds the Windows and Mac installers on every push
-(`windows.yml` and `macos.yml` in `.github/workflows/`); pushing a tag like
-`v0.1.0` attaches both to a draft release. The Mac one runs on Apple and Intel
-chips.
+GitHub Actions builds the Windows installer for every pull request and every
+change to `main` (`windows.yml` in `.github/workflows/`); pushing a tag like
+`v0.1.0` attaches it to a release. The Mac installer (`macos.yml`), which runs on
+Apple and Intel chips, is built only when it is started by hand under
+**Actions**; started on a version tag, it is attached to that release too.
 
 ### Code signing
 
@@ -312,4 +334,6 @@ Windows lacks it, Microsoft's WebView2 component during installation
 
 - Aesplin is a fork of [Handy](https://github.com/cjpais/Handy) © CJ Pais and contributors. Both are MIT licensed (see [LICENSE](LICENSE)).
 - MedASR: © Google, under the Health AI Developer Foundations terms (see [NOTICE](NOTICE)).
+- The list of words that are in lower case mid-sentence: SCOWL and open-access medical articles (see [NOTICE](NOTICE)).
 - transcribe.cpp and the GGUF conversion of MedASR: handy-computer, MIT.
+- The second typist's list of real words: SCOWL, open-access medical articles, and drug names from Health Canada (see [NOTICE](NOTICE)).

@@ -6,12 +6,14 @@
 //!   card, and the card closes when that notice ends: Dismiss, the next
 //!   dictation, or a paste that worked. The microphone's red "!" follows the
 //!   same notice (`FloatingMic.tsx`). The only other cards are
-//!   "Discarded" and "Writing it now" (`bring_back.rs`), and "No sound"
-//!   (`mic_light.rs`).
+//!   "Discarded" and "Writing it now" (`bring_back.rs`), "No sound"
+//!   (`mic_light.rs`), and "Check these words" (`second_typist.rs`), which waits
+//!   until any other card is gone.
 //! - It shows only while the floating microphone is on. Without it, the tray
 //!   icon and the main window still show the notice.
 //! - It holds a code, never the dictation: its words are `CARDS` in
-//!   `strings.ts`. What its button does is decided here.
+//!   `strings.ts`, and the card asks for the words to check itself
+//!   (`words_to_check`). What its button does is decided here.
 //! - Paste Again is offered only when nothing went in. After typing that
 //!   stopped partway it would put the first part in twice.
 //! - It never takes the keyboard or the cursor from the app in use, so Paste
@@ -66,6 +68,8 @@ pub enum Message {
     WritingItNow,
     /// While listening, 4 seconds in (`mic_light.rs`).
     NoSound,
+    /// Its page lists what to check (`second_typist.rs`).
+    CheckWords,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -140,8 +144,9 @@ pub fn follow_notices(app: &AppHandle, active: &[Notice], raised: Option<&Notice
 
 /// A dictation is starting, so what the last one had to say is over.
 pub fn dictation_starting(app: &AppHandle) {
+    crate::second_typist::next_dictation(app);
     notices::clear(app, NoticeSource::Dictation);
-    close(app);
+    close_if(app, |text| text != CardText::Message(Message::CheckWords));
 }
 
 /// Counts the cards, so that a timer closes only its own.
@@ -187,9 +192,9 @@ pub fn close(app: &AppHandle) {
 }
 
 pub fn close_if(app: &AppHandle, matches: impl Fn(CardText) -> bool) {
-    if shown().take_if(|card| matches(card.text)).is_none() {
+    let Some(closed) = shown().take_if(|card| matches(card.text)) else {
         return;
-    }
+    };
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         // A card shown since then stays.
@@ -199,6 +204,10 @@ pub fn close_if(app: &AppHandle, matches: impl Fn(CardText) -> bool) {
             }
         }
     });
+    if closed.text != CardText::Message(Message::CheckWords) {
+        // The words to check had to wait for that card.
+        crate::second_typist::show(app);
+    }
 }
 
 /// Keeps the card beside the microphone while that is dragged.
@@ -450,8 +459,13 @@ pub fn press_card_button(app: AppHandle, button: CardButton) {
 #[tauri::command]
 #[specta::specta]
 pub fn dismiss_card(app: AppHandle) {
+    let text = shown().map(|card| card.text);
+    if text == Some(CardText::Message(Message::CheckWords)) {
+        crate::second_typist::forget(&app);
+    } else {
+        close(&app);
+    }
     notices::clear(&app, NoticeSource::Dictation);
-    close(&app);
 }
 
 #[cfg(test)]

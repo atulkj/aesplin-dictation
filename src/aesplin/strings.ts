@@ -7,6 +7,7 @@ import type {
   CardText,
   PasteMethod,
   ShortcutActivation,
+  TeachProblem,
 } from "@/bindings";
 
 export const APP_NAME = "Aesplin Dictation";
@@ -48,6 +49,12 @@ const EVERYDAY_MIC_LABEL: typeof MIC_LABEL = {
     "Everyday Dictation is listening. Release, or click again, to stop.",
   writing: "Everyday Dictation is writing…",
 };
+
+/** The sentences in which a word that is taught is read out. */
+const THIS_MORNING = (word: string) =>
+  `“We talked about ${word} again this morning.”`;
+const THE_REPORT = (word: string) =>
+  `“Please send the ${word} report to me today.”`;
 
 export const S = {
   tagline: "Medical dictation that runs on this computer",
@@ -175,9 +182,9 @@ export const S = {
     microphone: "Microphone and sound",
     startup: "Startup",
     pasteMethod: "Putting text into other apps",
-    pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option.`,
+    pasteMethodNote: `How ${APP_NAME} puts your words where your cursor is. If text doesn't appear in an app, try the next option. You can also change this by right-clicking the floating microphone or the ${APP_NAME} icon ${ON_A_MAC ? "in the menu bar" : "by the clock"} and choosing Paste Method.`,
     privacy: "Privacy",
-    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there.`,
+    privacyNote: `Choose what ${APP_NAME} keeps on this computer after each dictation. Nothing ever leaves this computer, and audio is never played back here. The last dictation is also held in memory for up to 10 minutes, even with Nothing kept, so that you can paste it again. So is the recording of a dictation you discard, or that couldn't be written, so that you can bring it back. Neither is ever saved from there. A word you teach by voice is kept until you forget it: how it is spelled, and numbers for how it sounds. Its recordings aren't kept.`,
   },
 
   privacy: {
@@ -198,7 +205,7 @@ export const S = {
     },
     deleteTitle: "Delete all history now",
     deleteDescription:
-      "Removes every kept dictation, its text and audio, from this computer, and what is held in memory.",
+      "Removes every kept dictation, its text and audio, from this computer, and what is held in memory. Words you taught by voice stay, under Auto Text.",
     delete: "Delete all",
     confirm: "Click again to delete",
     deleted: "Deleted",
@@ -212,13 +219,6 @@ export const S = {
     light: "Light (about 530 MB)",
     better: "Better (about 2.4 GB)",
     recommendLight: "Light is recommended for this computer.",
-    downloading: (percent: number) => `Downloading… ${percent}%`,
-    verifying: "Checking the download…",
-    notDownloaded: "Not downloaded yet.",
-    download: "Download",
-    downloadFailed:
-      "The download didn't finish. Check your internet connection and try again.",
-    ready: "Downloaded and ready.",
     credit: "Cohere Transcribe 2 by Cohere, under the Apache 2.0 licence.",
     punctuationTitle: "Spoken punctuation",
     punctuationDescription:
@@ -228,6 +228,31 @@ export const S = {
       "Which dictation the microphone's record button starts. The keyboard shortcuts stay as set above.",
     medical: "Medical Dictation",
     everyday: "Everyday Dictation",
+  },
+
+  /** Of a model chosen in Settings. */
+  download: {
+    downloading: (percent: number) => `Downloading… ${percent}%`,
+    verifying: "Checking the download…",
+    notDownloaded: "Not downloaded yet.",
+    download: "Download",
+    failed:
+      "The download didn't finish. Check your internet connection and try again.",
+    ready: "Downloaded and ready.",
+  },
+
+  secondTypist: {
+    title: "Second typist",
+    description:
+      "Everyday Dictation's Light model listens as well. Where MedASR writes a word that doesn't exist, “no” for “now” or “new”, or gets a date such as “May 2026” wrong, the second typist's words go in. Where they disagree about any other “no”, a number, or opposites such as “regular” and “irregular”, or MedASR left something out, nothing changes. A card beside the floating microphone lists both until your next dictation, so that you can check them. Needs a one-time download of about 530 MB, and up to 1 GB of memory.",
+    lowMemory:
+      "This computer has too little memory for the second typist. It would slow everything down.",
+    noFloatingMic:
+      "Switch on the floating microphone too. The card with the words to check is beside it.",
+    wrote: (typed: string) => `MedASR wrote “${typed}”.`,
+    heard: (heard: string) => `The second typist heard “${heard}”.`,
+    alsoHeard: (heard: string) => `The second typist also heard “${heard}”.`,
+    heardNothing: "The second typist didn't hear this.",
   },
 
   pasteMethod: {
@@ -372,6 +397,45 @@ export const S = {
       "A replacement changes every dictation that matches it. Check new ones here first, especially drug names and doses.",
   },
 
+  teach: {
+    title: "Teach a word by voice",
+    note: `For names and other words that ${APP_NAME} gets wrong. Type the word, then say it a few times. From then on it is typed that way nearly every time you say it, in Medical and Everyday Dictation. Still check names when you proofread.`,
+    placeholder: "Type the word as it should be written…",
+    start: "Teach",
+    again: "Teach again",
+    forget: (word: string) => `Forget “${word}”`,
+    step: (n: number) => `${n} of ${n > 4 ? 6 : 4}`,
+    /** Beside that, once the microphone hears. */
+    speak: "Speak now",
+    /** What to say, by the good recordings so far. The sentences are read out,
+     * because a word sounds different in the middle of one. The last two are
+     * only for a word that comes out different each time. */
+    say: [
+      (word: string) => `Say “${word}”.`,
+      (word: string) => `Say “${word}” again.`,
+      (word: string) => `Now read this out: ${THIS_MORNING(word)}`,
+      (word: string) => `And this: ${THE_REPORT(word)}`,
+      (word: string) =>
+        `It sounded different each time. Read this again: ${THIS_MORNING(word)}`,
+      (word: string) => `And this again: ${THE_REPORT(word)}`,
+    ],
+    tryAgain: "Try again",
+    cancel: "Cancel",
+    done: (word: string) => `Done. Say “${word}” in a dictation to try it.`,
+    problems: {
+      nothing: "No words were heard.",
+      silent: "No sound came from the microphone. Is it muted?",
+      no_microphone: "The microphone couldn't be opened.",
+      different: "That sounded different from the time before. Say it again.",
+      not_in_sentence:
+        "The word wasn't heard in that sentence. Read it again, or cancel and start over.",
+      stopped: "Stopped. Choose Try again to go on.",
+      too_many: "No more words can be taught. Forget one first.",
+      failed: "Something went wrong. Please try again.",
+    } satisfies Record<TeachProblem, string>,
+    tip: "Very short words are easily mistaken for others. Teach them with the word before, such as “Dr. Borg”. If a word is typed where you didn't say it, forget it and teach it again.",
+  },
+
   help: {
     commandsTitle: "Spoken commands",
     commandsIntro:
@@ -388,9 +452,10 @@ export const S = {
       "To throw a dictation away, right-click the floating microphone and choose Discard Dictation. You can bring it back for 10 minutes from the same menu. Esc doesn't discard it; it goes to the app you are in.",
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
-      "Spell out unusual drug names in a review. If one keeps coming out wrong, add what it writes and the right spelling under Auto Text.",
+      "Spell out unusual drug names in a review. If one keeps coming out wrong, teach it by voice under Auto Text.",
+      "If your computer has 8 GB of memory or more, try the second typist, in Settings. It corrects words that don't exist and wrong dates, and a card beside the floating microphone lists what to check.",
       "Everyday Dictation, for letters and emails, writes its own punctuation. It also follows spoken period, comma, colon, semicolon, question mark, exclamation mark, new line and new paragraph; pause before “period”, “colon” and “new line”.",
-      "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Type the name, or dictate it with Everyday Dictation.",
+      "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Teach it the names you use often, by voice under Auto Text. Type the others, or dictate them with Everyday Dictation.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
     ],
     aboutTitle: "About",
@@ -436,6 +501,10 @@ const CARDS: Record<
   NoSound: {
     title: "No sound from the microphone",
     sentence: "Is it muted?",
+  },
+  CheckWords: {
+    title: "Check these words",
+    sentence: "Your text has the words in bold.",
   },
   WritingItNow: {
     title: "Writing it now",

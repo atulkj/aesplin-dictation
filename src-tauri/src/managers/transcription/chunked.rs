@@ -66,12 +66,15 @@ impl<'a> ChunkedDecode<'a> {
     ) -> Self {
         // The VAD is only loaded if the audio turns out long enough to cut.
         let app_handle = tm.app_handle.clone();
+        // Aesplin: MedASR's are shorter while the second typist is on.
+        let length = crate::second_typist::chunk_length(&app_handle, tm.engine.loaded());
         Self {
             tm,
             mark,
             setup,
             model_id: model_id.to_string(),
-            chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle))),
+            chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle)))
+                .with_length(length),
             transcripts: Vec::new(),
             failure: None,
         }
@@ -147,7 +150,11 @@ impl<'a> ChunkedDecode<'a> {
                 return;
             }
             // The first chunk picks the language for every chunk.
-            let run_options = self.setup.resolve(self.tm, &chunk).run_options.clone();
+            let setup = self.setup.resolve(self.tm, &chunk);
+            let run_options = setup.run_options.clone();
+            // Aesplin: for the taught words and the second typist.
+            let listen = setup.taught.is_some() || setup.second_typist.is_some();
+            let audio = listen.then(|| chunk.clone());
             let audio_secs = chunk.len() as f64 / 16_000.0;
             let started = Instant::now();
             match self
@@ -167,6 +174,19 @@ impl<'a> ChunkedDecode<'a> {
                         elapsed_secs,
                         audio_secs / elapsed_secs
                     );
+                    // Aesplin
+                    let written = self.transcripts.last_mut();
+                    if let (ChunkSetup::Ready(setup), Some(written), Some(audio)) =
+                        (&mut self.setup, written, audio)
+                    {
+                        if let Some(taught) = &setup.taught {
+                            let typist = setup.second_typist.as_mut();
+                            taught.write_in(&self.tm.app_handle, written, &audio, typist);
+                        }
+                        if let Some(typist) = &mut setup.second_typist {
+                            typist.go_over(written, audio);
+                        }
+                    }
                 }
                 Err(e) => {
                     info!("Chunk decoding stopped: {}", e);

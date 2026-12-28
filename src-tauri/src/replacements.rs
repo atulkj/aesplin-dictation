@@ -17,8 +17,9 @@
 //!   the start of a sentence when the matched word had one there and the
 //!   replacement starts with a lower-case word ("Afib was" gives "Atrial
 //!   fibrillation was", but "cc" to "mL" stays "mL").
-//! - This is the only word list. Handy's own (`custom_words`, "Words" in older
-//!   versions) also changed words that merely looked alike: with
+//! - Nothing else changes words by their spelling (`taught_words` goes by
+//!   sound). Handy's own list (`custom_words`, "Words" in older versions) also
+//!   changed words that merely looked alike: with
 //!   "dapagliflozin" on it, "empagliflozin 10 mg" was typed as "dapagliflozin
 //!   10 mg". `take_over_words` empties it every time settings are read, so no
 //!   dictation is matched against it and no model is given it, even if the
@@ -66,6 +67,15 @@ pub fn apply(text: &str, pairs: &[Replacement]) -> String {
         }
     }
     text
+}
+
+/// Whether `text` starts with what a switched-on pair writes.
+pub fn starts_with_one(text: &str, pairs: &[Replacement]) -> bool {
+    pairs.iter().filter(|p| p.enabled).any(|pair| {
+        let to = pair.to.trim();
+        let rest = text.strip_prefix(to).filter(|_| !to.is_empty());
+        rest.is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+    })
 }
 
 /// Moves Handy's Words into `pairs`, each switched off with nothing in "when
@@ -164,7 +174,7 @@ fn touches_word(chars: &[char], at: usize, side: Side) -> bool {
 }
 
 /// At the start of the text, or after a line break, ".", "?", "!" or ":".
-fn sentence_starts_at(chars: &[char], at: usize) -> bool {
+pub(crate) fn sentence_starts_at(chars: &[char], at: usize) -> bool {
     match chars[..at].iter().rev().find(|c| !is_space(**c)) {
         None => true,
         Some(c) => matches!(c, '\n' | '.' | '?' | '!' | ':'),
@@ -173,7 +183,7 @@ fn sentence_starts_at(chars: &[char], at: usize) -> bool {
 
 /// `to` with a capital first letter, unless its first word already has a
 /// capital somewhere ("mL", "TGH").
-fn capitalised(to: &str) -> String {
+pub(crate) fn capitalised(to: &str) -> String {
     let first_word = to.split_whitespace().next().unwrap_or("");
     if first_word.chars().any(char::is_uppercase) {
         return to.to_string();

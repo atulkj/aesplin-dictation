@@ -256,7 +256,7 @@ fn paste_held(app: &AppHandle, from_click: bool) {
         return;
     };
 
-    let text = crate::caret_context::fit_to_caret(text);
+    let text = crate::caret_context::fit_to_caret(app, text);
     let failure = match crate::utils::paste(text, app.clone()) {
         Ok(crate::utils::PasteOutcome::Pasted) => None,
         Ok(crate::utils::PasteOutcome::Blocked) => Some(NoticeCode::PasteBlockedElevated),

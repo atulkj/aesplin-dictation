@@ -7,6 +7,7 @@
     "pasteLastEveryday": "Paste Last Dictation (Everyday, {time})",
     "bringBackMedical": "Bring Back Last Recording (Medical, {time})",
     "bringBackEveryday": "Bring Back Last Recording (Everyday, {time})",
+    "pasteMethod": "Paste Method",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",

@@ -1200,6 +1200,18 @@ async changeMedicalAutoPunctuationSetting(enabled: boolean) : Promise<void> {
     await TAURI_INVOKE("change_medical_auto_punctuation_setting", { enabled });
 },
 /**
+ * Switches the second typist on or off.
+ */
+async changeSecondTypistSetting(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("change_second_typist_setting", { enabled });
+},
+/**
+ * The list, for the card.
+ */
+async wordsToCheck() : Promise<Check[]> {
+    return await TAURI_INVOKE("words_to_check");
+},
+/**
  * Turns Pause Media While Dictating on or off.
  */
 async changePauseMediaSetting(enabled: boolean) : Promise<void> {
@@ -1217,6 +1229,38 @@ async changeReplacementsSetting(pairs: Replacement[]) : Promise<void> {
  */
 async previewReplacements(text: string, pairs: Replacement[]) : Promise<string> {
     return await TAURI_INVOKE("preview_replacements", { text, pairs });
+},
+/**
+ * Records the next time the doctor says `text`, alone or in a sentence, and
+ * says how far the lesson is. `hears` gets a message once the microphone
+ * hears. It starts over when `text` is another word.
+ */
+async teachWord(text: string, hears: TAURI_CHANNEL<null>) : Promise<TeachProgress> {
+    return await TAURI_INVOKE("teach_word", { text, hears });
+},
+/**
+ * Ends the lesson. Nothing of it is kept. `async`, so that the window doesn't
+ * wait for the ear.
+ */
+async cancelTeaching() : Promise<void> {
+    await TAURI_INVOKE("cancel_teaching");
+},
+/**
+ * The spellings of the taught words.
+ */
+async listTaughtWords() : Promise<string[]> {
+    return await TAURI_INVOKE("list_taught_words");
+},
+/**
+ * Forgets a word and how it sounds.
+ */
+async forgetTaughtWord(text: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("forget_taught_word", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 /**
  * Deletes every History entry and every file in the recordings folder, and
@@ -1420,6 +1464,11 @@ everyday_spoken_punctuation?: boolean;
  */
 medical_auto_punctuation?: boolean; 
 /**
+ * Aesplin: a second model goes over what MedASR writes (see
+ * `second_typist`). Off by default: it needs a download and memory.
+ */
+second_typist?: boolean; 
+/**
  * Aesplin: pause media that is playing while dictating, and resume it
  * after (see `media_pause`). Off by default.
  */
@@ -1464,6 +1513,14 @@ export type CardButton = "PasteAgain" |
 "BringBack" | "TryAgain"
 export type CardText = NoticeCode | Message
 /**
+ * Something to check in the text. No `Debug`, so that it can't be logged.
+ */
+export type Check = { place: Place; 
+/**
+ * Whether the text has the second typist's words.
+ */
+changed: boolean }
+/**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
  */
@@ -1482,10 +1539,10 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+export type DictationMode = "medical" | "everyday"
 /**
  * Top-left corner of the floating microphone, in logical pixels.
  */
-export type DictationMode = "medical" | "everyday"
 export type FloatingMicPosition = { x: number; y: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
@@ -1598,7 +1655,11 @@ export type Message = "DiscardedMedical" | "DiscardedEveryday" | "WritingItNow" 
 /**
  * While listening, 4 seconds in (`mic_light.rs`).
  */
-"NoSound"
+"NoSound" | 
+/**
+ * Its page lists what to check (`second_typist.rs`).
+ */
+"CheckWords"
 /**
  * A learned microphone button: which device, and which bit of its input
  * report is the button.
@@ -1620,7 +1681,7 @@ device_name: string;
 /**
  * The bit is a slide switch's REC position, not a button.
  */
-slider: boolean }
+slider?: boolean }
 /**
  * The list as the window shows it.
  */
@@ -1745,6 +1806,18 @@ export type OverlayStyle = "none" | "minimal" | "live"
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PermissionAccess = "allowed" | "denied" | "unknown"
+/**
+ * One place in the dictation, in two versions.
+ */
+export type Place = { 
+/**
+ * A few of the words before and after it, to find it by.
+ */
+before: string; after: string; 
+/**
+ * What MedASR wrote there, and what the second typist did.
+ */
+typed: string; heard: string }
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.
@@ -1885,6 +1958,50 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+/**
+ * Why a recording didn't count.
+ */
+export type TeachProblem = 
+/**
+ * Nobody spoke.
+ */
+"nothing" | 
+/**
+ * The microphone sends no sound.
+ */
+"silent" | 
+/**
+ * The microphone couldn't be opened.
+ */
+"no_microphone" | 
+/**
+ * It didn't sound like the time before.
+ */
+"different" | 
+/**
+ * The word wasn't heard in the sentence.
+ */
+"not_in_sentence" | 
+/**
+ * Cancelled, a dictation has the microphone, or the window was closed.
+ */
+"stopped" | 
+/**
+ * There is no room for another word.
+ */
+"too_many" | "failed"
+/**
+ * How far a lesson is.
+ */
+export type TeachProgress = { 
+/**
+ * Good recordings so far: first of the word alone, then of the sentences.
+ */
+said: number; 
+/**
+ * Whether the word is saved.
+ */
+done: boolean; problem: TeachProblem | null }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.

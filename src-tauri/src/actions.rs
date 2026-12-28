@@ -893,6 +893,7 @@ impl ShortcutAction for TranscribeAction {
                         Ok(Transcription {
                             text: transcription,
                             language,
+                            second_typist,
                         }) => {
                             debug!(
                                 "Transcription completed in {:?}: '{}'",
@@ -1012,8 +1013,9 @@ impl ShortcutAction for TranscribeAction {
                                         // fit the text before the cursor.
                                         // Not into the window of a menu just used.
                                         let pasted = if crate::paste_last::leave_menu(&ah_clone) {
-                                            let final_text =
-                                                crate::caret_context::fit_to_caret(final_text);
+                                            let final_text = crate::caret_context::fit_to_caret(
+                                                &ah_clone, final_text,
+                                            );
                                             utils::paste(final_text, ah_clone.clone())
                                         } else {
                                             Err(crate::paste_last::NO_APP.into())
@@ -1076,6 +1078,10 @@ impl ShortcutAction for TranscribeAction {
                                                 notices::raise_without_overlay(&ah_clone, notice)
                                             }
                                             (false, None) => {}
+                                        }
+                                        // Aesplin: what to check in the text.
+                                        if let Some(second_typist) = second_typist {
+                                            second_typist.finish(&ah_clone);
                                         }
                                         if owns_ui() {
                                             set_tray_state(&ah_clone, TrayIconState::Idle);
