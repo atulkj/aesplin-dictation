@@ -133,7 +133,9 @@ pub fn fill_in(
     let mut filled = Vec::new();
     for dates::Part { place, date } in dates::apart(&words, &heard, differ) {
         if date {
-            if dates::goes_in(&words, &heard, &place) && place.0.clone().any(&in_full) {
+            // It listened to the year for its month, or the other way round.
+            let near = place.0.start.saturating_sub(2)..(place.0.end + 2).min(words.len());
+            if dates::goes_in(&words, &heard, &place) && near.into_iter().any(&in_full) {
                 let new = &heard[place.1];
                 let mut spot = Place::new(&words, &place.0, new);
                 spot.heard = dates::dressed_as(&spot.typed, new);

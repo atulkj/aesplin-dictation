@@ -21,11 +21,11 @@ use strsim::normalized_levenshtein;
 use crate::word_diff::{Difference, Word};
 
 /// What MedASR writes where a date may have been said: a month, what is left
-/// of a year ("226", "20/26", "2015"), or "from224". It learned from texts
-/// that had "[Date]" in the place of dates.
+/// of a year ("226", "20/26", "2015"), or a number run into a word ("from224").
+/// It learned from texts that had "[Date]" in the place of dates.
 static MAYBE_DATE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r"(?i)^\[date|^\W*(january|february|april|june|july|august|september|october|november|december|(in|of|on|from|since|to|at)\d.*|(19|20)\d\d|2\d\d|20[./:]\d.*)\W*$",
+        r"(?i)^\[date|^\W*(january|february|april|june|july|august|september|october|november|december|(in|of|on|from|since|to|at)\d.*|(?-i:[A-Z]?[a-z]{2,}\d.*)|(19|20)\d\d|2\d\d|20[./:]\d.*)\W*$",
     )
     .unwrap()
 });
