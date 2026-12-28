@@ -1,0 +1,25 @@
+name: Capitals from MedASR
+
+# TEMPORARY, never merged: what MedASR itself writes with a capital, before
+# Aesplin formats it, when a dictation starts in the middle of a sentence.
+
+on:
+  push:
+    branches: [test/medasr-capitals]
+
+permissions:
+  contents: read
+
+jobs:
+  capitals:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv venv
+          venv/bin/pip install -q numpy transcribe-cpp==0.6.0
+          curl -sSfL -o medasr.gguf https://huggingface.co/handy-computer/medasr-gguf/resolve/main/medasr-Q8_0.gguf
+          venv/bin/python capitals.py medasr.gguf
