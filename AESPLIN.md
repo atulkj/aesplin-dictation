@@ -31,7 +31,8 @@ must leave the code as simple as it found it.
   also the second typist. There is no model picker; Whisper and the picker in `AGENTS.md` describe Handy.
 - **Updates and releases:** no updater (`AESPLIN_UPDATES_DISABLED` in
   `settings.rs`). Windows and Mac, built by `windows.yml` and `macos.yml` in
-  `.github/workflows/`. No Linux builds.
+  `.github/workflows/`. The Mac one is started only by hand, once for several
+  changes. No Linux builds.
 
 ## Windows and Mac
 
@@ -221,8 +222,8 @@ commits are in and the next update conflicts all over again.
 ## Checks
 
 The `Checks` workflow runs on every PR: `cargo test --lib`, the frontend build
-and `bun run lint`. The `macOS installer` workflow runs `cargo test --lib` on a
-Mac. Before pushing, also run `bun run format:check`.
+and `bun run lint`. The `macOS installer` workflow, started by hand, runs
+`cargo test --lib` on a Mac. Before pushing, also run `bun run format:check`.
 
 The full Rust crate needs GTK and other system libraries that cloud containers
 lack. The formatter is pure, so test it alone by copying `medical_format.rs`

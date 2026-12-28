@@ -2,15 +2,12 @@ name: macOS installer
 
 # Builds one disk image that runs on Macs with Apple chips and with Intel ones,
 # and runs the unit tests on a Mac.
-# Every push and pull request uploads it as a downloadable artifact;
-# pushing a tag such as v0.1.0 also attaches it to a GitHub release, beside the
-# Windows installer.
+# Started only by hand (Actions, macOS installer, Run workflow), so that a Mac
+# version is made once for several changes. It uploads the installer as a
+# downloadable artifact; run on a tag such as v0.1.0, it also attaches it to that
+# GitHub release, beside the Windows installer.
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
