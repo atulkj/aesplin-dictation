@@ -17,3 +17,13 @@ https://developers.google.com/health-ai-developer-foundations/terms
 
 MedASR is not a medical device. Its output is preliminary and must be reviewed
 by a qualified person before it is used in patient care or records.
+
+Lower case words
+----------------
+src-tauri/src/lower_case_words.txt, the list of words that are written in lower
+case in the middle of a sentence, was made with scripts/lower_case_words.py from:
+
+- SCOWL (http://wordlist.aspell.net/), Copyright 2000-2018 by Kevin Atkinson and
+  others. Its copyright and permission notices are in licenses/SCOWL.txt.
+- How 20,081 articles of the PubMed Central Open Access Subset that are under CC BY
+  or CC0 write each word. No text of theirs is included.

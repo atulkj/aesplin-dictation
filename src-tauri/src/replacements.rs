@@ -68,6 +68,15 @@ pub fn apply(text: &str, pairs: &[Replacement]) -> String {
     text
 }
 
+/// Whether `text` starts with what a switched-on pair writes.
+pub fn starts_with_one(text: &str, pairs: &[Replacement]) -> bool {
+    pairs.iter().filter(|p| p.enabled).any(|pair| {
+        let to = pair.to.trim();
+        let rest = text.strip_prefix(to).filter(|_| !to.is_empty());
+        rest.is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+    })
+}
+
 /// Moves Handy's Words into `pairs`, each switched off with nothing in "when
 /// it writes", skipping a word that already waits there. Returns whether there
 /// were any, so that settings are saved once.

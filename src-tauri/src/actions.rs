@@ -1012,8 +1012,9 @@ impl ShortcutAction for TranscribeAction {
                                         // fit the text before the cursor.
                                         // Not into the window of a menu just used.
                                         let pasted = if crate::paste_last::leave_menu(&ah_clone) {
-                                            let final_text =
-                                                crate::caret_context::fit_to_caret(final_text);
+                                            let final_text = crate::caret_context::fit_to_caret(
+                                                &ah_clone, final_text,
+                                            );
                                             utils::paste(final_text, ah_clone.clone())
                                         } else {
                                             Err(crate::paste_last::NO_APP.into())
