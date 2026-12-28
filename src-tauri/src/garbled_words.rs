@@ -19,6 +19,7 @@
 //! - MedASR also runs words together, as in "isnew" and "newonset". Where the
 //!   second typist wrote the same letters as separate words, those go in, even
 //!   "no" and "new".
+//! - Dates have rules of their own (`dates`).
 //! - Nothing goes in where MedASR wrote nothing, and MedASR's words are never
 //!   dropped without others in their place.
 //! - Dictated punctuation, and MedASR's own capitals and brackets, stay.
@@ -30,6 +31,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use strsim::normalized_levenshtein;
 
+use crate::dates;
 use crate::second_opinion::says_no;
 use crate::word_diff::{differences, heard_words, typed_words, Difference, Place, Word};
 
@@ -104,15 +106,17 @@ pub fn garbled(typed: &[String], real: &RealWords) -> Vec<usize> {
     (0..words.len()).filter(|&i| garbled(&words[i])).collect()
 }
 
-/// Which words may have been "now" or "new": MedASR also writes "no" for those.
-pub fn maybe_now(typed: &[String]) -> Vec<usize> {
+/// Where else to listen: what may have been a date, then each "no", which may
+/// have been "now" or "new".
+pub fn maybe_wrong(typed: &[String]) -> [Vec<usize>; 2] {
     let words = typed_words(typed.iter().map(String::as_str));
-    (0..words.len()).filter(|&i| words[i].key == "no").collect()
+    let noes = (0..words.len()).filter(|&i| words[i].key == "no");
+    [dates::maybe_dates(&words), noes.collect()]
 }
 
 /// Puts words from `heard`, the second typist's text for the same few
 /// seconds, in the place of garbled ones in `typed` that it heard `in_full`,
-/// and "now" or "new" in the place of "no". Returns each place, with what
+/// a date where it heard one, and "now" or "new" in the place of "no". Returns each place, with what
 /// MedASR wrote and what went in. In `typed`, the first word there then holds
 /// all of what went in, and the others are empty.
 pub fn fill_in(
@@ -126,7 +130,17 @@ pub fn fill_in(
     let differ = differences(&words, &heard);
     let agreed = in_common(&words, &differ);
     let mut filled = Vec::new();
-    for (place, other) in differ {
+    for dates::Part { place, date } in dates::apart(&words, &heard, differ) {
+        if date {
+            if dates::goes_in(&words, &heard, &place) && place.0.clone().any(&in_full) {
+                let new = &heard[place.1];
+                let mut spot = Place::new(&words, &place.0, new);
+                spot.heard = dates::dressed_as(&spot.typed, new);
+                filled.push((place.0, spot));
+            }
+            continue;
+        }
+        let (place, other) = place;
         let whole = place.len();
         let (Some(place), Some(other)) = (
             without_commands(&words, place),

@@ -244,7 +244,7 @@ export const S = {
   secondTypist: {
     title: "Second typist",
     description:
-      "Everyday Dictation's Light model listens as well. Where MedASR writes a word that doesn't exist, or “no” for “now” or “new”, the second typist's word goes in. Where they disagree about any other “no”, a number, or “hyper” and “hypo”, or MedASR left something out, nothing changes. A card beside the floating microphone lists both, so that you can check them. Needs a one-time download of about 530 MB, and up to 1 GB of memory.",
+      "Everyday Dictation's Light model listens as well. Where MedASR writes a word that doesn't exist, “no” for “now” or “new”, or gets a date such as “May 2026” wrong, the second typist's words go in. Where they disagree about any other “no”, a number, or opposites such as “regular” and “irregular”, or MedASR left something out, nothing changes. A card beside the floating microphone lists both until your next dictation, so that you can check them. Needs a one-time download of about 530 MB, and up to 1 GB of memory.",
     lowMemory:
       "This computer has too little memory for the second typist. It would slow everything down.",
     noFloatingMic:
@@ -453,7 +453,7 @@ export const S = {
       "Speak at a steady pace in full phrases, as you would for a transcriptionist.",
       "Use a headset or dictation microphone; laptop microphones pick up the room.",
       "Spell out unusual drug names in a review. If one keeps coming out wrong, teach it by voice under Auto Text.",
-      "If your computer has 8 GB of memory or more, try the second typist, in Settings. It corrects words that don't exist, and a card beside the floating microphone lists what to check.",
+      "If your computer has 8 GB of memory or more, try the second typist, in Settings. It corrects words that don't exist and wrong dates, and a card beside the floating microphone lists what to check.",
       "Everyday Dictation, for letters and emails, writes its own punctuation. It also follows spoken period, comma, colon, semicolon, question mark, exclamation mark, new line and new paragraph; pause before “period”, “colon” and “new line”.",
       "Medical Dictation does not write people’s names reliably. Its model was trained on recordings with names removed, so where you say a doctor’s name it often leaves a blank, “___”. Teach it the names you use often, by voice under Auto Text. Type the others, or dictate them with Everyday Dictation.",
       "Dates and very new drug names are the most common mistakes. Always proofread.",
