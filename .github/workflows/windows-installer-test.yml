@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 15
     env:
       OLD_RUN: 51370147769 # v0.6.0
-      NEW_RUN: 51876462332 # main at 368be75
-      NEW_VERSION: 0.6.1
+      NEW_RUN: 52347605169 # release/0.7.0 at 692eb5e
+      NEW_VERSION: 0.7.0
       # A version tag's build has a zip, any other build the folder.
       PORTABLE: Aesplin-windows-portable
     steps:
