@@ -98,6 +98,12 @@ pub fn unload() {
     std::thread::spawn(|| *lock(&EAR) = None);
 }
 
+/// Self-test only: as after a new start.
+pub fn selftest_start_over() {
+    *lock(&EAR) = None;
+    list::selftest_read_again();
+}
+
 /// Loads it, unless it is loaded.
 fn ear(app: &AppHandle) -> Result<MutexGuard<'static, Option<Ear>>> {
     let mut ear = lock(&EAR);

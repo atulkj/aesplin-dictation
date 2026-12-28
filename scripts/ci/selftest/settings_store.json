@@ -1,0 +1,21 @@
+{
+  "settings": {
+    "settings_schema_version": 3,
+    "onboarding_completed": true,
+    "selected_model": "",
+    "start_hidden": false,
+    "autostart_enabled": false,
+    "update_checks_enabled": false,
+    "show_whats_new_on_update": false,
+    "whats_new_last_seen_version": "0.6.0",
+    "spoken_languages": ["en"],
+    "selected_language": "en",
+    "app_language": "en",
+    "chinese_script": "as_transcribed",
+    "model_unload_timeout": "never",
+    "append_trailing_space": true,
+    "overlay_style": "none",
+    "floating_mic": true,
+    "second_typist": true
+  }
+}
