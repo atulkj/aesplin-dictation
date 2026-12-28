@@ -1,53 +1,20 @@
-name: Apple speech on a Mac
+name: Try the script for a real Mac
 
-# TEMPORARY, never merged: runs recordings through the speech part of the app
-# Microphonia. The recordings in speech/clips are computer voices made for tests;
-# the others are fetched from where they are published, and stay on this computer.
+# TEMPORARY, never merged: tries speech/on_mac.sh on two recordings of each set.
 
 on:
   push:
-    branches: [test/macos-speech]
+    branches: [test/macos-speech-own]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: true
-
 jobs:
-  run:
-    name: ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [corti, notes, short, words, eka0, eka1, eka2]
+  try:
     runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      PART: ${{ matrix.part }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Build Microphonia's speech part
-        timeout-minutes: 8
-        run: |
-          here="$PWD"
-          git clone --quiet https://github.com/mustafa-boorenie/microphonia-app /tmp/microphonia
-          cd /tmp/microphonia && git checkout --quiet 0de55ba
-          xcrun swiftc -swift-version 5 -target arm64-apple-macosx26.0 -O -DAPPLE_CLEANUP Core/*.swift Shared/Audio.swift "$here/speech/run.swift" -o /tmp/run
-      - name: Run the recordings
-        run: |
-          mkdir -p /tmp/out; clips=speech/clips; run="/tmp/run dictation"
-          case "$PART" in
-            corti) python3 speech/fetch.py corti /tmp/corti; $run - /tmp/out/corti.json /tmp/corti/*;;
-            eka*) python3 speech/fetch.py eka /tmp/eka "${PART#eka}" 3; $run - "/tmp/out/$PART.json" /tmp/eka/*;;
-            notes) $run - /tmp/out/notes.json $clips/notes/*; $run speech/words.txt /tmp/out/notes.words.json $clips/notes/*;;
-            short) for s in nn_clean nn_clinic hard; do $run - /tmp/out/$s.json $clips/$s/*; done;;
-            words) for s in brand_clean brand_clinic; do $run - /tmp/out/$s.json $clips/$s/*; done
-              for s in brand_clean brand_clinic hard; do $run speech/words.txt /tmp/out/$s.words.json $clips/$s/*; done;;
-          esac
-      - name: Hand over the result
-        if: "!cancelled()"
-        run: cd /tmp/out && "$GITHUB_WORKSPACE/speech/seal.sh" "$PART" *.json
+      - run: FIRST=dictation ONLY=2 bash speech/on_mac.sh
