@@ -12,6 +12,13 @@ permissions:
 
 jobs:
   capitals:
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - medasr-gguf/resolve/main/medasr-Q8_0.gguf
+          - cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q8_0.gguf
+          - cohere-transcribe-2.0-gguf/resolve/main/cohere-transcribe-2.0-Q8_0.gguf
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -21,5 +28,6 @@ jobs:
       - run: |
           python3 -m venv venv
           venv/bin/pip install -q numpy transcribe-cpp==0.6.0
-          curl -sSfL -o medasr.gguf https://huggingface.co/handy-computer/medasr-gguf/resolve/main/medasr-Q8_0.gguf
-          venv/bin/python capitals.py medasr.gguf
+          file=$(basename "${{ matrix.model }}")
+          curl -sSfL -o "$file" "https://huggingface.co/handy-computer/${{ matrix.model }}"
+          venv/bin/python capitals.py "$file"
