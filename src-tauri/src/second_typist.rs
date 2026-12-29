@@ -19,7 +19,8 @@
 //!   been said, and right beside that (`around`, for `taught_words`). It hears
 //!   garbled and taught words that are close together at once (`together`).
 //! - The text goes in as MedASR wrote it when the second typist isn't ready,
-//!   takes too long or fails.
+//!   takes too long or fails, or when comparing the two fails (`safely`). In
+//!   0.7.0 a date with a word too many stopped the whole dictation.
 //! - It is in memory only while MedASR is, so Everyday Dictation with the same
 //!   model never needs room for both.
 //! - The audio is dropped once heard. The list is held in memory until it is
@@ -29,11 +30,12 @@
 use std::fs::File;
 use std::io;
 use std::ops::Range;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use log::{info, warn};
+use log::{error, info, warn};
 use once_cell::sync::Lazy;
 use serde::Serialize;
 use specta::Type;
@@ -258,7 +260,11 @@ impl Dictation {
         let Some((mut words, times)) = timed else {
             return;
         };
-        let changed = correct(&mut words, &times, &heard, audio.len(), &self.real);
+        let corrected = safely(|| correct(&mut words, &times, &heard, audio.len(), &self.real));
+        // `written` is as MedASR wrote it until here.
+        let Some(changed) = corrected else {
+            return;
+        };
         if !changed.is_empty() {
             words.retain(|word| !word.is_empty());
             written.text = words.join(" ");
@@ -266,8 +272,9 @@ impl Dictation {
         let taught = self.taught.as_deref();
         self.found.extend(checks(changed, true, taught));
         if let Some((_, heard)) = heard.iter().find(|(part, _)| part.len() == audio.len()) {
-            let differs = disagreements(&words, &heard.text, &self.real);
-            self.found.extend(checks(differs, false, taught));
+            let differs = safely(|| disagreements(&words, &heard.text, &self.real));
+            self.found
+                .extend(checks(differs.unwrap_or_default(), false, taught));
         } else {
             self.left.push(Piece { words, audio });
         }
@@ -325,11 +332,24 @@ impl Dictation {
                 let Some(heard) = hear(audio) else {
                     break;
                 };
-                let differs = disagreements(&words, &heard.text, &real);
+                let Some(differs) = safely(|| disagreements(&words, &heard.text, &real)) else {
+                    continue;
+                };
                 list(&app, checks(differs, false, taught.as_deref()), since);
             }
         });
     }
+}
+
+/// Comparing the two texts must never cost the dictation: if it panics, there
+/// is nothing from the second typist, and the text goes in without it. The
+/// panic's own message may hold dictated words, so it isn't logged.
+fn safely<T>(compare: impl FnOnce() -> T) -> Option<T> {
+    let compared = catch_unwind(AssertUnwindSafe(compare)).ok();
+    if compared.is_none() {
+        error!("Comparing the two typists' texts failed; the text goes in without it");
+    }
+    compared
 }
 
 fn checks(places: Vec<Place>, changed: bool, taught: Option<&Taught>) -> Vec<Check> {
@@ -565,6 +585,13 @@ pub fn change_second_typist_setting(app: AppHandle, enabled: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comparison_that_fails_gives_nothing() {
+        assert_eq!(safely(|| 1), Some(1));
+        let nothing: [u8; 0] = [];
+        assert_eq!(safely(|| nothing[nothing.len()]), None);
+    }
     use transcribe_cpp::Token;
 
     /// Each token lasts a second.

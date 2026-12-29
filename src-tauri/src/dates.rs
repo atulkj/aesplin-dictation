@@ -9,6 +9,8 @@
 //! - It goes in with the small word before it if MedASR ran the two together
 //!   ("inimage"), but not if any other word would come along.
 //! - It doesn't go in where MedASR wrote a date itself, or nothing.
+//! - A word that MedASR wrote inside a date and the second typist didn't hear,
+//!   as the "at" of "February 20 at 2026", stays, and is only listed.
 //! - Nor where one of them wrote a small number after the year: "2020, six" is
 //!   "2026", misheard. Those are only listed (`second_opinion`).
 
@@ -271,6 +273,7 @@ pub fn goes_in(typed: &[Word], heard: &[Word], (a, b): &Difference) -> bool {
             || a.len() > 1 && end_of_year(typed.get(a.end - 1)));
     let mut beside = b.clone().filter(|i| !date.contains(i));
     !a.is_empty()
+        && !b.is_empty()
         && !own
         && !misheard
         && beside.all(|i| SMALL.is_match(&heard[i].key))
@@ -283,7 +286,8 @@ pub fn dressed_as(old: &str, new: &[Word]) -> String {
     let words: Vec<&str> = new.iter().map(|word| word.text).collect();
     let mut text = words.join(" ");
     text.truncate(text.trim_end_matches(|c: char| !c.is_alphanumeric()).len());
-    if !old.starts_with(char::is_uppercase) && SMALL.is_match(&new[0].key) {
+    let small = new.first().is_some_and(|word| SMALL.is_match(&word.key));
+    if !old.starts_with(char::is_uppercase) && small {
         text = text[..1].to_lowercase() + &text[1..];
     }
     let end = old
@@ -376,6 +380,17 @@ mod tests {
                 "An echo of April fifth, twenty eighteen showed",
                 "an echo of April 5 2018 showed",
             ),
+            // MedASR wrote a word more inside it, which stays. Real dictations.
+            (
+                "seen on Febriy 20 at 2026 for chest pain",
+                "seen on February 20, 2026, for chest pain.",
+                "seen on February 20 at 2026 for chest pain",
+            ),
+            (
+                "seen on Febriy 20 at 2026 for chest pain",
+                "seen on February twentieth, 2026, for chest pain.",
+                "seen on February 20 at 2026 for chest pain",
+            ),
             // A garbled word beside it goes in as well.
             (
                 "in image 2024 anjina was worse",
@@ -403,6 +418,9 @@ mod tests {
             ("on March third he fell", "On March 3rd, he fell."),
             ("on May 12 he fell", "On May twelfth, he fell."),
             ("an echo from showed", "An echo from May 2024 showed."),
+            // The second typist heard nothing for a word inside the date.
+            ("on February 20 at 2026 he", "On February 20, 2026, he"),
+            ("in May of the 2026 he", "In May 2026, he"),
             // "2022", misheard by both.
             (
                 "since age 20/20. Two, she is well",
