@@ -19,11 +19,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     env:
-      OLD_RUN: 51370147769 # v0.6.0
-      NEW_RUN: 52351349767 # v0.7.0
-      NEW_VERSION: 0.7.0
+      OLD_RUN: 52351349767 # v0.7.0
+      NEW_RUN: 52436903676 # the fix at 501a33e
+      NEW_VERSION: 0.7.1
       # A version tag's build has a zip, any other build the folder.
-      PORTABLE: Aesplin-windows-portable-zip
+      PORTABLE: Aesplin-windows-portable
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -59,4 +59,4 @@ jobs:
             Expand-Archive (Get-Item portable/*.zip).FullName unzipped
             $portable = (Get-Item unzipped/*).FullName
           }
-          ./scripts/ci/installer-test/run.ps1 -Old (Get-Item old/*.exe).FullName -New (Get-Item new/*.exe).FullName -Portable $portable -OldVersion 0.6.0 -NewVersion $env:NEW_VERSION
+          ./scripts/ci/installer-test/run.ps1 -Old (Get-Item old/*.exe).FullName -New (Get-Item new/*.exe).FullName -Portable $portable -OldVersion 0.7.0 -NewVersion $env:NEW_VERSION
