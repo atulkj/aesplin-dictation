@@ -112,6 +112,9 @@ pub fn load(app: &AppHandle) {
     });
 }
 
+/// Self-test only: makes comparing the two texts fail.
+pub static SELFTEST_FAIL: AtomicBool = AtomicBool::new(false);
+
 /// Self-test only.
 pub fn is_loaded() -> bool {
     ENGINE.loaded().is_some()
@@ -260,7 +263,14 @@ impl Dictation {
         let Some((mut words, times)) = timed else {
             return;
         };
-        let corrected = safely(|| correct(&mut words, &times, &heard, audio.len(), &self.real));
+        let corrected = safely(|| {
+            // Self-test only.
+            assert!(
+                !SELFTEST_FAIL.load(Ordering::SeqCst),
+                "the self-test's failure"
+            );
+            correct(&mut words, &times, &heard, audio.len(), &self.real)
+        });
         // `written` is as MedASR wrote it until here.
         let Some(changed) = corrected else {
             return;

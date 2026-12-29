@@ -423,7 +423,10 @@ impl Test {
                 _ => DictationMode::Everyday,
             };
             let file = self.folder.join("speech").join(file);
-            let (before, wanted) = (before.clone(), format!("{before} {want}").trim_start().to_string());
+            let (before, wanted) = (
+                before.clone(),
+                format!("{before} {want}").trim_start().to_string(),
+            );
             let date = mode == "date";
             let name = format!("{mode}, {voice}: {wanted:?}");
             self.check(&name, 60, move |test| {
@@ -460,9 +463,49 @@ impl Test {
                 .collect()
         };
         let (dates, plain) = (files("date"), files("medical"));
-        self.check("the card goes when the next dictation starts", 300, move |test| {
-            card_goes(test, &dates, &plain[0])
-        });
+        let note = plain[0].clone();
+        self.check(
+            "comparing the two fails, and MedASR's text still goes in",
+            120,
+            move |test| {
+                let quiet = vec![0.0; 8000];
+                let samples = crate::audio_toolkit::read_wav_samples(&note)
+                    .map(|samples| [&quiet[..], &samples, &quiet].concat())
+                    .map_err(|e| e.to_string())?;
+                let before = test.log_lines("Comparing the two typists").len();
+                second_typist::SELFTEST_FAIL.store(true, Ordering::SeqCst);
+                let written = dictate(test, &samples, DictationMode::Medical, "The patient has");
+                second_typist::SELFTEST_FAIL.store(false, Ordering::SeqCst);
+                let written = written?;
+                let logged = test.log_lines("Comparing the two typists").len() - before;
+                ensure(
+                    logged > 0,
+                    "the comparison didn't fail, so nothing was tried",
+                )?;
+                ensure(
+                    written
+                        .text
+                        .starts_with("The patient has mild shortness of breath."),
+                    format!("it typed {:?}", written.text),
+                )?;
+                // And the next one is as usual.
+                let next = dictate(test, &samples, DictationMode::Medical, "The patient has")?;
+                ensure(
+                    next.text == written.text,
+                    format!("the next one typed {:?}", next.text),
+                )?;
+                Ok(format!(
+                    "{:?} in {}, failed {logged} time(s); the next dictation typed the same",
+                    written.text,
+                    ms(written.total)
+                ))
+            },
+        );
+        self.check(
+            "the card goes when the next dictation starts",
+            300,
+            move |test| card_goes(test, &dates, &plain[0]),
+        );
     }
 
     /// Everything that the app's own page starts after launch.
@@ -786,9 +829,8 @@ fn card_goes(test: &Arc<Test>, dates: &[PathBuf], plain: &PathBuf) -> Outcome {
         )?;
         bring_back::request(&test.app);
         let (_, took) = wait(1500, || {
-            (os::visible_window(CARD_TITLE).is_none()
-                && second_typist::words_to_check().is_empty())
-            .then_some(())
+            (os::visible_window(CARD_TITLE).is_none() && second_typist::words_to_check().is_empty())
+                .then_some(())
         })
         .ok_or("the card is still there 1.5 s later")?;
         settled(test, Duration::from_millis(700))?;
